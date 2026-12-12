@@ -3,7 +3,7 @@
 CREATE FUNCTION xoa_to_chuc(p_to_chuc_id BIGINT) RETURNS VOID
     LANGUAGE plpgsql
     SECURITY DEFINER
-    SET search_path = public
+    SET search_path = public, pg_temp
 AS $$
 DECLARE
     v_ma             VARCHAR(50);
