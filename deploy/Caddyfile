@@ -32,9 +32,10 @@
 	import web prod-web
 }
 
-# Demo đã gộp vào prod (tổ chức mẫu): giữ tên miền cũ chuyển hướng để link cũ không chết.
 demo.{$SITE_ADDRESS} {
-	redir https://{$SITE_ADDRESS}{uri} permanent
+	import chung
+	respond /dieu-khien* 404
+	import web lumor-demo-web
 }
 
 www.{$SITE_ADDRESS} {

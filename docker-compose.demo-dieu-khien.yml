@@ -1,0 +1,56 @@
+# Demo điều khiển thời gian (demo.<domain> + cổng điều khiển/DB chỉ bind 127.0.0.1 cho tailscale serve).
+#   docker compose -p lumor-demo --env-file .env.demo -f docker-compose.yml -f docker-compose.demo-dieu-khien.yml up -d --build
+# Dùng project + volume riêng (lumor-demo_*), không chạm prod hay volume miniapart-prj1demo_* cũ.
+name: lumor-demo
+
+services:
+  postgres:
+    environment:
+      POSTGRES_DB: lumor_demo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?}
+    command: ["postgres", "-c", "shared_buffers=48MB", "-c", "max_connections=30"]
+    ports:
+      - "127.0.0.1:15432:5432"
+    mem_limit: 160m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U miniapart -d lumor_demo"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  backend:
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/lumor_demo
+      SPRING_DATASOURCE_PASSWORD: ${APP_DB_PASSWORD:?}
+      SPRING_FLYWAY_URL: jdbc:postgresql://postgres:5432/lumor_demo
+      SPRING_FLYWAY_PASSWORD: ${POSTGRES_PASSWORD:?}
+      SPRING_PROFILES_ACTIVE: demo
+      APP_ACTIVATION_DELIVERY_LOCAL_ENABLED: "false"
+      ARDO_EMAIL_PROVIDER: log
+      ARDO_CHO_PHEP_EMAIL_LOG: "true"
+      ARDO_PUBLIC_URL: https://demo.${SITE_ADDRESS:?}
+      LUMOR_DEMO_BAT: "true"
+      LUMOR_DEMO_CONG_DIEU_KHIEN: "8081"
+      LUMOR_DEMO_TEN_HOP_CAT: ${LUMOR_DEMO_TEN_HOP_CAT:-Hiếu,Đức,Bạn 3,Bạn 4,Thuyết trình}
+      LUMOR_DEMO_MAT_KHAU: ${LUMOR_DEMO_MAT_KHAU:?}
+      JAVA_TOOL_OPTIONS: "-Xmx320m -XX:+UseSerialGC"
+    ports:
+      - "127.0.0.1:18081:8081"
+    mem_limit: 520m
+    restart: unless-stopped
+
+  frontend:
+    ports: !reset []
+    mem_limit: 32m
+    networks:
+      default: {}
+      edge:
+        aliases: [lumor-demo-web]
+    restart: unless-stopped
+
+networks:
+  edge:
+    name: ${EDGE_NETWORK:-ardo_edge}
+    external: true
