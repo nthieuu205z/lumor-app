@@ -181,6 +181,16 @@
       background: var(--btn-secondary-bg);
       color: var(--btn-secondary-text);
     }
+    .hang-nhanh {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .hang-nhanh .nut {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .hang-nhanh .nut[hidden] { display: none; }
     .hang-hanh-dong {
       display: flex;
       flex-wrap: wrap;
@@ -248,7 +258,15 @@
       const btnTaiLai = document.getElementById('btn-tai-lai')
       const trangThaiThe = new Map()
       let danhSach = []
+      const NUT_NHANH = [
+        { loai: 'ngay', nhan: '+1 ngày' },
+        { loai: 'tuan', nhan: '+1 tuần' },
+        { loai: 'toi25', nhan: 'Tới ngày 25' },
+        { loai: 'thang5', nhan: 'Tới ngày 5 tháng sau' },
+        { loai: 'thang10', nhan: 'Tới ngày 10 tháng sau' }
+      ]
 
+      // <ngay-dich>
       function congNgay(iso, soNgay) {
         const p = iso.split('-').map(Number)
         const d = new Date(Date.UTC(p[0], p[1] - 1, p[2] + soNgay))
@@ -257,6 +275,20 @@
         const day = String(d.getUTCDate()).padStart(2, '0')
         return y + '-' + m + '-' + day
       }
+
+      // Ngày đích của nút nhanh, tính từ ngày nghiệp vụ hiện tại của hộp (iso yyyy-mm-dd).
+      function ngayDich(homNay, loai) {
+        if (loai === 'ngay') return congNgay(homNay, 1)
+        if (loai === 'tuan') return congNgay(homNay, 7)
+        const p = homNay.split('-').map(Number)
+        const dich = function (soThangThem, ngay) {
+          return new Date(Date.UTC(p[0], p[1] - 1 + soThangThem, ngay)).toISOString().slice(0, 10)
+        }
+        if (loai === 'toi25') return dich(p[2] > 25 ? 1 : 0, 25)
+        if (loai === 'thang5') return dich(1, 5)
+        return dich(1, 10)
+      }
+      // </ngay-dich>
 
       function dinhDangNgay(iso) {
         const p = iso.split('-')
@@ -339,8 +371,27 @@
             xuLyTua(hop.ma, inputNgay.value)
           })
 
+          const nutNhanh = NUT_NHANH.map(function (n) {
+            const dich = ngayDich(hop.homNay, n.loai)
+            const btn = el('button', {
+              type: 'button',
+              className: 'nut nut-phu nut-nhanh',
+              'data-nhanh': n.loai,
+              title: dinhDangNgay(dich),
+              textContent: n.nhan
+            })
+            // Ẩn hẳn khi ngày đích không còn ở tương lai (vd. hôm nay đúng ngày 25).
+            if (dich <= hop.homNay) btn.hidden = true
+            if (dangBan) btn.disabled = true
+            btn.addEventListener('click', function () {
+              xuLyTua(hop.ma, dich)
+            })
+            return btn
+          })
+
           const nhomNgay = el('div', { className: 'nhom-ngay' }, [
             el('label', { for: inputId, textContent: 'Chọn ngày muốn tua tới' }),
+            el('div', { className: 'hang-nhanh', 'data-nhanh-hop': hop.ma }, nutNhanh),
             el('div', { className: 'hang-tua' }, [inputNgay, btnTua])
           ])
 
