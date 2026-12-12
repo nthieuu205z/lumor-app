@@ -421,9 +421,19 @@ public class DashboardChuService {
         if (tuNgay.isAfter(denNgay)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Từ ngày không được sau Đến ngày.");
         }
+        // Chặn khoảng quá dài: truy vấn sinh một dòng mỗi tháng (generate_series).
+        if (tuNgay.isBefore(denNgay.minusYears(SO_NAM_TOI_DA))) {
+            if (tatCa && (tuNgayStr == null || tuNgayStr.isBlank())) {
+                tuNgay = denNgay.minusYears(SO_NAM_TOI_DA).withDayOfMonth(1);
+            } else {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Khoảng ngày tối đa " + SO_NAM_TOI_DA + " năm.");
+            }
+        }
 
         return new KhoangNgay(tuNgay, denNgay);
     }
+
+    static final int SO_NAM_TOI_DA = 10;
 
     private record KhoangNgay(LocalDate tuNgay, LocalDate denNgay) {}
 

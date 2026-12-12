@@ -179,8 +179,18 @@ public class TongQuanBaoCaoService {
         if (tuNgay.isAfter(denNgay)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "khoảng ngày không hợp lệ");
         }
+        // Chặn khoảng quá dài (mỗi tháng một dòng trong truy vấn); "Tất cả" thì cắt về 10 năm gần nhất.
+        if (tuNgay.isBefore(denNgay.minusYears(SO_NAM_TOI_DA))) {
+            if (tatCa && (tuNgayThamSo == null || tuNgayThamSo.isBlank())) {
+                tuNgay = denNgay.minusYears(SO_NAM_TOI_DA).withDayOfMonth(1);
+            } else {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "khoảng ngày tối đa " + SO_NAM_TOI_DA + " năm");
+            }
+        }
         return new KhoangNgay(tuNgay, denNgay);
     }
+
+    static final int SO_NAM_TOI_DA = 10;
 
     private LocalDate docNgay(String thamSo, LocalDate macDinh) {
         if (thamSo == null || thamSo.isBlank()) {

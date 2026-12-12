@@ -13,6 +13,7 @@ import java.time.ZoneId;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class TongQuanBaoCaoServiceTest {
     private final Clock clock = Clock.fixed(Instant.parse("2026-12-12T03:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh"));
@@ -47,5 +48,21 @@ class TongQuanBaoCaoServiceTest {
         assertThat(report.theoThang()).hasSize(17);
         assertThat(report.theoThang().get(0).thang()).isEqualTo("2025-08");
         assertThat(report.theoThang().get(16).thang()).isEqualTo("2026-12");
+    }
+
+    @Test
+    void khoangNgayQuaMuoiNamBiTuChoiConTatCaThiCatVe10Nam() {
+        NguoiDung chu = new NguoiDung(1L, "Owner", "0999000011", "hash", VaiTro.CHU, TrangThaiNguoiDung.HOAT_DONG, 1, null);
+        var service = new TongQuanBaoCaoService(new FakeRepository(), null, clock);
+        assertThatThrownBy(() -> service.layTongQuan(null, "0001-01-01", "2026-12-12", false, chu))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+
+        var rongCu = new TongQuanBaoCaoService(new FakeRepository() {
+            @Override
+            public LocalDate findNgayBatDauDuLieuSomNhat(Long nguoiDungId, Long toaNhaId) {
+                return LocalDate.of(1990, 1, 1);
+            }
+        }, null, clock);
+        assertThat(rongCu.layTongQuan(null, null, null, true, chu).tuNgay()).isEqualTo("2016-12-01");
     }
 }

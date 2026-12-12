@@ -141,4 +141,13 @@ class DashboardChuServiceTest {
         assertThat(dashboard.tuNgay()).isEqualTo("2025-04-01");
         assertThat(dashboard.denNgay()).isEqualTo("2026-11-06");
     }
+
+    @Test
+    @DisplayName("Khoảng ngày quá 10 năm bị từ chối")
+    void testKhoangNgayQuaDaiBiTuChoi() {
+        NguoiDung chu = new NguoiDung(1L, "Owner", "0999000011", "hash", VaiTro.CHU, com.prj1.ccm.nguoidung.TrangThaiNguoiDung.HOAT_DONG, 1, null);
+        assertThatThrownBy(() -> service.layDashboard(null, "0001-01-01", "2026-11-06", chu))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("400");
+    }
 }
