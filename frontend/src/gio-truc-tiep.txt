@@ -6,3 +6,6 @@ design/layout/Screen.tsx Date.now() # [GIỮ] hạn JWT giờ thật
 design/layout/Screen.tsx Date.now() # [GIỮ] hạn JWT giờ thật
 ThongBao.tsx Date.now() # [GIỮ] id ngẫu nhiên cục bộ
 ThuTien.tsx new Date() # [GIỮ] giờ:phút theo giờ thật
+QrPayos.tsx Date.now() # [GIỮ] đếm ngược hạn QR payOS: het_han_luc là giờ thật của cổng
+QrPayos.tsx Date.now() # [GIỮ] mốc bắt đầu hỏi trạng thái payOS (giờ thật, chống hỏi vô hạn)
+QrPayos.tsx Date.now() # [GIỮ] so mốc ngừng hỏi payOS (giờ thật)

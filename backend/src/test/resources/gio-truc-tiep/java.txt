@@ -4,3 +4,5 @@ com.prj1.ccm.dongho.DongHoConfig java.time.Clock.system                         
 com.prj1.ccm.suachua.BaoGiaSuaChuaRepository java.lang.System.currentTimeMillis  # [GIỮ] chỉ là số dự phòng khi sequence null, không phải ngày
 com.prj1.ccm.suachua.ThanhToanThoRepository java.lang.System.currentTimeMillis   # [GIỮ] như trên
 com.prj1.ccm.suachua.ThoBatchDemoSeeder java.time.Instant.now                    # [GIỮ] seeder demo cũ (profile presentation-demo), không chạy ở hộp cát
+com.prj1.ccm.payos.PayosDoiSoatService java.time.Instant.now                      # [GIỮ] payOS: so hạn QR (giờ thật của cổng thanh toán) với hiện tại, không phải ngày nghiệp vụ
+com.prj1.ccm.payos.YeuCauThanhToanPayosService java.time.Instant.now             # [GIỮ] payOS: hạn QR gửi cho cổng (expiredAt) tính từ giờ thật; tua đồng hồ nghiệp vụ không được làm QR hết hạn
