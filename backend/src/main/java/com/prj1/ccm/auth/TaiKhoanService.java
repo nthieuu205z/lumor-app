@@ -1,5 +1,6 @@
 package com.prj1.ccm.auth;
 
+import com.prj1.ccm.dongho.DongHoNghiepVu;
 import com.prj1.ccm.email.MauThu;
 import com.prj1.ccm.email.ThuBatDongBo;
 import org.springframework.beans.factory.annotation.Value;
@@ -47,7 +48,7 @@ public class TaiKhoanService {
         this.xacThuc = xacThuc;
         this.nguoiDungRepo = nguoiDungRepo;
         this.sauXacThuc = sauXacThuc;
-        this.clock = clock;
+        this.clock = DongHoNghiepVu.gioThat(clock);
         this.hanXacThuc = Duration.ofHours(xacThucGio);
         this.hanDatLai = Duration.ofMinutes(datLaiPhut);
     }

@@ -1,5 +1,6 @@
 package com.prj1.ccm.nguoithue;
 
+import com.prj1.ccm.dongho.DongHoNghiepVu;
 import com.prj1.ccm.nguoidung.NguoiDung;
 import com.prj1.ccm.nguoidung.VaiTro;
 import com.prj1.ccm.suachua.YeuCauSuaChuaRepository;
@@ -74,7 +75,7 @@ public class AnhDinhKemService {
         this.chiSoDichVuRepository = chiSoDichVuRepository;
         this.yeuCauSuaChuaRepository = yeuCauSuaChuaRepository;
         this.thongBaoRepository = thongBaoRepository;
-        this.clock = clock;
+        this.clock = DongHoNghiepVu.gioThat(clock);
         this.thuMucLuuTru = Path.of(thuMucLuuTru).toAbsolutePath().normalize();
         this.khoaKy = khoaKy.getBytes(StandardCharsets.UTF_8);
         this.thoiHanLienKetGiay = thoiHanLienKetGiay;

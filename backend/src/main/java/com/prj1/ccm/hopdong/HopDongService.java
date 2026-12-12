@@ -395,7 +395,8 @@ public class HopDongService {
                         null,
                         nguoiOCung.quanHe(),
                         ngayBatDauMoi,
-                        nguoiOCung.denNgay()
+                        nguoiOCung.denNgay(),
+                        LocalDateTime.now(clock)
                 ))
         );
         trangThaiPhongService.dongBoTheoPhongId(hopDongCu.phongId());
@@ -811,7 +812,8 @@ public class HopDongService {
                 hopDong.trangThai().name(),
                 dsNguoiOCung,
                 canhBao,
-                daCoHoSoChot
+                daCoHoSoChot,
+                LocalDate.now(clock)
         );
     }
 
@@ -923,7 +925,7 @@ public class HopDongService {
                     req != null && req.mauHopDongId() != null ? req.mauHopDongId() : existing.mauHopDongId(),
                     existing.mauPhienBan(),
                     req != null && req.tieuDe() != null && !req.tieuDe().isBlank() ? req.tieuDe() : existing.tieuDe(),
-                    req != null && req.ngayLap() != null ? req.ngayLap() : existing.ngayLap(),
+                    req != null && req.ngayLap() != null ? req.ngayLap() : (existing.ngayLap() != null ? existing.ngayLap() : LocalDate.now(clock)),
                     req != null && req.diaDiemLap() != null && !req.diaDiemLap().isBlank() ? req.diaDiemLap() : existing.diaDiemLap(),
                     req != null && req.mucDichThue() != null && !req.mucDichThue().isBlank() ? req.mucDichThue() : existing.mucDichThue(),
                     req != null && req.phamViSuDung() != null && !req.phamViSuDung().isBlank() ? req.phamViSuDung() : existing.phamViSuDung(),
@@ -1216,7 +1218,7 @@ public class HopDongService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Phiên bản hồ sơ không khớp (hồ sơ đã bị thay đổi). Vui lòng tải lại trang.");
         }
 
-        int affected = hopDongHoSoRepository.moLaiDraft(hopDongId, hoSo.revision(), nguoiDung.id());
+        int affected = hopDongHoSoRepository.moLaiDraft(hopDongId, hoSo.revision(), nguoiDung.id(), LocalDate.now(clock));
         if (affected == 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Không thể mở lại bản nháp do xung đột phiên bản hoặc trạng thái hồ sơ.");
         }

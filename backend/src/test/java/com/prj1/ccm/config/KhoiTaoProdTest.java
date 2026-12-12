@@ -1,8 +1,11 @@
 package com.prj1.ccm.config;
 
 import com.prj1.ccm.support.TestPostgres;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import javax.sql.DataSource;
 import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -29,6 +32,16 @@ class KhoiTaoProdTest {
     }
 
     @Autowired JdbcTemplate jdbc;
+    @Autowired DataSource dataSource;
+
+    @BeforeEach
+    void damBaoDbTrinhNguyen() {
+        if (dem("TAI_KHOAN") == 0 && dem("TO_CHUC") == 0) {
+            Flyway fw = Flyway.configure().dataSource(dataSource).cleanDisabled(false).load();
+            fw.clean();
+            fw.migrate();
+        }
+    }
 
     private long dem(String bang) { return jdbc.queryForObject("SELECT count(*) FROM " + bang, Long.class); }
 
@@ -48,6 +61,14 @@ class KhoiTaoProdTest {
 
         jdbc.update("DELETE FROM TAI_KHOAN WHERE email = 'that@example.vn'");
         chayProd();
+        assertThat(dem("TAI_KHOAN") + dem("NGUOI_DUNG") + dem("TOA_NHA") + dem("PHAN_QUYEN_TOA") + dem("TO_CHUC")).isZero();
+    }
+
+    @Test
+    void coDemo_dbTrinhNguyen_xoaTaiKhoanMauV2() {
+        assertThat(dem("TAI_KHOAN")).isEqualTo(5);
+        MockEnvironment env = new MockEnvironment().withProperty("lumor.demo.bat", "true");
+        new KhoiTaoProd(env, jdbc).run(new DefaultApplicationArguments());
         assertThat(dem("TAI_KHOAN") + dem("NGUOI_DUNG") + dem("TOA_NHA") + dem("PHAN_QUYEN_TOA") + dem("TO_CHUC")).isZero();
     }
 }

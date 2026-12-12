@@ -4,11 +4,13 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
+import java.sql.Date;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -22,12 +24,13 @@ public class YeuCauSuaChuaRepository {
     }
 
     public Long insert(YeuCauSuaChua yeuCau) {
+        LocalDate ngayTao = LocalDate.ofInstant(yeuCau.taoLuc(), ZoneId.of("Asia/Ho_Chi_Minh"));
         return jdbcTemplate.queryForObject(
                 """
                         INSERT INTO YEU_CAU_SUA_CHUA(
-                            phong_id, hop_dong_id, nguoi_tao_id, hang_muc, mo_ta, muc_do, trang_thai, tao_luc
+                            phong_id, hop_dong_id, nguoi_tao_id, hang_muc, mo_ta, muc_do, trang_thai, ma_yeu_cau, tao_luc
                         )
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, 'SC-' || TO_CHAR(?::date, 'YYYYMM') || '-' || LPAD(nextval('yeu_cau_sua_chua_ma_seq')::TEXT, 4, '0'), ?)
                         RETURNING id
                         """,
                 Long.class,
@@ -38,6 +41,7 @@ public class YeuCauSuaChuaRepository {
                 yeuCau.moTa(),
                 yeuCau.mucDo().name(),
                 yeuCau.trangThai().name(),
+                Date.valueOf(ngayTao),
                 Timestamp.from(yeuCau.taoLuc())
         );
     }

@@ -11,6 +11,7 @@ import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 @Repository
@@ -44,10 +45,10 @@ public class TaiSanRepository {
         ), phongId);
     }
 
-    public Long themTaiSan(Long phongId, YeuCauKhaiBaoTaiSan yeuCau) {
+    public Long themTaiSan(Long phongId, YeuCauKhaiBaoTaiSan yeuCau, LocalDate ngayLap) {
         String sql = """
-                INSERT INTO TAI_SAN_PHONG (phong_id, ten_tai_san, loai_tai_san, so_luong, tinh_trang, gia_tri_uoc_tinh, ghi_chu)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO TAI_SAN_PHONG (phong_id, ten_tai_san, loai_tai_san, so_luong, tinh_trang, gia_tri_uoc_tinh, ghi_chu, ngay_lap)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """;
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbcTemplate.update(connection -> {
@@ -59,6 +60,7 @@ public class TaiSanRepository {
             ps.setString(5, yeuCau.tinhTrang() != null ? yeuCau.tinhTrang() : "HOAT_DONG_TOT");
             ps.setBigDecimal(6, yeuCau.giaTriUocTinh() != null ? yeuCau.giaTriUocTinh() : BigDecimal.ZERO);
             ps.setString(7, yeuCau.ghiChu());
+            ps.setDate(8, Date.valueOf(ngayLap));
             return ps;
         }, keyHolder);
 
@@ -221,7 +223,7 @@ public class TaiSanRepository {
             ps.setLong(1, hopDongId);
             ps.setLong(2, phongId);
             ps.setString(3, yeuCau.loaiBienBan());
-            ps.setDate(4, Date.valueOf(yeuCau.ngayThucHien() != null ? yeuCau.ngayThucHien() : LocalDate.now()));
+            ps.setDate(4, Date.valueOf(Objects.requireNonNull(yeuCau.ngayThucHien(), "ngayThucHien")));
             ps.setLong(5, nguoiLapId);
             ps.setString(6, yeuCau.ghiChuChung());
             ps.setBigDecimal(7, finalTongKhauTru);

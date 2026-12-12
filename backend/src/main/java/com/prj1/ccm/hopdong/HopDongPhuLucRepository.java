@@ -10,6 +10,7 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 @Repository
@@ -77,8 +78,8 @@ public class HopDongPhuLucRepository {
                 hopDongId,
                 soPhuLuc,
                 tieuDe,
-                Date.valueOf(ngayLap != null ? ngayLap : LocalDate.now()),
-                Date.valueOf(ngayHieuLuc != null ? ngayHieuLuc : LocalDate.now()),
+                Date.valueOf(Objects.requireNonNull(ngayLap, "ngayLap")),
+                Date.valueOf(Objects.requireNonNull(ngayHieuLuc, "ngayHieuLuc")),
                 noiDungThayDoi,
                 trangThai != null ? trangThai : "DA_CHOT",
                 nguoiTaoId
