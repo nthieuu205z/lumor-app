@@ -27,7 +27,8 @@ CREATE TABLE YEU_CAU_THANH_TOAN_PAYOS (
     hoa_don_id BIGINT NOT NULL REFERENCES HOA_DON(id),
     so_tien NUMERIC(15,2) NOT NULL CHECK (so_tien > 0),
     payment_link_id VARCHAR(100) NOT NULL,
-    qr_code TEXT NOT NULL,
+    -- chuỗi EMV do payOS trả (không đặt tên chứa "qr": test FR-INV-10 cấm cột qr vì VietQR tĩnh không được lưu)
+    chuoi_emv TEXT NOT NULL,
     checkout_url TEXT NOT NULL,
     ten_tk_nhan VARCHAR(255) NULL,
     cuoi4_tk_nhan VARCHAR(4) NULL,

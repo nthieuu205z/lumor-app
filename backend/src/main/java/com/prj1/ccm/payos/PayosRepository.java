@@ -26,7 +26,7 @@ class PayosRepository {
                   BigDecimal daThu) {
     }
 
-    private static final String COT_YEU_CAU = "id, order_code, to_chuc_id, hoa_don_id, so_tien, payment_link_id, qr_code, checkout_url, "
+    private static final String COT_YEU_CAU = "id, order_code, to_chuc_id, hoa_don_id, so_tien, payment_link_id, chuoi_emv, checkout_url, "
             + "ten_tk_nhan, cuoi4_tk_nhan, trang_thai, het_han_luc, nguoi_tao_id";
     private static final String TU_HOA_DON = """
             SELECT hd.id, hd.to_chuc_id, p.toa_nha_id, hd.ma_hoa_don, p.so_phong, hd.trang_thai, hd.tong_tien, hd.da_thu
@@ -51,7 +51,7 @@ class PayosRepository {
 
     private static final RowMapper<YeuCau> YEU_CAU = (rs, i) -> new YeuCau(rs.getLong("id"), rs.getLong("order_code"),
             rs.getLong("to_chuc_id"), rs.getLong("hoa_don_id"), rs.getBigDecimal("so_tien"), rs.getString("payment_link_id"),
-            rs.getString("qr_code"), rs.getString("checkout_url"), rs.getString("ten_tk_nhan"), rs.getString("cuoi4_tk_nhan"),
+            rs.getString("chuoi_emv"), rs.getString("checkout_url"), rs.getString("ten_tk_nhan"), rs.getString("cuoi4_tk_nhan"),
             rs.getString("trang_thai"), luc(rs, "het_han_luc"), rs.getLong("nguoi_tao_id"));
 
     private static final RowMapper<HoaDon> HOA_DON = (rs, i) -> new HoaDon(rs.getLong(1), rs.getLong(2), rs.getLong(3),
@@ -122,7 +122,7 @@ class PayosRepository {
     YeuCau themYeuCau(long orderCode, long toChucId, long hoaDonId, BigDecimal soTien, String paymentLinkId, String qrCode,
                       String checkoutUrl, String tenTk, String cuoi4Tk, Instant hetHan, long nguoiTaoId) {
         return jdbc.queryForObject("""
-                INSERT INTO YEU_CAU_THANH_TOAN_PAYOS(order_code, to_chuc_id, hoa_don_id, so_tien, payment_link_id, qr_code, checkout_url,
+                INSERT INTO YEU_CAU_THANH_TOAN_PAYOS(order_code, to_chuc_id, hoa_don_id, so_tien, payment_link_id, chuoi_emv, checkout_url,
                     ten_tk_nhan, cuoi4_tk_nhan, het_han_luc, nguoi_tao_id, doi_soat_luc)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, now())
                 RETURNING """ + " " + COT_YEU_CAU, YEU_CAU, orderCode, toChucId, hoaDonId, soTien, paymentLinkId, qrCode, checkoutUrl,
