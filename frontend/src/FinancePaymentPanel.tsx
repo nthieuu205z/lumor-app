@@ -74,7 +74,7 @@ export default function FinancePaymentPanel({ token, hoaDonId, maHoaDon, conLai 
     try {
       return await financeRequest<YeuCauPayos>(token, `${invoiceUrl({ toaNhaId: toaNhaId!, kyId: kyId!, hoaDonId })}/payos`, 'POST', { soTien: payosMo })
     } catch (cause) {
-      if (cause instanceof ApiError && cause.ma === 'PAYOS_CHUA_CAU_HINH') throw new Error('Tổ chức chưa bật payOS. Dùng mã QR chuyển khoản ở trên.')
+      if (cause instanceof ApiError && (cause.ma ?? cause.message) === 'PAYOS_CHUA_CAU_HINH') throw new Error('Tổ chức chưa bật payOS. Dùng mã QR chuyển khoản ở trên.')
       throw cause
     }
   }, [token, toaNhaId, kyId, hoaDonId, payosMo])

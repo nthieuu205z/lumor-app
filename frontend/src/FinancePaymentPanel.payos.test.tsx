@@ -42,7 +42,7 @@ describe('Thu tiền: QR payOS của QL/Chủ', () => {
   })
 
   it('tổ chức chưa bật payOS (409 PAYOS_CHUA_CAU_HINH) → báo dùng VietQR, không vỡ màn', async () => {
-    taoPayos = () => json({ ma: 'PAYOS_CHUA_CAU_HINH', thongBao: 'x' }, 409)
+    taoPayos = () => json({ thongBao: 'PAYOS_CHUA_CAU_HINH' }, 409) // đúng dạng backend trả (ResponseStatusException)
     await mo(); await bam()
     expect(container.querySelector('[data-qr-payos-loi]')!.textContent).toContain('Tổ chức chưa bật payOS')
   })
