@@ -12,7 +12,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
@@ -46,7 +49,8 @@ class KyThanhToanServiceTest {
                 kyThanhToanRepository,
                 chiSoDichVuRepository,
                 nguoiOCungRepository,
-                nhanKhauKyRepository
+                nhanKhauKyRepository,
+                Clock.fixed(Instant.parse("2026-08-25T00:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh"))
         );
         NguoiDung quanLy = new NguoiDung(3L, "Quan ly", "0900000003", "hash", VaiTro.QUAN_LY,
                 TrangThaiNguoiDung.HOAT_DONG, 0, null);

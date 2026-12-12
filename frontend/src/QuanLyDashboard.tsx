@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from 'react'
+import { bayGio } from './dongHo'
 import {
   ApiError,
   fetchDashboardQuanLy,
@@ -229,7 +230,7 @@ export function QuanLyDashboard({ token, mobile = false }: Props): React.ReactEl
   const kpi = dashboard?.kpi
   const cong = dashboard?.congToChuaGhi
   const tenToa = toaNhaList.find((t) => t.id === (toaNhaId ?? dashboard?.toaNhaId))?.ten ?? dashboard?.tenToaNha ?? ''
-  const conNgay = ngayChot ? Math.ceil((new Date(`${ngayChot}T23:59:59`).getTime() - Date.now()) / 86_400_000) : null
+  const conNgay = ngayChot ? Math.ceil((new Date(`${ngayChot}T23:59:59`).getTime() - bayGio().getTime()) / 86_400_000) : null
   // Máy chủ trả "Tháng 11/2026 - <tên toà>": chỉ lấy phần tháng cho tiêu đề.
   const tenKy = (cong?.tenKyHienTai ?? '').split(' - ')[0]
   const tieuDePhu = [

@@ -1,0 +1,8 @@
+ChuongThongBao.tsx Date.now() # [GIỮ] "x phút trước" so với tao_luc giờ thật
+congKhai/ChiTietPhong.tsx new Date() # [GIỮ] trang công khai, không có tổ chức -> giờ thật
+congKhai/ChiTietPhong.tsx Date.now() # [GIỮ] trang công khai, không có tổ chức -> giờ thật
+congKhai/ChiTietPhong.tsx new Date() # [GIỮ] trang công khai, không có tổ chức -> giờ thật
+design/layout/Screen.tsx Date.now() # [GIỮ] hạn JWT giờ thật
+design/layout/Screen.tsx Date.now() # [GIỮ] hạn JWT giờ thật
+ThongBao.tsx Date.now() # [GIỮ] id ngẫu nhiên cục bộ
+ThuTien.tsx new Date() # [GIỮ] giờ:phút theo giờ thật

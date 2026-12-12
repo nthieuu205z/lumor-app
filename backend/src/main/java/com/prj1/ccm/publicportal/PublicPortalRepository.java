@@ -47,7 +47,8 @@ public class PublicPortalRepository {
             BigDecimal giaDen,
             String loaiPhong,
             String tuKhoa,
-            Boolean chiPhongTrong) {
+            Boolean chiPhongTrong,
+            LocalDate homNay) {
         StringBuilder sql = new StringBuilder("""
                 SELECT p.id, p.toa_nha_id, t.ten AS ten_toa, t.dia_chi AS dia_chi_toa,
                        p.so_phong, p.tang, p.dien_tich, p.suc_chua, p.gia_thue_mac_dinh,
@@ -133,7 +134,7 @@ public class PublicPortalRepository {
         for (PublicPhongDto phong : dsPhong) {
             List<DichVuCongKhaiDto> bangGia = cacheBangGia.computeIfAbsent(
                     phong.toaNhaId(),
-                    this::layBangGiaDichVuCuaToa);
+                    id -> layBangGiaDichVuCuaToa(id, homNay));
             ketQua.add(new PublicPhongDto(
                     phong.id(), phong.toaNhaId(), phong.tenToaNha(), phong.diaChiToaNha(),
                     phong.soPhong(), phong.tang(), phong.dienTich(), phong.sucChua(),
@@ -144,7 +145,7 @@ public class PublicPortalRepository {
         return ketQua;
     }
 
-    public Optional<PublicPhongDto> layChiTietPhong(Long phongId) {
+    public Optional<PublicPhongDto> layChiTietPhong(Long phongId, LocalDate homNay) {
         String sql = """
                 SELECT p.id, p.toa_nha_id, t.ten AS ten_toa, t.dia_chi AS dia_chi_toa,
                        p.so_phong, p.tang, p.dien_tich, p.suc_chua, p.gia_thue_mac_dinh,
@@ -165,7 +166,7 @@ public class PublicPortalRepository {
                 default -> "Ngừng cho thuê";
             };
             Long toaNhaId = rs.getLong("toa_nha_id");
-            List<DichVuCongKhaiDto> bangGia = layBangGiaDichVuCuaToa(toaNhaId);
+            List<DichVuCongKhaiDto> bangGia = layBangGiaDichVuCuaToa(toaNhaId, homNay);
 
             return new PublicPhongDto(
                     rs.getLong("id"),
@@ -190,14 +191,14 @@ public class PublicPortalRepository {
         return ketQua.isEmpty() ? Optional.empty() : Optional.of(ketQua.get(0));
     }
 
-    public List<DichVuCongKhaiDto> layBangGiaDichVuCuaToa(Long toaNhaId) {
+    public List<DichVuCongKhaiDto> layBangGiaDichVuCuaToa(Long toaNhaId, LocalDate homNay) {
         String sql = """
                 SELECT d.id, d.ten, d.don_vi, d.cach_tinh, d.che_do_gia, bg.don_gia
                 FROM DICH_VU d
                 LEFT JOIN LATERAL (
                     SELECT don_gia
                     FROM BANG_GIA bg
-                    WHERE bg.dich_vu_id = d.id AND bg.ngay_hieu_luc <= CURRENT_DATE
+                    WHERE bg.dich_vu_id = d.id AND bg.ngay_hieu_luc <= ?
                     ORDER BY bg.ngay_hieu_luc DESC
                     LIMIT 1
                 ) bg ON TRUE
@@ -210,7 +211,7 @@ public class PublicPortalRepository {
                 rs.getString("don_vi"),
                 rs.getBigDecimal("don_gia"),
                 rs.getString("cach_tinh"),
-                rs.getString("che_do_gia")), toaNhaId);
+                rs.getString("che_do_gia")), java.sql.Date.valueOf(homNay), toaNhaId);
     }
 
     public Long luuLichHen(YeuCauDatLichHen yeuCau) {

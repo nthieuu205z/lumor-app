@@ -10,6 +10,7 @@ import com.prj1.ccm.toanha.PhanQuyenToaService;
 import com.prj1.ccm.toanha.TrangThaiPhongService;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Clock;
 import java.time.ZoneId;
@@ -18,6 +19,7 @@ import java.util.Optional;
 
 @Service
 public class PublicPortalService {
+    private static final ZoneId ZONE_VN = ZoneId.of("Asia/Ho_Chi_Minh");
     private final PublicPortalRepository publicPortalRepository;
     private final PhanQuyenToaService phanQuyenToaService;
     private final TrangThaiPhongService trangThaiPhongService;
@@ -42,11 +44,13 @@ public class PublicPortalService {
             String tuKhoa,
             Boolean chiPhongTrong
     ) {
-        return publicPortalRepository.layDanhSachPhong(toaNhaId, giaTu, giaDen, loaiPhong, tuKhoa, chiPhongTrong);
+        return publicPortalRepository.layDanhSachPhong(
+                toaNhaId, giaTu, giaDen, loaiPhong, tuKhoa, chiPhongTrong,
+                LocalDate.now(clock.withZone(ZONE_VN)));
     }
 
     public Optional<PublicPhongDto> layChiTietPhong(Long phongId) {
-        return publicPortalRepository.layChiTietPhong(phongId);
+        return publicPortalRepository.layChiTietPhong(phongId, LocalDate.now(clock.withZone(ZONE_VN)));
     }
 
     @Transactional
@@ -60,7 +64,7 @@ public class PublicPortalService {
         }
         Long toaNhaId = yeuCau.toaNhaId();
         if (toaNhaId == null && yeuCau.phongId() != null) {
-            toaNhaId = publicPortalRepository.layChiTietPhong(yeuCau.phongId())
+            toaNhaId = publicPortalRepository.layChiTietPhong(yeuCau.phongId(), LocalDate.now(clock.withZone(ZONE_VN)))
                     .map(PublicPhongDto::toaNhaId)
                     .orElse(null);
         }

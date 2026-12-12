@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ApiError, fetchHopDongQuanLy, type ThongTinHopDong } from './api'
+import { bayGio } from './dongHo'
 import { dinhDangNgayIso, dinhDangTien } from './design/core/format'
 import { DauTrang } from './design/layout/DauTrang'
 import { Icon } from './design/core/Icon'
@@ -190,7 +191,7 @@ const CSS_THE_MOBILE = `@media (min-width: 768px) { .hd-bang .table td { white-s
 }`
 
 function soNgayTu(ngay: string): number {
-  return Math.round((new Date(`${ngay}T00:00:00`).getTime() - new Date().setHours(0, 0, 0, 0)) / 86_400_000)
+  return Math.round((new Date(`${ngay}T00:00:00`).getTime() - bayGio().setHours(0, 0, 0, 0)) / 86_400_000)
 }
 
 function tinhTrang(h: ThongTinHopDong): { nhan: string; canh: boolean } {

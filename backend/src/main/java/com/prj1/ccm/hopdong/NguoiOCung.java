@@ -27,8 +27,9 @@ public record NguoiOCung(
             String hoTenNguoiThue,
             String quanHe,
             LocalDate tuNgay,
-            LocalDate denNgay
+            LocalDate denNgay,
+            LocalDateTime thoiDiemDeNghi
     ) {
-        this(id, hopDongId, nguoiThueId, hoTenNguoiThue, quanHe, tuNgay, denNgay, "NGUOI_O", "DA_DUYET", null, LocalDateTime.now(), null, null, null, null);
+        this(id, hopDongId, nguoiThueId, hoTenNguoiThue, quanHe, tuNgay, denNgay, "NGUOI_O", "DA_DUYET", null, thoiDiemDeNghi, null, null, null, null);
     }
 }

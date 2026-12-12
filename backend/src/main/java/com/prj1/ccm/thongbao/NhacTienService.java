@@ -1,5 +1,8 @@
 package com.prj1.ccm.thongbao;
 
+import com.prj1.ccm.dongho.DongHoNghiepVu;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -21,6 +24,7 @@ import java.util.Set;
 
 @Service
 public class NhacTienService {
+    private static final Logger LOG = LoggerFactory.getLogger(NhacTienService.class);
     private static final ZoneId ZONE_KINH_DOANH = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final List<Integer> MOC_NGUOI_THUE = List.of(-3, 1, 5);
     private static final int MOC_QUAN_LY = 5;
@@ -48,17 +52,40 @@ public class NhacTienService {
         this.giaoDichGhiLoi.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
-    /** FR-NTF-04, FR-NTF-05, and FR-NTF-07 process reminders for the current Asia/Ho_Chi_Minh business date. */
+    /** FR-NTF-04, FR-NTF-05, and FR-NTF-07 process reminders for each active organization's business date. */
     public KetQuaXuLy xuLy() {
-        return xuLy(LocalDate.now(clock.withZone(ZONE_KINH_DOANH)));
+        int soThanhCong = 0;
+        int soThatBai = 0;
+        // Chỉ tổ chức HOAT_DONG: tổ chức bị khoá thì không nhắc nợ (quyết định sản phẩm).
+        for (Long toChucId : nhacTienRepository.timCacToChucHoatDong()) {
+            try {
+                KetQuaXuLy ketQua = xuLyToChuc(toChucId);
+                soThanhCong += ketQua.soThanhCong();
+                soThatBai += ketQua.soThatBai();
+            } catch (RuntimeException exception) {
+                soThatBai++;
+                LOG.warn("Nhắc tiền lỗi, bỏ qua tổ chức toChucId={}", toChucId, exception);
+            }
+        }
+        return new KetQuaXuLy(soThanhCong, soThatBai);
+    }
+
+    public KetQuaXuLy xuLyToChuc(Long toChucId) {
+        Objects.requireNonNull(toChucId, "toChucId");
+        return DongHoNghiepVu.trongToChuc(toChucId, () ->
+                xuLyTrongPhamVi(toChucId, LocalDate.now(clock.withZone(ZONE_KINH_DOANH))));
     }
 
     /** FR-NTF-04, FR-NTF-05, and FR-NTF-07 provide the deterministic processor/retry entry point. */
     public KetQuaXuLy xuLy(LocalDate ngayNghiepVu) {
+        return xuLyTrongPhamVi(null, ngayNghiepVu);
+    }
+
+    private KetQuaXuLy xuLyTrongPhamVi(Long toChucId, LocalDate ngayNghiepVu) {
         Objects.requireNonNull(ngayNghiepVu, "ngayNghiepVu");
         int soThanhCong = 0;
         int soThatBai = 0;
-        for (Long hoaDonId : nhacTienRepository.timHoaDonDenMoc(ngayNghiepVu)) {
+        for (Long hoaDonId : nhacTienRepository.timHoaDonDenMoc(ngayNghiepVu, toChucId)) {
             try {
                 List<DaGui> daGui = giaoDichNhacTien.execute(status -> xuLyMotHoaDon(hoaDonId, ngayNghiepVu));
                 soThanhCong += daGui == null ? 0 : daGui.size();

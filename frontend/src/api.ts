@@ -1,4 +1,5 @@
 import { nap } from './diaChi'
+import { datSoNgayLech } from './dongHo'
 export type HealthStatus = {
   status: string
   database: string
@@ -646,6 +647,7 @@ export type DangNhapResponse = {
 export type ThongTinMe = {
   taiKhoan: { id: number; hoTen: string; email: string | null; soDienThoai: string | null }
   dangChon: DangChon | null
+  soNgayLech: number
 }
 
 export const TEN_VAI_TRO: Record<string, string> = {
@@ -721,7 +723,9 @@ export async function fetchPhien(token: string): Promise<ThongTinMe> {
     throw await toApiError(response, 'Không thể tải thông tin người dùng.')
   }
 
-  return response.json() as Promise<ThongTinMe>
+  const me = (await response.json()) as ThongTinMe
+  datSoNgayLech(me.soNgayLech ?? 0)
+  return me
 }
 
 /** Dạng phẳng cho các màn cũ chỉ cần tên/id; ném lỗi khi chưa chọn tổ chức. */

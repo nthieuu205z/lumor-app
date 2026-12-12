@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
 
@@ -25,6 +26,7 @@ public class DiemDoDungChungService {
     private final KyThanhToanRepository kyThanhToanRepository;
     private final PhanQuyenToaService phanQuyenToaService;
     private final NhatKyThaoTacRepository nhatKyThaoTacRepository;
+    private final Clock clock;
 
     public DiemDoDungChungService(
             DiemDoDungChungRepository repository,
@@ -32,7 +34,8 @@ public class DiemDoDungChungService {
             CanhBaoTieuThuRepository canhBaoRepository,
             KyThanhToanRepository kyThanhToanRepository,
             PhanQuyenToaService phanQuyenToaService,
-            NhatKyThaoTacRepository nhatKyThaoTacRepository
+            NhatKyThaoTacRepository nhatKyThaoTacRepository,
+            Clock clock
     ) {
         this.repository = repository;
         this.doiSoatService = doiSoatService;
@@ -40,6 +43,7 @@ public class DiemDoDungChungService {
         this.kyThanhToanRepository = kyThanhToanRepository;
         this.phanQuyenToaService = phanQuyenToaService;
         this.nhatKyThaoTacRepository = nhatKyThaoTacRepository;
+        this.clock = clock;
     }
 
     public List<DiemDoDungChungRepository.DiemDoRecord> layDanhSach(NguoiDung nguoiDung, Long toaNhaId) {
@@ -138,7 +142,8 @@ public class DiemDoDungChungService {
                 yeuCau.chiSoCuoiCongToCu(),
                 yeuCau.chiSoDauCongToMoi(),
                 nguoiDung.id(),
-                yeuCau.ghiChu()
+                yeuCau.ghiChu(),
+                clock.instant()
         );
 
         // Ghi audit log

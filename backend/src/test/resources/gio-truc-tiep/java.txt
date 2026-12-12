@@ -1,0 +1,6 @@
+# Chỗ Java tự lấy giờ không qua đồng hồ nghiệp vụ, đếm trên main 1662c63 (12/12/2026). Mỗi dòng = một chỗ gọi.
+# Danh sách chỉ được co lại (QuetLayGioTrucTiepTest). Lô 2 xoá các dòng [NGHIỆP VỤ]; dòng còn lại phải có lý do.
+com.prj1.ccm.dongho.DongHoConfig java.time.Clock.system                         # [GIỮ] nguồn giờ thật duy nhất (bean gioThat)
+com.prj1.ccm.suachua.BaoGiaSuaChuaRepository java.lang.System.currentTimeMillis  # [GIỮ] chỉ là số dự phòng khi sequence null, không phải ngày
+com.prj1.ccm.suachua.ThanhToanThoRepository java.lang.System.currentTimeMillis   # [GIỮ] như trên
+com.prj1.ccm.suachua.ThoBatchDemoSeeder java.time.Instant.now                    # [GIỮ] seeder demo cũ (profile presentation-demo), không chạy ở hộp cát

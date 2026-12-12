@@ -6,6 +6,8 @@ import org.springframework.stereotype.Repository;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -157,15 +159,16 @@ public class DiemDoDungChungRepository {
             BigDecimal chiSoCuoiCongToCu,
             BigDecimal chiSoDauCongToMoi,
             Long nguoiGhiId,
-            String ghiChu
+            String ghiChu,
+            Instant thoiDiemGhi
     ) {
         jdbcTemplate.update(
                 """
                 INSERT INTO CHI_SO_DUNG_CHUNG (
                     diem_do_id, ky_id, chi_so_dau, chi_so_cuoi, muc_tieu_thu,
                     co_thay_cong_to, chi_so_cuoi_cong_to_cu, chi_so_dau_cong_to_moi,
-                    nguoi_ghi_id, ghi_chu
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    nguoi_ghi_id, ghi_chu, thoi_diem_ghi
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (diem_do_id, ky_id) DO UPDATE SET
                     chi_so_dau = EXCLUDED.chi_so_dau,
                     chi_so_cuoi = EXCLUDED.chi_so_cuoi,
@@ -175,7 +178,7 @@ public class DiemDoDungChungRepository {
                     chi_so_dau_cong_to_moi = EXCLUDED.chi_so_dau_cong_to_moi,
                     nguoi_ghi_id = EXCLUDED.nguoi_ghi_id,
                     ghi_chu = EXCLUDED.ghi_chu,
-                    thoi_diem_ghi = CURRENT_TIMESTAMP
+                    thoi_diem_ghi = EXCLUDED.thoi_diem_ghi
                 """,
                 diemDoId,
                 kyId,
@@ -186,7 +189,8 @@ public class DiemDoDungChungRepository {
                 chiSoCuoiCongToCu,
                 chiSoDauCongToMoi,
                 nguoiGhiId,
-                ghiChu
+                ghiChu,
+                Timestamp.from(thoiDiemGhi)
         );
     }
 

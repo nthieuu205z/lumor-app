@@ -29,7 +29,7 @@ public class KhoiTaoProd implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
-        if (!env.acceptsProfiles(Profiles.of("prod", "production"))) return;
+        if (!env.acceptsProfiles(Profiles.of("prod", "production")) && !env.getProperty("lumor.demo.bat", Boolean.class, false)) return;
         boolean trinhNguyen = dem("SELECT count(*) FROM TO_CHUC WHERE ma <> 'demo'") == 0
                 && dem("SELECT count(*) FROM TOA_NHA WHERE ma_toa NOT IN ('TN-A','TN-B')") == 0
                 && dem("SELECT count(*) FROM TAI_KHOAN WHERE so_dien_thoai IS NULL OR so_dien_thoai NOT IN (" + SDT + ")") == 0

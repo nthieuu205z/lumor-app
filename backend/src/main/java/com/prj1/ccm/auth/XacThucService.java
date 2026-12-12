@@ -1,5 +1,6 @@
 package com.prj1.ccm.auth;
 
+import com.prj1.ccm.dongho.DongHoNghiepVu;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 
@@ -28,7 +29,7 @@ public class XacThucService {
         this.nguoiDungRepository = nguoiDungRepository;
         this.passwordHasher = passwordHasher;
         this.jwtTokenService = jwtTokenService;
-        this.clock = clock;
+        this.clock = DongHoNghiepVu.gioThat(clock);
         this.dummyPasswordHash = passwordHasher.hash("timing-only-dummy-password");
     }
 

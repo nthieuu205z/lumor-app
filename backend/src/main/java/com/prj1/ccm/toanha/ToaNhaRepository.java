@@ -5,6 +5,8 @@ import com.prj1.ccm.nguoidung.VaiTro;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.sql.Date;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -80,13 +82,13 @@ public class ToaNhaRepository {
         return dem != null && dem > 0;
     }
 
-    public Long insert(ToaNha toaNha) {
+    public Long insert(ToaNha toaNha, LocalDate pcccNgayKiemTraTiep) {
         return jdbcTemplate.queryForObject(
                 """
                         INSERT INTO TOA_NHA (
-                            to_chuc_id, ma_toa, ten, dia_chi, so_tang, ngay_chot_so, so_ngay_han_tt, ma_ngan_hang, tk_ngan_hang, nguong_that_thoat, bat_buoc_anh_cong_to
+                            to_chuc_id, ma_toa, ten, dia_chi, so_tang, ngay_chot_so, so_ngay_han_tt, ma_ngan_hang, tk_ngan_hang, nguong_that_thoat, bat_buoc_anh_cong_to, pccc_ngay_kiem_tra_tiep
                         )
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         RETURNING id
                         """,
                 Long.class,
@@ -100,7 +102,8 @@ public class ToaNhaRepository {
                 toaNha.maNganHang(),
                 toaNha.tkNganHang(),
                 toaNha.nguongThatThoat(),
-                toaNha.batBuocAnhCongTo()
+                toaNha.batBuocAnhCongTo(),
+                Date.valueOf(pcccNgayKiemTraTiep)
         );
     }
 

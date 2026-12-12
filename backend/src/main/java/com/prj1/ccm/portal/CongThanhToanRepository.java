@@ -56,10 +56,10 @@ class CongThanhToanRepository {
     }
 
     /** @return true nếu vừa tạo mới, false nếu đã báo trước đó. */
-    boolean themBao(Long hoaDonId, Long nguoiThueId) {
+    boolean themBao(Long hoaDonId, Long nguoiThueId, Instant baoLuc) {
         return jdbcTemplate.update(
-                "INSERT INTO BAO_DA_CHUYEN(hoa_don_id, nguoi_thue_id) VALUES (?, ?) ON CONFLICT DO NOTHING",
-                hoaDonId, nguoiThueId) == 1;
+                "INSERT INTO BAO_DA_CHUYEN(hoa_don_id, nguoi_thue_id, bao_luc) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
+                hoaDonId, nguoiThueId, Timestamp.from(baoLuc)) == 1;
     }
 
     Instant baoLuc(Long hoaDonId) {

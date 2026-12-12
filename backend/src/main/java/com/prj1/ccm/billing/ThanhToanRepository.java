@@ -5,13 +5,18 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
+import java.sql.Date;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
 @Repository
 class ThanhToanRepository {
+    private static final ZoneId ZONE_VN = ZoneId.of("Asia/Ho_Chi_Minh");
     private final JdbcTemplate jdbcTemplate;
 
     ThanhToanRepository(JdbcTemplate jdbcTemplate) {
@@ -108,12 +113,14 @@ class ThanhToanRepository {
     }
 
     ThanhToanDaGhi ghiNhan(ThanhToanMoi thanhToan) {
+        Date ngayBienLai = Date.valueOf(LocalDate.ofInstant(thanhToan.thoiDiemTao(), ZONE_VN));
+        Timestamp taoLuc = Timestamp.from(thanhToan.thoiDiemTao());
         return jdbcTemplate.queryForObject(
                 """
                         INSERT INTO THANH_TOAN (
-                            hoa_don_id, so_tien, loai, hinh_thuc, ngay_thu, nguoi_thu_id
+                            hoa_don_id, so_tien, loai, hinh_thuc, ngay_thu, nguoi_thu_id, ma_bien_lai, thoi_diem_tao
                         )
-                        VALUES (?, ?, 'THU', ?, ?, ?)
+                        VALUES (?, ?, 'THU', ?, ?, ?, 'TT-' || TO_CHAR(?::date, 'YYYYMMDD') || '-' || LPAD(NEXTVAL('seq_thanh_toan_ma_bien_lai')::TEXT, 8, '0'), ?)
                         RETURNING id, ma_bien_lai
                         """,
                 (resultSet, rowNum) -> new ThanhToanDaGhi(
@@ -123,16 +130,20 @@ class ThanhToanRepository {
                 thanhToan.hoaDonId(),
                 thanhToan.soTien(),
                 thanhToan.hinhThuc().name(),
-                java.sql.Date.valueOf(thanhToan.ngayThu()),
-                thanhToan.nguoiThuId()
+                Date.valueOf(thanhToan.ngayThu()),
+                thanhToan.nguoiThuId(),
+                ngayBienLai,
+                taoLuc
         );
     }
 
     ThanhToanDaGhi ghiNhanDoiUng(ThanhToanDoiUngMoi thanhToan) {
+        Date ngayBienLai = Date.valueOf(LocalDate.ofInstant(thanhToan.thoiDiemTao(), ZONE_VN));
+        Timestamp taoLuc = Timestamp.from(thanhToan.thoiDiemTao());
         return jdbcTemplate.queryForObject(
                 """
-                        INSERT INTO THANH_TOAN (hoa_don_id, so_tien, loai, dieu_chinh_cho_id, ly_do, nguoi_thu_id)
-                        VALUES (?, ?, 'DOI_UNG', ?, ?, ?)
+                        INSERT INTO THANH_TOAN (hoa_don_id, so_tien, loai, dieu_chinh_cho_id, ly_do, nguoi_thu_id, ma_bien_lai, thoi_diem_tao)
+                        VALUES (?, ?, 'DOI_UNG', ?, ?, ?, 'TT-' || TO_CHAR(?::date, 'YYYYMMDD') || '-' || LPAD(NEXTVAL('seq_thanh_toan_ma_bien_lai')::TEXT, 8, '0'), ?)
                         RETURNING id, ma_bien_lai
                         """,
                 (resultSet, rowNum) -> new ThanhToanDaGhi(
@@ -143,19 +154,25 @@ class ThanhToanRepository {
                 thanhToan.soTien(),
                 thanhToan.dieuChinhChoId(),
                 thanhToan.lyDo(),
-                thanhToan.nguoiThuId()
+                thanhToan.nguoiThuId(),
+                ngayBienLai,
+                taoLuc
         );
     }
 
-    void ghiNhanQuyetToan(Long hoaDonId, BigDecimal soTien, Long nguoiThucHienId) {
+    void ghiNhanQuyetToan(Long hoaDonId, BigDecimal soTien, Long nguoiThucHienId, Instant thoiDiemTao) {
+        Date ngayBienLai = Date.valueOf(LocalDate.ofInstant(thoiDiemTao, ZONE_VN));
+        Timestamp taoLuc = Timestamp.from(thoiDiemTao);
         jdbcTemplate.update(
                 """
-                        INSERT INTO THANH_TOAN (hoa_don_id, so_tien, loai, nguoi_thu_id)
-                        VALUES (?, ?, 'QUYET_TOAN', ?)
+                        INSERT INTO THANH_TOAN (hoa_don_id, so_tien, loai, nguoi_thu_id, ma_bien_lai, thoi_diem_tao)
+                        VALUES (?, ?, 'QUYET_TOAN', ?, 'TT-' || TO_CHAR(?::date, 'YYYYMMDD') || '-' || LPAD(NEXTVAL('seq_thanh_toan_ma_bien_lai')::TEXT, 8, '0'), ?)
                         """,
                 hoaDonId,
                 soTien,
-                nguoiThucHienId
+                nguoiThucHienId,
+                ngayBienLai,
+                taoLuc
         );
     }
 
@@ -216,7 +233,8 @@ class ThanhToanRepository {
             BigDecimal soTien,
             HinhThucThanhToan hinhThuc,
             LocalDate ngayThu,
-            Long nguoiThuId
+            Long nguoiThuId,
+            Instant thoiDiemTao
     ) {
     }
 
@@ -228,7 +246,8 @@ class ThanhToanRepository {
             BigDecimal soTien,
             Long dieuChinhChoId,
             String lyDo,
-            Long nguoiThuId
+            Long nguoiThuId,
+            Instant thoiDiemTao
     ) {
     }
 

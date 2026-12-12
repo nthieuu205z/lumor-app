@@ -10,6 +10,7 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Objects;
 import java.util.Optional;
 
 @Repository
@@ -117,7 +118,7 @@ public class HopDongHoSoRepository {
                 hoSo.mauHopDongId(),
                 hoSo.mauPhienBan(),
                 hoSo.tieuDe(),
-                hoSo.ngayLap() != null ? Date.valueOf(hoSo.ngayLap()) : Date.valueOf(java.time.LocalDate.now()),
+                Date.valueOf(Objects.requireNonNull(hoSo.ngayLap(), "ngayLap")),
                 hoSo.diaDiemLap(),
                 hoSo.mucDichThue(),
                 hoSo.phamViSuDung(),
@@ -195,7 +196,7 @@ public class HopDongHoSoRepository {
                 hoSo.mauHopDongId(),
                 hoSo.mauPhienBan(),
                 hoSo.tieuDe(),
-                hoSo.ngayLap() != null ? Date.valueOf(hoSo.ngayLap()) : Date.valueOf(java.time.LocalDate.now()),
+                Date.valueOf(Objects.requireNonNull(hoSo.ngayLap(), "ngayLap")),
                 hoSo.diaDiemLap(),
                 hoSo.mucDichThue(),
                 hoSo.phamViSuDung(),
@@ -299,7 +300,7 @@ public class HopDongHoSoRepository {
         );
     }
 
-    public int moLaiDraft(Long hopDongId, int expectedRevision, Long nguoiDungId) {
+    public int moLaiDraft(Long hopDongId, int expectedRevision, Long nguoiDungId, LocalDate ngayLapMacDinh) {
         Optional<HopDongHoSo> currentOpt = findByHopDongIdAndRevision(hopDongId, expectedRevision);
         if (currentOpt.isEmpty()) return 0;
         HopDongHoSo cur = currentOpt.get();
@@ -336,7 +337,7 @@ public class HopDongHoSoRepository {
         return jdbcTemplate.update(
                 sql,
                 cur.hopDongId(), newRev, cur.mauHopDongId(), cur.mauPhienBan(), cur.tieuDe(),
-                cur.ngayLap() != null ? Date.valueOf(cur.ngayLap()) : Date.valueOf(LocalDate.now()), cur.diaDiemLap(), cur.mucDichThue(), cur.phamViSuDung(),
+                cur.ngayLap() != null ? Date.valueOf(cur.ngayLap()) : Date.valueOf(Objects.requireNonNull(ngayLapMacDinh, "ngayLapMacDinh")), cur.diaDiemLap(), cur.mucDichThue(), cur.phamViSuDung(),
                 cur.ngayNhanPhong() != null ? Date.valueOf(cur.ngayNhanPhong()) : null,
                 cur.phuongThucThanhToan(), cur.kyThanhToanThang(), cur.hanThanhToanNgay(), cur.taiKhoanNhanTien(),
                 cur.dieuKienDieuChinhGia(), cur.bienBanBanGiaoId(),

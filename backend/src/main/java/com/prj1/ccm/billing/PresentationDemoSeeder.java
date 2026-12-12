@@ -47,6 +47,7 @@ public class PresentationDemoSeeder implements CommandLineRunner {
         @Override public boolean matches(ConditionContext c, AnnotatedTypeMetadata m) {
             var e = c.getEnvironment();
             return e.getProperty("ardo.nap-to-chuc-mau", Boolean.class, false)
+                    || e.getProperty("lumor.demo.bat", Boolean.class, false)
                     || (e.acceptsProfiles(Profiles.of("presentation-demo")) && e.getProperty("app.presentation-demo.enabled", Boolean.class, false));
         }
     }
@@ -73,7 +74,8 @@ public class PresentationDemoSeeder implements CommandLineRunner {
     private final String password;
     private final boolean napToChucMau;
     private final String matKhauMau;
-    /** Tổ chức đang nạp (singleton chạy một lần, một luồng). */
+    private final boolean demoBat;
+    /** Tổ chức đang nạp (khoá pg_advisory_xact_lock tuần tự hoá). */
     private Long toChuc = NguoiDung.TO_CHUC_DEMO;
 
     public PresentationDemoSeeder(JdbcTemplate jdbc, Environment env, PasswordHasher hasher,
@@ -89,6 +91,7 @@ public class PresentationDemoSeeder implements CommandLineRunner {
             @Value("${ardo.nap-to-chuc-mau:false}") boolean napToChucMau,
             @Value("${ardo.mau.mat-khau:}") String matKhauMau) {
         this.napToChucMau=napToChucMau; this.matKhauMau=matKhauMau;
+        this.demoBat=env.getProperty("lumor.demo.bat", Boolean.class, false);
         this.jdbc=jdbc; this.env=env; this.hasher=hasher; this.contracts=contracts; this.assets=assets;
         this.occupants=occupants; this.deposits=deposits; this.periods=periods; this.meters=meters;
         this.invoices=invoices; this.calculator=calculator; this.publication=publication; this.payments=payments;
@@ -100,6 +103,7 @@ public class PresentationDemoSeeder implements CommandLineRunner {
     @Transactional(rollbackFor = Exception.class)
     public void run(String... args) {
         if (napToChucMau) { napToChucMau(); return; }
+        if (demoBat) return;
         String database = jdbc.queryForObject("SELECT current_database()", String.class);
         if (Arrays.stream(env.getActiveProfiles()).anyMatch(p -> p.equalsIgnoreCase("prod") || p.equalsIgnoreCase("production")))
             throw new IllegalStateException("Presentation seed is forbidden with production profiles.");
@@ -120,40 +124,61 @@ public class PresentationDemoSeeder implements CommandLineRunner {
         }
         requireFreshDatabase();
         toChuc = NguoiDung.TO_CHUC_DEMO;
-        sinh(ref, hasher.hash(password), true);
+        sinh(ref, hasher.hash(password), true, "0999");
     }
 
     private void napToChucMau() {
         if (matKhauMau.length() < 12 || matKhauMau.length() > 128) throw new IllegalStateException("Nạp tổ chức mẫu cần ARDO_MAU_MAT_KHAU dài 12–128 ký tự.");
+        Long id = napToChucVoiNguonHash(MA_TO_CHUC_MAU, TEN_TO_CHUC_MAU, "0999", () -> hasher.hash(matKhauMau));
+        LOG.warn("Đã nạp tổ chức mẫu '{}' (id={}). Hãy tắt ARDO_NAP_TO_CHUC_MAU.", MA_TO_CHUC_MAU, id);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public Long napToChuc(String ma, String ten, String tienToSdt, String matKhauHash) {
+        if (matKhauHash == null || matKhauHash.isBlank()) throw new IllegalArgumentException("Mật khẩu băm không được rỗng.");
+        return napToChucVoiNguonHash(ma, ten, tienToSdt, () -> matKhauHash);
+    }
+
+    private Long napToChucVoiNguonHash(String ma, String ten, String tienToSdt, java.util.function.Supplier<String> nguonHash) {
+        if (ma == null || ma.isBlank()) throw new IllegalArgumentException("Mã tổ chức không được rỗng.");
+        if (ten == null || ten.isBlank()) throw new IllegalArgumentException("Tên tổ chức không được rỗng.");
+        if (tienToSdt == null || !tienToSdt.matches("0\\d{3}")) throw new IllegalArgumentException("Tiền tố SĐT phải gồm 4 chữ số bắt đầu bằng 0.");
         jdbc.queryForObject("SELECT pg_advisory_xact_lock(72620261211)", Object.class);
-        if (!jdbc.queryForList("SELECT id FROM TO_CHUC WHERE ma=?", Long.class, MA_TO_CHUC_MAU).isEmpty()) {
-            LOG.info("Tổ chức mẫu '{}' đã có: bỏ qua, không nạp lại.", MA_TO_CHUC_MAU);
-            return;
+        List<Long> coSan = jdbc.queryForList("SELECT id FROM TO_CHUC WHERE ma=?", Long.class, ma);
+        if (!coSan.isEmpty()) {
+            LOG.info("Tổ chức mẫu '{}' đã có: bỏ qua, không nạp lại.", ma);
+            return coSan.getFirst();
         }
-        Long trung = jdbc.queryForObject("SELECT count(*) FROM TAI_KHOAN WHERE " + SDT_MAU, Long.class);
-        if (trung != null && trung > 0) throw new IllegalStateException("Đã có " + trung + " tài khoản trùng dải SĐT mẫu (099900…/09991…): dừng, không nạp.");
-        toChuc = id("INSERT INTO TO_CHUC(ma,ten,trang_thai) VALUES (?,?,'HOAT_DONG') RETURNING id", MA_TO_CHUC_MAU, TEN_TO_CHUC_MAU);
-        LocalDate ref = LocalDate.now(clock);
-        sinh(ref, hasher.hash(matKhauMau), false);
-        LOG.warn("Đã nạp tổ chức mẫu '{}' (id={}) với ngày mốc {}. Hãy tắt ARDO_NAP_TO_CHUC_MAU.", MA_TO_CHUC_MAU, toChuc, ref);
+        String dieuKienSdt = "so_dien_thoai LIKE '" + tienToSdt + "00%' OR so_dien_thoai LIKE '" + tienToSdt + "1%'";
+        Long trung = jdbc.queryForObject("SELECT count(*) FROM TAI_KHOAN WHERE " + dieuKienSdt, Long.class);
+        if (trung != null && trung > 0) throw new IllegalStateException("Đã có " + trung + " tài khoản trùng dải SĐT mẫu (" + tienToSdt + "00…/" + tienToSdt + "1…): dừng, không nạp.");
+        String matKhauHash = nguonHash.get();
+        Long toChucMoi = id("INSERT INTO TO_CHUC(ma,ten,trang_thai) VALUES (?,?,'HOAT_DONG') RETURNING id", ma, ten);
+        this.toChuc = toChucMoi;
+        com.prj1.ccm.dongho.DongHoNghiepVu.trongToChuc(toChucMoi, () -> {
+            LocalDate ref = LocalDate.now(clock);
+            sinh(ref, matKhauHash, false, tienToSdt);
+            return null;
+        });
+        return toChucMoi;
     }
 
     /** QTHT mẫu chỉ tạo ở demo cũ: trên prod QTHT là quyền toàn hệ thống nên không bao giờ nằm trong bộ mẫu dùng chung. */
-    private void sinh(LocalDate ref, String hash, boolean voiQtht) {
-        NguoiDung admin = voiQtht ? account("Phạm Minh Quân", "0999000001", VaiTro.QTHT, null, hash) : null;
+    private void sinh(LocalDate ref, String hash, boolean voiQtht, String tienTo) {
+        NguoiDung admin = voiQtht ? account("Phạm Minh Quân", tienTo + "000001", VaiTro.QTHT, null, hash) : null;
         NguoiDung[] owners = {
-                account("Nguyễn Hoàng Phúc", "0999000011", VaiTro.CHU, null, hash),
-                account("Trần Ngọc Mai", "0999000012", VaiTro.CHU, null, hash)};
+                account("Nguyễn Hoàng Phúc", tienTo + "000011", VaiTro.CHU, null, hash),
+                account("Trần Ngọc Mai", tienTo + "000012", VaiTro.CHU, null, hash)};
         NguoiDung[] workers = {
-                account("Lê Quốc Huy", "0999000031", VaiTro.THO, null, hash),
-                account("Đặng Văn Thành", "0999000032", VaiTro.THO, null, hash)};
+                account("Lê Quốc Huy", tienTo + "000031", VaiTro.THO, null, hash),
+                account("Đặng Văn Thành", tienTo + "000032", VaiTro.THO, null, hash)};
         String[] names = {"An Nhiên Residence", "Nhà Xanh Cầu Giấy", "Mộc Lan Home", "Phố Nhỏ Studio", "Bình Minh Riverside", "Vườn Nắng Apartment"};
         String[] addresses = {"Khu nhà mẫu phố Duy Tân, Hà Nội", "Khu nhà mẫu phố Trần Thái Tông, Hà Nội",
                 "Khu nhà mẫu phố Nguyễn Văn Cừ, Hà Nội", "Khu nhà mẫu phố Lê Văn Sỹ, TP. Hồ Chí Minh",
                 "Khu nhà mẫu đường Nguyễn Hữu Thọ, TP. Hồ Chí Minh", "Khu nhà mẫu đường Nguyễn Văn Linh, Đà Nẵng"};
         String[] managers = {"Vũ Thu Hà", "Phạm Đức Anh", "Đỗ Thanh Tâm", "Ngô Hải Yến", "Bùi Tuấn Kiệt", "Hoàng Khánh Linh"};
         for (int b=0; b<6; b++) {
-            NguoiDung manager = account(managers[b], "099900002"+b, VaiTro.QUAN_LY, null, hash);
+            NguoiDung manager = account(managers[b], tienTo + "00002" + b, VaiTro.QUAN_LY, null, hash);
             Long building = id("INSERT INTO TOA_NHA(to_chuc_id,ma_toa,ten,dia_chi,so_tang,ngay_chot_so,so_ngay_han_tt,tk_ngan_hang,nguong_that_thoat,ma_ngan_hang,dang_cong_khai) VALUES (?,?,?,?,?,25,7,?,150000,'970422',TRUE) RETURNING id",
                     toChuc,"DEMO-P"+(b+1),names[b],addresses[b],4+b%3,"00000000010"+(b+1)); // tài khoản minh họa (BIN 970422), không phải tài khoản thật
             grant(manager,building); grant(owners[b%2],building); grant(workers[b%2],building);
@@ -178,7 +203,7 @@ public class PresentationDemoSeeder implements CommandLineRunner {
                         equipment.name(),equipment.category(),1,"HOAT_DONG_TOT",equipment.value(),"Đã kiểm tra khi bố trí phòng"),manager);
                 if (r==12) { rooms.add(new RoomContract(room,null,null,rent,null,r)); continue; }
                 int person = b*11+r;
-                Long tenant = tenant(person,ref);
+                Long tenant = tenant(person,ref,tienTo);
                 boolean draft=r==10, settlement=r==11;
                 LocalDate start = draft ? ref.plusDays(7) : ref.minusMonths(6).withDayOfMonth(1);
                 LocalDate end = r==9 ? ref.plusDays(12) : ref.plusMonths(6);
@@ -186,7 +211,7 @@ public class PresentationDemoSeeder implements CommandLineRunner {
                 Long contract = contracts.tao(new YeuCauHopDong(room,tenant,start,end,rent,rent.multiply(BigDecimal.valueOf(2)),30,selected),manager).id();
                 if (!draft) {
                     if (r<=5) {
-                        Long co = tenant(66+b*5+r,ref);
+                        Long co = tenant(66+b*5+r,ref,tienTo);
                         occupants.tao(contract,new YeuCauNguoiOCung(co,null,start,null,"NGUOI_O"),manager);
                     }
                     Long handover = r<=6 || settlement ? handover(contract,room,"NHAN_PHONG",start,manager,false) : null;
@@ -198,7 +223,7 @@ public class PresentationDemoSeeder implements CommandLineRunner {
                     fields.put("benADiaChi",addresses[b]); fields.put("benADienThoai",owners[b%2].soDienThoai());
                     fields.put("benANguoiKy",owners[b%2].hoTen()); fields.put("benATuCachKy","CHU_SO_HUU");
                     fields.put("benBHoTen",personName(person)); fields.put("benBSoGiayTo","DEMO-PERSON-"+person);
-                    fields.put("benBDienThoai",phone(person)); fields.put("benBThuongTru","Địa chỉ thường trú giả lập số "+person);
+                    fields.put("benBDienThoai",phone(tienTo,person)); fields.put("benBThuongTru","Địa chỉ thường trú giả lập số "+person);
                     fields.put("dieuKhoanTuyBien",MauHopDongChuan.NOI_DUNG_DIEU_KHOAN_CHUAN);
                     if (handover!=null) fields.put("bienBanBanGiaoId",handover);
                     var dossier = contracts.luuDraftHoSo(contract,mapper.convertValue(fields,YeuCauLuuDraftHoSo.class),manager);
@@ -210,7 +235,7 @@ public class PresentationDemoSeeder implements CommandLineRunner {
                     occupants.tao(contract,new YeuCauNguoiOCung(tenant,null,start,null,"NGUOI_DUNG_TEN"),manager);
                     deposits.thuCoc(contract,new YeuCauThuCoc(rent.multiply(BigDecimal.valueOf(2)),start,"Thu cọc mô phỏng"),manager);
                     contracts.nhanCoc(contract,manager); contracts.kichHoat(contract,manager);
-                    if (!settlement) account(personName(person),phone(person),VaiTro.NGUOI_THUE,tenant,hash);
+                    if (!settlement) account(personName(person),phone(tienTo,person),VaiTro.NGUOI_THUE,tenant,hash);
                 } else contracts.luuDraftHoSo(contract,mapper.convertValue(Map.of("ngayLap",ref.toString()),YeuCauLuuDraftHoSo.class),manager);
                 rooms.add(new RoomContract(room,contract,tenant,rent,start,r));
             }
@@ -222,7 +247,7 @@ public class PresentationDemoSeeder implements CommandLineRunner {
             jdbc.update("UPDATE PHONG SET trang_thai='TRONG' WHERE id=?",returning.room());
             for (int q=0; q<5; q++) repairs.create(q==0?rooms.get(11).room():rooms.get(q).room(),q,manager,workers[b%2],q==0);
             for (int q=0; q<5; q++) {
-                Long appointment=portal.datLichHen(new YeuCauDatLichHen(personName(150+b*5+q),phone(150+b*5+q),
+                Long appointment=portal.datLichHen(new YeuCauDatLichHen(personName(150+b*5+q),phone(tienTo,150+b*5+q),
                         "khach"+(b*5+q)+"@example.invalid",returning.room(),building,ref.plusDays(1+q).atTime(9+q,0),"Lịch xem mô phỏng; khách quan tâm phòng có cửa sổ"));
                 if(q==1) portal.capNhatTrangThaiLichHen(appointment,"DA_XAC_NHAN",manager);
                 if(q==2) portal.capNhatTrangThaiLichHen(appointment,"HUY",manager);
@@ -349,9 +374,9 @@ public class PresentationDemoSeeder implements CommandLineRunner {
         return assets.lapBienBan(contract,new YeuCauLapBienBan(type,day,"Biên bản mô phỏng phục vụ trình diễn",lines),manager);
     }
 
-    private Long tenant(int n,LocalDate ref) {
+    private Long tenant(int n,LocalDate ref,String tienTo) {
         return id("INSERT INTO NGUOI_THUE(to_chuc_id,ho_ten,ngay_sinh,so_dien_thoai,so_giay_to,que_quan,dia_chi_thuong_tru,dia_chi_lien_he,email) VALUES (?,?,?,?,?,?,?,?,?) RETURNING id",
-                toChuc,personName(n),ref.minusYears(22+n%18).withDayOfMonth(10),phone(n),"DEMO-PERSON-"+n,
+                toChuc,personName(n),ref.minusYears(22+n%18).withDayOfMonth(10),phone(tienTo,n),"DEMO-PERSON-"+n,
                 new String[]{"Hà Nam","Nam Định","Thanh Hóa","Nghệ An","Đà Nẵng","Đồng Nai"}[n%6],
                 "Địa chỉ thường trú giả lập số "+n,"Địa chỉ liên hệ giả lập số "+n,"cu-dan"+n+"@example.invalid");
     }
@@ -363,7 +388,7 @@ public class PresentationDemoSeeder implements CommandLineRunner {
     private void grant(NguoiDung user,Long building) { jdbc.update("INSERT INTO PHAN_QUYEN_TOA(nguoi_dung_id,toa_nha_id) VALUES (?,?)",user.id(),building); }
     private Long id(String sql,Object... args) { return jdbc.queryForObject(sql,Long.class,args); }
     private static BigDecimal money(long value) { return BigDecimal.valueOf(value).setScale(2); }
-    private static String phone(int n) { return "09991%05d".formatted(n); }
+    private static String phone(String tienTo, int n) { return "%s1%05d".formatted(tienTo, n); }
     private static String personName(int n) {
         String[] family={"Nguyễn","Trần","Lê","Phạm","Hoàng","Vũ","Đặng","Bùi","Đỗ","Ngô","Dương","Đinh"};
         String[] given={"Minh Anh","Quang Huy","Thu Trang","Đức Minh","Ngọc Hà","Tuấn Anh","Khánh Linh","Gia Bảo","Thanh Hương","Hải Nam","Thảo Nguyên","Nhật Quang","Bảo Ngọc","Trung Kiên","Mai Phương","Hoài An","Đình Phúc"};
