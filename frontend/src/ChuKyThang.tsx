@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react'
+import { bayGio, homNayIso } from './dongHo'
 import { chotKyThanhToan, fetchChiSoDichVu, fetchHoaDonQuanLy, fetchHopDongQuanLy, fetchKyThanhToan, fetchPhongChuaGhiChiSo, type ThongTinGhiChiSo, type ThongTinHoaDonQuanLy, type ThongTinHopDong, type ThongTinKyThanhToan, type ThongTinPhongChuaGhiChiSo } from './api'
 import { tinhBuoc } from './tinhBuocChuKy'
 import GhiChiSo from './GhiChiSo'
@@ -32,12 +33,11 @@ const tien = (v: number | string) => `${dinhDangTien(v)} ₫`
 const MO_TA_SAU = ['Chỉ số không sửa được nữa, hệ thống tính sẵn hoá đơn nháp', 'Xem lại hoá đơn nháp rồi gửi cho người thuê', 'Theo dõi ở Thu tiền, nhóm theo người']
 const SCRIM = { position: 'fixed', inset: 0, zIndex: 50, display: 'grid', placeItems: 'center', background: 'rgba(28,25,23,.45)', padding: 16 } as const
 const khoaHd = (soPhong: string, ten: string) => `${soPhong}|${ten}`
-const homNayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 /** Số ngày từ hôm nay tới hạn; âm = đã quá hạn. */
 function ngayToi(denNgay: string): number {
   const [y, m, d] = denNgay.slice(0, 10).split('-').map(Number)
-  const homNay = new Date()
+  const homNay = bayGio()
   return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(homNay.getFullYear(), homNay.getMonth(), homNay.getDate())) / 86400000)
 }
 

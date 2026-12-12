@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { downloadManagementFile, managementRequest } from './managementApi'
+import { bayGio } from './dongHo'
 import { Feedback, today, useAction, useBuildings } from './ManagementShared'
 import { CSS_BANG_QUAN_TRI, NguoiCoAvatar } from './bangQuanTriChung'
 import { Button } from './design/core/Button'
@@ -41,7 +42,7 @@ function ChonToa({ buildings, value, onChange }: { buildings: ThongTinToaNha[]; 
 }
 
 function soNgayTu(ngay: string): number {
-  return Math.round((new Date(`${ngay}T00:00:00`).getTime() - new Date().setHours(0, 0, 0, 0)) / 86_400_000)
+  return Math.round((new Date(`${ngay}T00:00:00`).getTime() - bayGio().setHours(0, 0, 0, 0)) / 86_400_000)
 }
 
 export function AnToanVanHanh({ token, vaiTro }: { token: string; vaiTro: string }) {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import './HoSoHopDongToa.css'
 import { ApiError, fetchCongNoBaoCao, fetchHoaDonQuanLy, fetchHopDongQuanLy, fetchKyThanhToan, fetchPhong, fetchToaNha, type ThongTinHoaDonQuanLy, type ThongTinHopDong, type ThongTinKyThanhToan, type ThongTinPhong, type ThongTinToaNha, type ThongTinYeuCauSuaChua } from './api'
+import { bayGio } from './dongHo'
 import { chuCaiDau, CSS_BANG_QUAN_TRI } from './bangQuanTriChung'
 import { FormToaNha } from './DanhMucToaNha'
 import { Button } from './design/core/Button'
@@ -37,7 +38,7 @@ type DuLieu = {
 
 const thongBaoLoi = (e: unknown, mau: string) => (e instanceof ApiError || e instanceof Error ? e.message : mau)
 const hoacNull = async <T,>(viec: Promise<T>): Promise<T | null> => { try { return await viec } catch { return null } }
-const soNgayTre = (han: string) => Math.max(0, Math.round((new Date().setHours(0, 0, 0, 0) - new Date(`${han}T00:00:00`).getTime()) / 86_400_000))
+const soNgayTre = (han: string) => Math.max(0, Math.round((bayGio().setHours(0, 0, 0, 0) - new Date(`${han}T00:00:00`).getTime()) / 86_400_000))
 const CLASS_PHONG: Record<string, string> = { TRONG: 'room trong', DANG_SUA: 'room sua' }
 const trieu = (v: number) => `${(v / 1e6).toFixed(1).replace('.', ',').replace(',0', '')} triệu`
 const tienD = (v: number) => `${dinhDangTien(v)} ₫`

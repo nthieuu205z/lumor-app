@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent, type MouseEvent } from 'react'
+import { bayGio } from './dongHo'
 import { fetchChiTietSuaChua, fetchLienKetAnh, fetchPhong, type ThongTinPhong, type ThongTinYeuCauSuaChua } from './api'
 import { managementRequest, type Worker } from './managementApi'
 import { Feedback, BuildingSelect, useAction, useBuildings } from './ManagementShared'
@@ -34,7 +35,7 @@ const boDau = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(
 const ma = (r: YeuCau) => r.maYeuCau ?? `#${r.id}`
 const laLoc = (v: string | null): v is Loc => v !== null && v in NHOM_CUA_LOC
 const tien = (v: string | number) => `${dinhDangTien(v)} ₫`
-const cungThang = (iso: string) => { const d = new Date(iso); const n = new Date(); return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() }
+const cungThang = (iso: string) => { const d = new Date(iso); const n = bayGio(); return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() }
 
 export function dieuHuongMacDinh(href: string) {
   window.history.pushState({}, '', href)

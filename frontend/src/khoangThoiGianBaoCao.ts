@@ -1,5 +1,7 @@
 /** Tiện ích thuần tính khoảng thời gian báo cáo (theo tháng, năm, toàn bộ lịch sử, hoặc từ–đến ngày). */
 
+import { bayGio } from './dongHo'
+
 /** Ngày hiện tại theo múi giờ vận hành Việt Nam (`YYYY-MM-DD`). */
 export function ngayKinhDoanhHienTai(): string {
   const phanNgay = new Intl.DateTimeFormat('en-US', {
@@ -7,7 +9,7 @@ export function ngayKinhDoanhHienTai(): string {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).formatToParts(new Date())
+  }).formatToParts(bayGio())
   const lay = (type: string) => phanNgay.find((part) => part.type === type)?.value ?? ''
   return `${lay('year')}-${lay('month')}-${lay('day')}`
 }

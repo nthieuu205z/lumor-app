@@ -1,4 +1,5 @@
 import { ApiError, taoLoiApi } from './api'
+import { bayGio } from './dongHo'
 
 export type InvoiceScope = { toaNhaId: number; kyId: number; hoaDonId: number }
 export type BulkResult = { soHoaDonTaoMoi?: number; soHoaDonDaTonTai?: number; soPhongBoQua?: number; soHoaDonDaPhatHanh?: number; soHoaDonDaOTrangThaiKhac?: number; soHoaDonBoQua?: number; lyDoBoQua: { phongId: number; ma: string; moTa: string }[] }
@@ -53,7 +54,7 @@ async function financeError(response: Response): Promise<ApiError> {
 }
 
 export function localDate(): string {
-  const value = new Date()
+  const value = bayGio()
   return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`
 }
 

@@ -1,6 +1,7 @@
 // Hôm nay (Chủ + Quản lý) V3: Chủ trả lời "còn ai nợ, hôm nay phải quyết gì"; Quản lý trả lời "tháng này kẹt ở bước nào".
 // Mỗi khối tự tải, tự lỗi, tự "Tải lại" — một API hỏng không làm trắng trang.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { bayGio } from './dongHo'
 import {
   capNhatTrangThaiLichHen, fetchBangViecVanHanh, fetchCongNoBaoCao, fetchDashboardChu, fetchDashboardQuanLy, fetchHoaDonQuanLy, fetchHopDongQuanLy, fetchKyThanhToan,
   fetchPhong, fetchPhongChuaGhiChiSo, fetchPublicLichHen,
@@ -48,7 +49,7 @@ function useNguon<T>(khoa: string | null, tai: () => Promise<T>): Nguon<T> {
 const TUAN = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy']
 /** Ngày hôm nay theo giờ Việt Nam (UTC+7), không phụ thuộc múi giờ máy. */
 function homNayVn(): { iso: string; thu: string } {
-  const d = new Date(Date.now() + 7 * 3600e3)
+  const d = new Date(bayGio().getTime() + 7 * 3600e3)
   return { iso: d.toISOString().slice(0, 10), thu: TUAN[d.getUTCDay()] }
 }
 const ngayCach = (tu: string, den: string) => Math.round((Date.parse(`${den}T00:00:00Z`) - Date.parse(`${tu}T00:00:00Z`)) / 864e5)

@@ -4,6 +4,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ChuDashboard } from './ChuDashboard'
+import { datSoNgayLech } from './dongHo'
 
 describe('ChuDashboard', () => {
   let container: HTMLDivElement
@@ -18,6 +19,8 @@ describe('ChuDashboard', () => {
   })
 
   afterEach(async () => {
+    datSoNgayLech(0)
+    vi.useRealTimers()
     await act(async () => root.unmount())
     container.remove()
     vi.restoreAllMocks()
@@ -337,6 +340,34 @@ describe('ChuDashboard', () => {
     })
     expect(container.textContent).toContain('Từ ngày không được sau đến ngày.')
     expect(requestedUrls.length).toBe(countBefore)
+  })
+
+  it('tính khoảng mặc định theo soNgayLech (kết thúc ở 25/12 khi lệch +13 từ 12/12)', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime('2026-12-12T03:00:00Z')
+    datSoNgayLech(13)
+    const requestedUrls: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url === '/api/toa-nha') return jsonResponse([{ id: 3, maToa: 'DEMO-P1', ten: 'An Nhiên Residence' }])
+      if (url.startsWith('/api/dashboard/chu')) {
+        requestedUrls.push(url)
+        return jsonResponse({
+          toaNhaId: null, tenToaNha: 'Tất cả toà được phân quyền', tuNgay: '2026-07-01', denNgay: '2026-12-25', thoiDiemCapNhat: '2026-12-25T03:00:00Z',
+          kpi: { doanhThuPhatHanh: 0, thucThu: 0, daThuHopDong: 0, congNoHienTai: 0, soHoaDonQuaHan: 0, tyLeLapDay: 0, tongSoPhong: 1, soPhongDangThue: 0, soPhongTrong: 1, soPhongDangSua: 0, chiPhiBaoTri: 0, soSuCoDangMo: 0 },
+          taiChinhTheoThang: [], coCauPhong: { tongSo: 1, dangThue: 0, tyLeDangThue: 0, trong: 1, tyLeTrong: 100, daCoc: 0, tyLeDaCoc: 0, dangSua: 0, tyLeDangSua: 0, ngung: 0, tyLeNgung: 0 },
+          tyLeLapDayLichSu: [], soSanhToaNha: [], tieuThuDienNuoc: { dien: [], nuoc: [] },
+          tuoiNo: { chuaDenHan: { soLuong: 0, soTien: 0 }, quaHan1Den7: { soLuong: 0, soTien: 0 }, quaHan8Den30: { soLuong: 0, soTien: 0 }, quaHanTren30: { soLuong: 0, soTien: 0 } },
+          chiPhiBaoTri: [], dienNuocDungChung: { khuVucChung: [], doiSoat: null, chiPhiUocTinh: 0 },
+        })
+      }
+      if (url.startsWith('/api/bao-cao/cong-no')) return jsonResponse({ toaNhaId: null, tinhLuc: '2026-12-25T03:00:00Z', congNo: [] })
+      if (url.startsWith('/api/bao-cao/tieu-thu')) return jsonResponse({ toaNhaId: null, phongId: null, kyId: null, tinhLuc: '2026-12-25T03:00:00Z', bieuDo: [], cacDong: [] })
+      if (url.startsWith('/api/hop-dong')) return jsonResponse([])
+      throw new Error(`Unexpected request ${url}`)
+    }))
+    await act(async () => root.render(<ChuDashboard token="test-token" />))
+    await vi.waitFor(() => expect(requestedUrls.some((u) => u.includes('tuNgay=2026-07-01&denNgay=2026-12-25'))).toBe(true))
   })
 })
 
