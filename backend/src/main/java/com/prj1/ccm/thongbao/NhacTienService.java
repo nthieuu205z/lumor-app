@@ -1,6 +1,8 @@
 package com.prj1.ccm.thongbao;
 
 import com.prj1.ccm.dongho.DongHoNghiepVu;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -22,6 +24,7 @@ import java.util.Set;
 
 @Service
 public class NhacTienService {
+    private static final Logger LOG = LoggerFactory.getLogger(NhacTienService.class);
     private static final ZoneId ZONE_KINH_DOANH = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final List<Integer> MOC_NGUOI_THUE = List.of(-3, 1, 5);
     private static final int MOC_QUAN_LY = 5;
@@ -53,6 +56,7 @@ public class NhacTienService {
     public KetQuaXuLy xuLy() {
         int soThanhCong = 0;
         int soThatBai = 0;
+        // Chỉ tổ chức HOAT_DONG: tổ chức bị khoá thì không nhắc nợ (quyết định sản phẩm).
         for (Long toChucId : nhacTienRepository.timCacToChucHoatDong()) {
             try {
                 KetQuaXuLy ketQua = xuLyToChuc(toChucId);
@@ -60,6 +64,7 @@ public class NhacTienService {
                 soThatBai += ketQua.soThatBai();
             } catch (RuntimeException exception) {
                 soThatBai++;
+                LOG.warn("Nhắc tiền lỗi, bỏ qua tổ chức toChucId={}", toChucId, exception);
             }
         }
         return new KetQuaXuLy(soThanhCong, soThatBai);
