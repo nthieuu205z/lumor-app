@@ -47,15 +47,17 @@ public class CongDieuKhienConfig {
                     HttpServletResponse response,
                     FilterChain chain
             ) throws ServletException, IOException {
-                String path = request.getRequestURI();
-                String ctx = request.getContextPath();
-                if (ctx != null && !ctx.isEmpty() && path.startsWith(ctx)) {
-                    path = path.substring(ctx.length());
-                }
+                // Đường đã giải mã + bỏ ;param (như Spring MVC thấy), để /%64ieu-khien hay /dieu-khien;x không lọt cổng công khai.
+                String path = request.getServletPath() + (request.getPathInfo() == null ? "" : request.getPathInfo());
                 boolean laDieuKhien = path.equals("/dieu-khien") || path.startsWith("/dieu-khien/");
                 boolean dungCong = request.getLocalPort() == congDieuKhien;
                 if (laDieuKhien != dungCong) {
                     response.sendError(HttpServletResponse.SC_NOT_FOUND);
+                    return;
+                }
+                // Header tuỳ biến bắt trình duyệt preflight CORS: trang lạ không bắn POST đơn giản vào API điều khiển được.
+                if (laDieuKhien && "POST".equals(request.getMethod()) && !"1".equals(request.getHeader("X-Dieu-Khien"))) {
+                    response.sendError(HttpServletResponse.SC_FORBIDDEN);
                     return;
                 }
                 chain.doFilter(request, response);

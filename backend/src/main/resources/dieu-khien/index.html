@@ -447,7 +447,7 @@
         try {
           const res = await fetch('/dieu-khien/api/hop-cat/' + encodeURIComponent(ma) + '/tua', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'X-Dieu-Khien': '1' },
             body: JSON.stringify({ ngay: ngay })
           })
           const capNhat = await docPhanHoi(res)
@@ -468,7 +468,7 @@
         datTrangThai(ma, { ban: 'dinh-ky', loi: null, thongBao: null, choXacNhanKhoiPhuc: false })
         veDanhSach()
         try {
-          const res = await fetch('/dieu-khien/api/hop-cat/' + encodeURIComponent(ma) + '/chay-dinh-ky', { method: 'POST' })
+          const res = await fetch('/dieu-khien/api/hop-cat/' + encodeURIComponent(ma) + '/chay-dinh-ky', { method: 'POST', headers: { 'X-Dieu-Khien': '1' } })
           const kq = await docPhanHoi(res)
           datTrangThai(ma, {
             ban: null,
@@ -485,7 +485,7 @@
         datTrangThai(ma, { ban: 'khoi-phuc', loi: null, thongBao: null, choXacNhanKhoiPhuc: false })
         veDanhSach()
         try {
-          const res = await fetch('/dieu-khien/api/hop-cat/' + encodeURIComponent(ma) + '/khoi-phuc', { method: 'POST' })
+          const res = await fetch('/dieu-khien/api/hop-cat/' + encodeURIComponent(ma) + '/khoi-phuc', { method: 'POST', headers: { 'X-Dieu-Khien': '1' } })
           const capNhat = await docPhanHoi(res)
           danhSach = danhSach.map(function (h) { return h.ma === ma ? capNhat : h })
           datTrangThai(ma, {

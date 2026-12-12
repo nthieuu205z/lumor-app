@@ -23,6 +23,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.ServerSocket;
+import java.net.URI;
 import java.time.LocalDate;
 import java.util.Map;
 
@@ -86,7 +87,7 @@ class HopCatDieuKhienIntegrationTest {
     }
 
     private ResponseEntity<String> postJson(String url, Object body, String token) throws Exception {
-        var req = http.post().uri(url).contentType(MediaType.APPLICATION_JSON);
+        var req = http.post().uri(url).contentType(MediaType.APPLICATION_JSON).header("X-Dieu-Khien", "1");
         if (token != null) req.header("Authorization", "Bearer " + token);
         if (body != null) req.body(json.writeValueAsString(body));
         return req.exchange((rq, rs) -> ResponseEntity.status(rs.getStatusCode()).body(new String(rs.getBody().readAllBytes())));
@@ -254,5 +255,27 @@ class HopCatDieuKhienIntegrationTest {
         assertThat(res.getBody()).contains("Khôi phục");
 
         assertThat(get(urlApp("/dieu-khien"), null).getStatusCode().value()).isEqualTo(404);
+    }
+
+    @Test
+    @Order(7)
+    void postThieuHeaderXDieuKhien_403() {
+        var res = http.post().uri(urlDieuKhien("/dieu-khien/api/hop-cat/hop-cat-1/chay-dinh-ky"))
+                .exchange((rq, rs) -> ResponseEntity.status(rs.getStatusCode()).body(""));
+        assertThat(res.getStatusCode().value()).isEqualTo(403);
+        var tua = http.post().uri(urlDieuKhien("/dieu-khien/api/hop-cat/hop-cat-1/tua"))
+                .contentType(MediaType.TEXT_PLAIN).body("{\"ngay\":\"2999-01-01\"}")
+                .exchange((rq, rs) -> ResponseEntity.status(rs.getStatusCode()).body(""));
+        assertThat(tua.getStatusCode().value()).isEqualTo(403);
+    }
+
+    @Test
+    @Order(8)
+    void duongMaHoaTrenCongCongKhai_404() {
+        for (String p : new String[] {"/%64ieu-khien", "/%64ieu-khien/api/hop-cat", "/dieu-khien;x", "/dieu-khien;x/api/hop-cat"}) {
+            var res = http.get().uri(URI.create(urlApp(p)))
+                    .exchange((rq, rs) -> ResponseEntity.status(rs.getStatusCode()).body(""));
+            assertThat(res.getStatusCode().value()).as(p).isEqualTo(404);
+        }
     }
 }
