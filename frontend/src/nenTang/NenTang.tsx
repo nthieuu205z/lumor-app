@@ -20,6 +20,7 @@ export default function NenTang({ token }: { token: string }) {
   const [tin, setTin] = useState<string | null>(null)
   const [khoa, setKhoa] = useState<ToChucNenTang | null>(null)
   const [lyDo, setLyDo] = useState('')
+  const [loiKhoa, setLoiKhoa] = useState<string | null>(null)
 
   const tai = useCallback(async () => {
     try { const [d, s] = await Promise.all([fetchToChucNenTang(token), fetchSoLieuNenTang(token)]); setDs(d); setSo(s); setLoi(null) } catch (e) { setLoi(e instanceof Error ? e.message : 'Không thể tải dữ liệu nền tảng.') }
@@ -44,7 +45,7 @@ export default function NenTang({ token }: { token: string }) {
     { key: 'dn', label: 'Đăng nhập gần nhất', render: (t) => ngay(t.dangNhapGanNhat) },
     { key: 'tt', label: 'Trạng thái', render: (t) => t.trangThai === 'HOAT_DONG' ? <StatusTag tone="done">Hoạt động</StatusTag> : <StatusTag tone="urgent">Đã khoá</StatusTag> },
     { key: 'thaoTac', label: 'Thao tác', the: 'hanh-dong', render: (t) => t.trangThai === 'HOAT_DONG'
-      ? <Button size="sm" variant="secondary" onClick={() => { setLyDo(''); setKhoa(t) }}>Khoá<span className="sr-only"> {t.ten}</span></Button>
+      ? <Button size="sm" variant="secondary" onClick={() => { setLyDo(''); setLoiKhoa(null); setKhoa(t) }}>Khoá<span className="sr-only"> {t.ten}</span></Button>
       : <Button size="sm" variant="secondary" onClick={() => void chay(() => moKhoaToChuc(token, t.id), `Đã mở khoá ${t.ten}.`)}>Mở khoá<span className="sr-only"> {t.ten}</span></Button> },
   ]
 
@@ -64,8 +65,9 @@ export default function NenTang({ token }: { token: string }) {
       )}
       {khoa ? <ConfirmDialog title={`Khoá tổ chức ${khoa.ten}?`} variant="danger" confirmLabel="Khoá tổ chức"
         consequence={<>Toàn bộ {Object.values(khoa.thanhVienTheoVai).reduce((a, b) => a + b, 0)} thành viên <strong>không vào được</strong> cho tới khi mở khoá.
-          <label className="field" style={{ display: 'block', marginTop: 12 }}><span className="label">Lý do khoá</span><input className="input" aria-label="Lý do khoá" value={lyDo} onChange={(e) => setLyDo(e.target.value)} /></label></>}
-        onCancel={() => setKhoa(null)} onConfirm={() => { if (!lyDo.trim()) return; const t = khoa; setKhoa(null); void chay(() => khoaToChuc(token, t.id, lyDo.trim()), `Đã khoá ${t.ten}.`) }} /> : null}
+          <label className="field" style={{ display: 'block', marginTop: 12 }}><span className="label">Lý do khoá</span><input className="input" aria-label="Lý do khoá" aria-invalid={loiKhoa ? true : undefined} value={lyDo} onChange={(e) => { setLyDo(e.target.value); if (loiKhoa) setLoiKhoa(null) }} /></label>
+          {loiKhoa ? <p role="alert" style={{ margin: '6px 0 0', color: 'var(--ma-urgent)', font: 'var(--ma-text-body-sm)' }}>{loiKhoa}</p> : null}</>}
+        onCancel={() => { setKhoa(null); setLoiKhoa(null) }} onConfirm={() => { if (!lyDo.trim()) { setLoiKhoa('Vui lòng nhập lý do khoá tổ chức.'); return } const t = khoa; setKhoa(null); setLoiKhoa(null); void chay(() => khoaToChuc(token, t.id, lyDo.trim()), `Đã khoá ${t.ten}.`) }} /> : null}
     </section>
   )
 }

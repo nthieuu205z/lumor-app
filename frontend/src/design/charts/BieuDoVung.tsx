@@ -16,8 +16,10 @@ export function BieuDoVung({ nhan, chuoi, tieuDe, kyCuoiDangMo = false }: { nhan
   const tat = kyCuoiDangMo && nhan.length > 1
   const dayDu = chuoi.map((c) => duongVaVung(c.giaTri, tran, KHUNG))
   const ve = tat ? chuoi.map((c) => duongVaVung(c.giaTri.map((v, i) => (i === nhan.length - 1 ? null : v)), tran, KHUNG)) : dayDu
-  // Trục X chỉ ghi tháng có số liệu và tháng đang mở; tháng chưa có số (null ở mọi chuỗi) để trống.
-  const hienNhan = (i: number) => chuoi.some((c) => c.giaTri[i] !== null && c.giaTri[i] !== undefined) || (kyCuoiDangMo && i === nhan.length - 1)
+  // Trục X chỉ ghi tháng có số liệu và tháng đang mở; nếu quá nhiều tháng (> 10), giãn nhãn tránh đè chữ.
+  const coSoLieu = (i: number) => chuoi.some((c) => c.giaTri[i] !== null && c.giaTri[i] !== undefined) || (kyCuoiDangMo && i === nhan.length - 1)
+  const buoc = nhan.length <= 10 ? 1 : Math.ceil(nhan.length / 8)
+  const hienNhan = (i: number) => coSoLieu(i) && (buoc === 1 || i === 0 || i === nhan.length - 1 || (i % buoc === 0 && nhan.length - 1 - i >= Math.ceil(buoc / 2)))
   const day = dayDu[0]?.day ?? KHUNG.cao - KHUNG.duoi
   const yMoc = (m: number) => day - (tran > 0 ? (m / tran) * (day - KHUNG.tren) : 0)
   return (
@@ -44,6 +46,24 @@ export function BieuDoVung({ nhan, chuoi, tieuDe, kyCuoiDangMo = false }: { nhan
           const [a, b] = v.diem.slice(-2)
           return a && b ? <path key={chuoi[i].ten} d={`M${a.x} ${a.y} L${b.x} ${b.y}`} fill="none" strokeWidth={2} strokeDasharray="4 4" style={{ stroke: chuoi[i].mau }} /> : null
         }) : null}
+        {dayDu.map((v, ci) =>
+          v.diem.map((pt, idx) => {
+            if (!pt) return null
+            const coDon = (!v.diem[idx - 1] && !v.diem[idx + 1]) || nhan.length <= 12
+            if (!coDon) return null
+            return (
+              <circle
+                key={`${chuoi[ci].ten}-${idx}`}
+                cx={pt.x}
+                cy={pt.y}
+                r={nhan.length === 1 ? 5 : 3}
+                style={{ fill: chuoi[ci].mau, stroke: 'var(--ma-bg-card)', strokeWidth: 1.5 }}
+              >
+                <title>{`${nhan[idx]} · ${chuoi[ci].ten}: ${Number(chuoi[ci].giaTri[idx] ?? 0).toLocaleString('vi-VN')} ₫`}</title>
+              </circle>
+            )
+          })
+        )}
         {nhan.map((n, i) => (hienNhan(i) ? (
           <text key={n} x={dayDu[0]?.xs[i] ?? 0} y={KHUNG.cao - 4} textAnchor="middle" style={CHU}>{n}</text>
         ) : null))}

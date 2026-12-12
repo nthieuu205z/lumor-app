@@ -105,6 +105,7 @@ export type BoLocTongQuanBaoCao = {
   toaNhaId: number | null
   tuNgay: string
   denNgay: string
+  tatCa?: boolean
 }
 
 export type ThongTinKhoanNoBaoCao = {
@@ -759,7 +760,9 @@ export async function fetchBaoCaoTongQuan(
   token: string,
   boLoc: BoLocTongQuanBaoCao,
 ): Promise<ThongTinTongQuanBaoCao> {
-  const params = new URLSearchParams({ tuNgay: boLoc.tuNgay, denNgay: boLoc.denNgay })
+  const params = boLoc.tatCa
+    ? new URLSearchParams({ tatCa: 'true' })
+    : new URLSearchParams({ tuNgay: boLoc.tuNgay, denNgay: boLoc.denNgay })
   if (boLoc.toaNhaId !== null) {
     params.set('toaNhaId', String(boLoc.toaNhaId))
   }
@@ -2247,12 +2250,17 @@ export async function fetchDashboardChu(
   token: string,
   toaNhaId?: number | null,
   tuNgay?: string,
-  denNgay?: string
+  denNgay?: string,
+  tatCa = false
 ): Promise<ThongTinDashboardChu> {
   const query = new URLSearchParams()
   if (toaNhaId) query.set('toaNhaId', String(toaNhaId))
-  if (tuNgay) query.set('tuNgay', tuNgay)
-  if (denNgay) query.set('denNgay', denNgay)
+  if (tatCa) {
+    query.set('tatCa', 'true')
+  } else {
+    if (tuNgay) query.set('tuNgay', tuNgay)
+    if (denNgay) query.set('denNgay', denNgay)
+  }
 
   const response = await fetch(`/api/dashboard/chu?${query.toString()}`, {
     headers: authorizationHeaders(token),

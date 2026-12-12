@@ -32,6 +32,7 @@ public class MaQrChuyenKhoanService {
     private static final int KICH_THUOC_MA_QR = 300;
     private static final String THONG_BAO_HOA_DON_DA_THANH_TOAN_DU = "Hóa đơn đã thanh toán đủ hoặc thừa, không cần sinh mã QR chuyển khoản.";
     private static final String THONG_BAO_LIEN_KET_KHONG_HOP_LE = "Liên kết mã QR không hợp lệ hoặc đã hết hạn";
+    private static final String THONG_BAO_THIEU_TAI_KHOAN_NHAN = "Toà nhà chưa cấu hình đủ BIN ngân hàng (6 số) và số tài khoản nhận tiền hợp lệ.";
 
     private final PhanQuyenToaService phanQuyenToaService;
     private final MaQrChuyenKhoanRepository maQrChuyenKhoanRepository;
@@ -54,6 +55,7 @@ public class MaQrChuyenKhoanService {
         kiemTraQuyen(nguoiDung, toaNhaId);
         MaQrChuyenKhoanRepository.DuLieuMaQrChuyenKhoan hoaDon = layHoaDon(toaNhaId, kyId, hoaDonId);
         kiemTraConLai(hoaDon);
+        kiemTraTaiKhoanNhan(hoaDon);
 
         long hetHan = clock.instant().getEpochSecond() + THOI_HAN_LIEN_KET_GIAY;
         String chuKy = chuKy(toaNhaId, kyId, hoaDonId, hetHan);
@@ -71,12 +73,21 @@ public class MaQrChuyenKhoanService {
         }
         MaQrChuyenKhoanRepository.DuLieuMaQrChuyenKhoan hoaDon = layHoaDon(toaNhaId, kyId, hoaDonId);
         BigDecimal conLai = kiemTraConLai(hoaDon);
+        kiemTraTaiKhoanNhan(hoaDon);
         return taoAnh(VietQrPayloadBuilder.tao(
-                hoaDon.maNganHang(),
-                hoaDon.taiKhoanNganHang(),
+                hoaDon.maNganHang().trim(),
+                hoaDon.taiKhoanNganHang().trim(),
                 conLai,
                 hoaDon.maHoaDon()
         ));
+    }
+
+    private void kiemTraTaiKhoanNhan(MaQrChuyenKhoanRepository.DuLieuMaQrChuyenKhoan hoaDon) {
+        String bin = hoaDon.maNganHang() == null ? "" : hoaDon.maNganHang().trim();
+        String taiKhoan = hoaDon.taiKhoanNganHang() == null ? "" : hoaDon.taiKhoanNganHang().trim();
+        if (!bin.matches("\\d{6}") || !taiKhoan.matches("\\d{1,19}")) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, THONG_BAO_THIEU_TAI_KHOAN_NHAN);
+        }
     }
 
     private MaQrChuyenKhoanRepository.DuLieuMaQrChuyenKhoan layHoaDon(Long toaNhaId, Long kyId, Long hoaDonId) {

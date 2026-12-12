@@ -20,6 +20,7 @@ import type { TrangProps } from './dinhTuyen'
 import { Ngan } from './HoSoHopDong360'
 import { managementRequest } from './managementApi'
 import { CongTacDangToa } from './DangPhong'
+import { taiKhoanNhanHopLe, timNganHangTheoBin } from './nganHangVn'
 
 type KhoanNo = { hopDongId: number; conLai: number; han: string; khoa?: string }
 type DuLieu = {
@@ -243,6 +244,19 @@ export default function HoSoToa360({ token, vaiTro, mobile, thamSo, dieuHuong }:
             { nhan: kyTruoc ? `Tháng ${kyTruoc.thang} đã thu` : 'Tháng trước đã thu', giaTri: phanTramThu === null ? '—' : `${phanTramThu}%`, anKhiHep: true },
             { nhan: 'Sự cố đang mở', giaTri: suCo ? suCoMo.length : '—', href: `/su-co${q}` },
           ]} />
+          <div className="card-sunken" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '10px 14px' }}>
+            <span className="t-sm">
+              Tài khoản nhận chuyển khoản:{' '}
+              {taiKhoanNhanHopLe(toa.maNganHang, toa.tkNganHang) ? (
+                <strong style={{ fontVariantNumeric: 'tabular-nums' }}>
+                  {timNganHangTheoBin(toa.maNganHang)?.tenNgan ?? `Ngân hàng (BIN ${toa.maNganHang})`} ({toa.maNganHang}) · STK {toa.tkNganHang}
+                </strong>
+              ) : (
+                <strong className="t-danger">Chưa cấu hình đủ BIN 6 số và số tài khoản</strong>
+              )}
+            </span>
+            <button type="button" className="btn btn-text btn-sm" onClick={() => { setThongBao(null); setNganSua(true) }}>Cập nhật tài khoản nhận</button>
+          </div>
           <div className="cols" style={{ alignItems: 'start' }}>
             <div className="side">{mobile ? canChuY : soDo}{mobile ? soDo : <KhoiGiaDichVu token={token} toaId={toa.id} />}{mobile ? <KhoiGiaDichVu token={token} toaId={toa.id} /> : null}</div>
             <div className="side">{mobile ? null : canChuY}{antoan}<CongTacDangToa token={token} toaId={toa.id} /></div>

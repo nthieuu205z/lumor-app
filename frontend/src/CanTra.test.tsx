@@ -118,4 +118,10 @@ describe('CanTra (khách thuê)', () => {
     expect(container.querySelector('[data-noi-dung-ck]')?.textContent).toBe('DEMO-10')
     expect(container.textContent).not.toMatch(/\b[Kk]ỳ\b/)
   })
+
+  it('tài khoản ngân hàng toà rỗng hoặc sai định dạng → ẩn QR, báo hỏi quản lý', async () => {
+    await veTra('tat-ca', gia({ 'GET /api/cong/thanh-toan': { ...TT, maNganHang: '', soTaiKhoan: '' } }))
+    expect(container.querySelector('[data-tra-khong-co-tk]')?.textContent).toContain('Hỏi quản lý')
+    expect(container.querySelector('img[data-qr], [data-so-tai-khoan]')).toBeNull()
+  })
 })

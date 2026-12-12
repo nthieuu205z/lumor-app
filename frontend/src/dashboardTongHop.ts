@@ -45,12 +45,22 @@ export function nhomNoQuaHanTheoNguoiThue(
 
 export type TieuThuToa = { toaNhaId: number; tenToaNha: string; tong: number }
 
-/** Khối "Tiêu thụ điện theo toà" (màn 03): kỳ gần nhất có số liệu, cộng mức tiêu thụ theo toà, xếp giảm dần. */
+/** Khối "Tiêu thụ điện theo toà" (màn 03): kỳ gần nhất (không vượt `denNgay` nếu truyền) có số liệu, cộng mức tiêu thụ theo toà, xếp giảm dần. */
 export function tieuThuTheoToaKyGanNhat(
   cacDong: readonly ThongTinDongTieuThuBaoCao[],
   laDien = true,
+  denNgay?: string,
 ): { nhanKy: string | null; donVi: string | null; toa: TieuThuToa[] } {
-  const coSo = cacDong.filter((d) => d.laDien === laDien && d.coDuLieu && d.mucTieuThu !== null && !Number.isNaN(Number(d.mucTieuThu)))
+  const ymGioiHan = denNgay && /^\d{4}-\d{2}/.test(denNgay)
+    ? Number(denNgay.slice(0, 4)) * 12 + Number(denNgay.slice(5, 7))
+    : null
+  const coSo = cacDong.filter((d) =>
+    d.laDien === laDien
+    && d.coDuLieu
+    && d.mucTieuThu !== null
+    && !Number.isNaN(Number(d.mucTieuThu))
+    && (ymGioiHan === null || d.nam * 12 + d.thang <= ymGioiHan)
+  )
   if (coSo.length === 0) return { nhanKy: null, donVi: null, toa: [] }
   const moiNhat = coSo.reduce((a, b) => (b.nam * 12 + b.thang > a.nam * 12 + a.thang ? b : a))
   const theoToa = new Map<number, TieuThuToa>()

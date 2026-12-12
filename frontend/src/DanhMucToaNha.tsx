@@ -18,6 +18,7 @@ import { Card } from "./design/layout/Card";
 import { DauTrang } from "./design/layout/DauTrang";
 import { dinhDangTien } from "./design/core/format";
 import { Ngan } from "./HoSoHopDong360";
+import { NGAN_HANG_VN } from "./nganHangVn";
 type Props = { token: string; vaiTro: string; mobile?: boolean };
 type Form = {
   id: number | null;
@@ -110,6 +111,23 @@ export function FormToaNha({ token, toa, mobile = false, onXong, onHuy }: { toke
           <input className="input" required type="number" min="0" step="0.01" name="nguongThatThoat" value={form.nguongThatThoat} onChange={(e) => update("nguongThatThoat", e.target.value)} />
         </Field>
       </div>
+      <Field label="Ngân hàng nhận tiền (chọn để tự điền BIN)">
+        <select
+          className="select"
+          name="chonNganHang"
+          value={NGAN_HANG_VN.some((nh) => nh.bin === form.maNganHang.trim()) ? form.maNganHang.trim() : "__KHAC__"}
+          onChange={(e) => {
+            if (e.target.value !== "__KHAC__") update("maNganHang", e.target.value);
+          }}
+        >
+          <option value="__KHAC__">Khác (tự nhập mã BIN 6 số bên dưới)</option>
+          {NGAN_HANG_VN.map((nh) => (
+            <option key={nh.bin} value={nh.bin}>
+              {nh.tenNgan} ({nh.bin}) — {nh.tenDayDu}
+            </option>
+          ))}
+        </select>
+      </Field>
       <Field label="BIN ngân hàng">
         <input
           className="input"
@@ -131,11 +149,13 @@ export function FormToaNha({ token, toa, mobile = false, onXong, onHuy }: { toke
           inputMode="numeric"
           pattern="[0-9]{1,19}"
           maxLength={19}
+          placeholder="Nhập số tài khoản nhận tiền thuê"
           title="Số tài khoản phải gồm từ 1 đến 19 chữ số"
           value={form.tkNganHang}
           onChange={(e) => update("tkNganHang", e.target.value)}
         />
       </Field>
+      <p className="t-meta" style={{ margin: "-4px 0 0" }}>Dùng để tạo mã QR VietQR tự động khi thu tiền và hiển thị trên cổng người thuê.</p>
       <label style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44 }}>
         <input name="batBuocAnhCongTo" type="checkbox" checked={form.batBuocAnhCongTo} onChange={(e) => update("batBuocAnhCongTo", e.target.checked)} />
         Bắt buộc ảnh công tơ khi ghi chỉ số

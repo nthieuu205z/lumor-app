@@ -52,8 +52,19 @@ public class TongQuanBaoCaoService {
             String denNgayThamSo,
             NguoiDung nguoiDung
     ) {
+        return layTongQuan(toaNhaId, tuNgayThamSo, denNgayThamSo, false, nguoiDung);
+    }
+
+    /** FR-RPT-01/FR-RPT-02 allows only CHU to read an aggregate report in assigned buildings, optionally from earliest data. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public ThongTinTongQuanBaoCao layTongQuan(
+            Long toaNhaId,
+            String tuNgayThamSo,
+            String denNgayThamSo,
+            boolean tatCa,
+            NguoiDung nguoiDung
+    ) {
         kiemTraQuyen(nguoiDung);
-        KhoangNgay khoangNgay = chuanHoaKhoangNgay(tuNgayThamSo, denNgayThamSo);
 
         String tenToaNha = TEN_TAT_CA_TOA;
         if (toaNhaId != null) {
@@ -63,6 +74,8 @@ public class TongQuanBaoCaoService {
             }
             tenToaNha = toaNha.ten();
         }
+
+        KhoangNgay khoangNgay = chuanHoaKhoangNgay(nguoiDung.id(), toaNhaId, tuNgayThamSo, denNgayThamSo, tatCa);
 
         List<TongHopBaoCaoTheoThang> tongTheoThang = repository.findTongHopTheoThang(
                 nguoiDung.id(),
@@ -142,10 +155,27 @@ public class TongQuanBaoCaoService {
         return tong;
     }
 
-    private KhoangNgay chuanHoaKhoangNgay(String tuNgayThamSo, String denNgayThamSo) {
+    private KhoangNgay chuanHoaKhoangNgay(
+            Long nguoiDungId,
+            Long toaNhaId,
+            String tuNgayThamSo,
+            String denNgayThamSo,
+            boolean tatCa
+    ) {
         LocalDate homNay = LocalDate.now(clock);
-        LocalDate tuNgay = docNgay(tuNgayThamSo, homNay.withDayOfMonth(1));
         LocalDate denNgay = docNgay(denNgayThamSo, homNay);
+        LocalDate tuNgay;
+        if (tuNgayThamSo != null && !tuNgayThamSo.isBlank()) {
+            tuNgay = docNgay(tuNgayThamSo, homNay.withDayOfMonth(1));
+        } else if (tatCa) {
+            LocalDate somNhat = repository.findNgayBatDauDuLieuSomNhat(nguoiDungId, toaNhaId);
+            tuNgay = somNhat != null ? somNhat.withDayOfMonth(1) : homNay.withDayOfMonth(1);
+            if (tuNgay.isAfter(denNgay)) {
+                tuNgay = denNgay.withDayOfMonth(1);
+            }
+        } else {
+            tuNgay = homNay.withDayOfMonth(1);
+        }
         if (tuNgay.isAfter(denNgay)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "khoảng ngày không hợp lệ");
         }

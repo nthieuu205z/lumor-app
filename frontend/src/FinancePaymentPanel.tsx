@@ -3,13 +3,27 @@ import { Button } from './design/core/Button'
 import { Icon } from './design/core/Icon'
 import { dinhDangTien } from './design/core/format'
 import { counterPayment, downloadFinanceFile, financeRequest, getLedger, invoiceUrl, localDate, recordPayment, validMoney, type Ledger, type Payment } from './financeApi'
+import { taiKhoanNhanHopLe, timNganHangTheoBin } from './nganHangVn'
 
-type Props = { token: string; hoaDonId: number; maHoaDon?: string; conLai?: string; trangThai?: string; onChanged?: () => void }
+export type TaiKhoanNhanToa = {
+  toaNhaId?: number
+  tenToa?: string
+  maNganHang?: string | null
+  tkNganHang?: string | null
+}
+
+type Props = {
+  token: string
+  hoaDonId: number
+  maHoaDon?: string
+  conLai?: string
+  trangThai?: string
+  taiKhoanNhan?: TaiKhoanNhanToa
+  onChanged?: () => void
+}
 
 /** FR-INV-11/12/13/14 presents the immutable ledger, receipts and explicit counter entries. */
-export default function FinancePaymentPanel({ token, hoaDonId, maHoaDon, conLai = '', trangThai, onChanged }: Props) {
-  // A temporary local-demo choice; production continues using the building's signed invoice QR.
-  const personalDemoQr = import.meta.env.DEV && import.meta.env.VITE_DEMO_PERSONAL_QR === 'true'
+export default function FinancePaymentPanel({ token, hoaDonId, maHoaDon, conLai = '', trangThai, taiKhoanNhan, onChanged }: Props) {
   const [ledger, setLedger] = useState<Ledger | null>(null)
   const [amount, setAmount] = useState(conLai)
   const [date, setDate] = useState(localDate)
@@ -22,11 +36,13 @@ export default function FinancePaymentPanel({ token, hoaDonId, maHoaDon, conLai 
   const [counterAmount, setCounterAmount] = useState('')
   const [reason, setReason] = useState('')
   const [qr, setQr] = useState<string | null>(null)
+  const [copied, setCopied] = useState('')
   const [reload, setReload] = useState(0)
   useEffect(() => {
     let active = true
     setLedger(null)
     setQr(null)
+    setCopied('')
     getLedger(token, hoaDonId).then((value) => { if (active) setLedger(value) }).catch((cause: unknown) => { if (active) setError(message(cause)) })
     return () => { active = false }
   }, [token, hoaDonId, reload])
@@ -40,8 +56,20 @@ export default function FinancePaymentPanel({ token, hoaDonId, maHoaDon, conLai 
     setReceipt(payment); setAmount(payment.conLai); setQr(null); setCounter(null); setReason(''); setExtra(false)
     setReload((value) => value + 1); onChanged?.()
   }
+  function copyText(value: string, label: string) {
+    const task = navigator.clipboard?.writeText(value)
+    if (!task) return
+    task.then(() => setCopied(`Đã chép ${label}.`), () => undefined)
+  }
+
   const lap = { display: 'grid', gap: 12 } as const
   const canCollect = trangThai !== 'NHAP' && trangThai !== 'DA_HUY'
+  const coCauHinhTk = taiKhoanNhan !== undefined
+  const binNhan = taiKhoanNhan?.maNganHang?.trim() ?? ''
+  const stkNhan = taiKhoanNhan?.tkNganHang?.trim() ?? ''
+  const tkSanSang = taiKhoanNhanHopLe(binNhan, stkNhan)
+  const tenNganHang = timNganHangTheoBin(binNhan)?.tenNgan ?? (binNhan ? `Ngân hàng (BIN ${binNhan})` : 'Ngân hàng')
+  const blockedQr = busy || (coCauHinhTk && !tkSanSang)
 
   return <section className="ma-no-print" aria-label="Thanh toán hoá đơn" style={{ display: 'grid', gap: 14, minWidth: 0 }}>
     <h2 className="h3">Thu tiền và sổ giao dịch</h2>
@@ -56,25 +84,42 @@ export default function FinancePaymentPanel({ token, hoaDonId, maHoaDon, conLai 
         <label className="check t-sm"><input type="checkbox" checked={extra} onChange={(event) => setExtra(event.target.checked)} /> Xác nhận thu thêm khi hoá đơn đã thanh toán đủ; phần thừa được lưu thành số dư.</label>
         <Button type="submit" blocked={busy || !validMoney(amount)} blockedReason={busy ? 'Đang ghi nhận giao dịch.' : 'Nhập số tiền lớn hơn 0, tối đa 2 chữ số thập phân.'}>Ghi nhận thu tiền</Button>
       </form> : <p className="t-sm">Gửi hoá đơn trước khi thu tiền. Hoá đơn đã huỷ chỉ có thể xem lịch sử.</p>}
-      {ledger.kyId !== null && canCollect && (!personalDemoQr || validMoney(conLai)) ? <Button variant="secondary" blocked={busy} blockedReason="Đang xử lý giao dịch." onClick={() => void run(async () => {
-        if (personalDemoQr) {
-          setQr('/payments/viettel-money-demo-qr.png')
-          return
-        }
+
+      {canCollect && coCauHinhTk ? (
+        <div className="card-sunken" data-tai-khoan-nhan style={{ display: 'grid', gap: 6 }}>
+          <strong style={{ fontSize: 14 }}>Tài khoản nhận chuyển khoản</strong>
+          {tkSanSang ? (
+            <>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <span className="t-sm" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                  {tenNganHang} · BIN {binNhan} · STK <strong>{stkNhan}</strong>
+                </span>
+                <Button type="button" size="sm" variant="secondary" onClick={() => copyText(stkNhan, 'số tài khoản')}>Chép STK</Button>
+              </div>
+              {maHoaDon ? <span className="t-sm">Nội dung chuyển khoản gợi ý: <strong>{maHoaDon}</strong></span> : null}
+              {copied ? <span role="status" className="t-meta">{copied}</span> : null}
+            </>
+          ) : (
+            <p className="t-sm" style={{ margin: 0 }}>
+              Toà nhà chưa cấu hình đủ BIN ngân hàng (6 số) và số tài khoản nhận tiền.{' '}
+              <a href={`/toa-nha/${taiKhoanNhan?.toaNhaId ?? ledger.toaNhaId}`}>Cấu hình tài khoản nhận</a>
+            </p>
+          )}
+        </div>
+      ) : null}
+
+      {ledger.kyId !== null && canCollect ? <Button variant="secondary" blocked={blockedQr} blockedReason={busy ? 'Đang xử lý giao dịch.' : 'Toà nhà chưa cấu hình đủ BIN ngân hàng (6 số) và số tài khoản nhận tiền.'} onClick={() => void run(async () => {
         const link = await financeRequest<{ url: string }>(token, `${invoiceUrl({ toaNhaId: ledger.toaNhaId, kyId: ledger.kyId!, hoaDonId })}/ma-qr-chuyen-khoan`)
         setQr(link.url)
-      })}>{personalDemoQr ? 'Hiện QR nhận tiền demo' : 'Tạo mã QR chuyển khoản'}</Button> : null}
+      })}>Tạo mã QR chuyển khoản</Button> : null}
+
       {qr ? <figure className="card-sunken" style={{ margin: 0, textAlign: 'center' }}>
-        <img src={qr} alt={personalDemoQr ? 'QR nhận tiền Viettel Money của Trần Ngọc Đức' : 'Mã QR chuyển khoản cho hoá đơn đang chọn'} style={{ maxWidth: '100%', width: personalDemoQr ? 340 : 280, height: 'auto', background: 'var(--ma-bg-card)', border: '1px solid var(--ma-border-default)' }} />
+        <img src={qr} alt="Mã QR chuyển khoản cho hoá đơn đang chọn" style={{ maxWidth: '100%', width: 280, height: 'auto', background: 'var(--ma-bg-card)', border: '1px solid var(--ma-border-default)' }} />
         <figcaption style={{ marginTop: 10, fontSize: 13, color: 'var(--ma-text-secondary)', lineHeight: 1.6 }}>
-          {personalDemoQr ? <>
-            <strong style={{ display: 'block', color: 'var(--ma-text-primary)' }}>QR nhận tiền tĩnh · dùng tạm cho demo</strong>
-            <span style={{ display: 'block' }}>Số tiền cần nhập: {dinhDangTien(conLai)} đ</span>
-            {maHoaDon ? <span style={{ display: 'block' }}>Nội dung chuyển khoản: {maHoaDon}</span> : <span style={{ display: 'block' }}>Nhập mã hóa đơn đang xem vào nội dung chuyển khoản.</span>}
-            <span>Mã không tự điền số tiền hoặc nội dung hóa đơn. Chỉ ghi nhận thanh toán sau khi đối chiếu tiền đã nhận.</span>
-          </> : 'Mã có hiệu lực 15 phút. Xác minh khoản tiền đã nhận trước khi ghi nhận thanh toán.'}
+          Mã VietQR động (hiệu lực 15 phút){coCauHinhTk && tkSanSang ? ` · ${tenNganHang} · STK ${stkNhan}` : ''}{maHoaDon ? ` · Nội dung ${maHoaDon}` : ''}. Xác minh khoản tiền đã nhận trước khi ghi nhận thanh toán.
         </figcaption>
       </figure> : null}
+
       {receipt ? <div role="status" className="alert alert-success" style={{ display: 'grid', gap: 4 }}><strong><Icon name="check-circle" /> Đã ghi {receipt.maBienLai}</strong><span style={{ fontVariantNumeric: 'tabular-nums' }}>Đã thu: {dinhDangTien(receipt.daThu)} đ · Còn lại: {dinhDangTien(receipt.conLai)} đ · Số dư: {dinhDangTien(receipt.soTienThanhSoDu)} đ</span></div> : null}
       <h3 className="h3" style={{ marginTop: 8 }}>Lịch sử thanh toán</h3>
       {ledger.giaoDich.length === 0 ? <p className="t-sm">Chưa có giao dịch.</p> : ledger.giaoDich.map((entry) => <article key={entry.id} className="card-sunken" style={lap}>

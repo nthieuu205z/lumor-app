@@ -54,23 +54,20 @@ BEGIN
         RAISE EXCEPTION 'Demo building DEMO-P1 not found';
     END IF;
 
-    -- Lấy ID các kỳ của tòa 3 (DEMO-P1)
-    SELECT id INTO k1 FROM KY_THANH_TOAN WHERE toa_nha_id = b3_id AND thang = 7 AND nam = 2026;
-    SELECT id INTO k2 FROM KY_THANH_TOAN WHERE toa_nha_id = b3_id AND thang = 8 AND nam = 2026;
-    SELECT id INTO k3 FROM KY_THANH_TOAN WHERE toa_nha_id = b3_id AND thang = 9 AND nam = 2026;
-    SELECT id INTO k4 FROM KY_THANH_TOAN WHERE toa_nha_id = b3_id AND thang = 10 AND nam = 2026;
+    -- Lấy ID 4 kỳ đã chốt gần nhất của tòa DEMO-P1 theo thứ tự thời gian (từ cũ -> mới)
+    SELECT id INTO k1 FROM KY_THANH_TOAN WHERE toa_nha_id = b3_id AND trang_thai = 'DA_CHOT' ORDER BY nam ASC, thang ASC, id ASC OFFSET 0 LIMIT 1;
+    SELECT id INTO k2 FROM KY_THANH_TOAN WHERE toa_nha_id = b3_id AND trang_thai = 'DA_CHOT' ORDER BY nam ASC, thang ASC, id ASC OFFSET 1 LIMIT 1;
+    SELECT id INTO k3 FROM KY_THANH_TOAN WHERE toa_nha_id = b3_id AND trang_thai = 'DA_CHOT' ORDER BY nam ASC, thang ASC, id ASC OFFSET 2 LIMIT 1;
+    SELECT id INTO k4 FROM KY_THANH_TOAN WHERE toa_nha_id = b3_id AND trang_thai = 'DA_CHOT' ORDER BY nam ASC, thang ASC, id ASC OFFSET 3 LIMIT 1;
 
-    -- Lấy ID các kỳ của tòa 4 (DEMO-P2)
-    SELECT id INTO k6 FROM KY_THANH_TOAN WHERE toa_nha_id = b4_id AND thang = 7 AND nam = 2026;
-    SELECT id INTO k7 FROM KY_THANH_TOAN WHERE toa_nha_id = b4_id AND thang = 8 AND nam = 2026;
-    SELECT id INTO k8 FROM KY_THANH_TOAN WHERE toa_nha_id = b4_id AND thang = 9 AND nam = 2026;
-    SELECT id INTO k9 FROM KY_THANH_TOAN WHERE toa_nha_id = b4_id AND thang = 10 AND nam = 2026;
+    -- Lấy ID 4 kỳ đã chốt gần nhất của tòa DEMO-P2 theo thứ tự thời gian
+    SELECT id INTO k6 FROM KY_THANH_TOAN WHERE toa_nha_id = b4_id AND trang_thai = 'DA_CHOT' ORDER BY nam ASC, thang ASC, id ASC OFFSET 0 LIMIT 1;
+    SELECT id INTO k7 FROM KY_THANH_TOAN WHERE toa_nha_id = b4_id AND trang_thai = 'DA_CHOT' ORDER BY nam ASC, thang ASC, id ASC OFFSET 1 LIMIT 1;
+    SELECT id INTO k8 FROM KY_THANH_TOAN WHERE toa_nha_id = b4_id AND trang_thai = 'DA_CHOT' ORDER BY nam ASC, thang ASC, id ASC OFFSET 2 LIMIT 1;
+    SELECT id INTO k9 FROM KY_THANH_TOAN WHERE toa_nha_id = b4_id AND trang_thai = 'DA_CHOT' ORDER BY nam ASC, thang ASC, id ASC OFFSET 3 LIMIT 1;
 
-    -- Lấy ID kỳ mục tiêu của tòa 5 (DEMO-P3)
-    SELECT id INTO k_b5 FROM KY_THANH_TOAN WHERE toa_nha_id = b5_id AND thang = 10 AND nam = 2026;
-    IF k_b5 IS NULL THEN
-        SELECT id INTO k_b5 FROM KY_THANH_TOAN WHERE toa_nha_id = b5_id ORDER BY nam DESC, thang DESC, id DESC LIMIT 1;
-    END IF;
+    -- Lấy ID kỳ đang mở (hoặc gần nhất) của tòa DEMO-P3
+    SELECT id INTO k_b5 FROM KY_THANH_TOAN WHERE toa_nha_id = b5_id ORDER BY CASE WHEN trang_thai = 'DANG_MO' THEN 0 ELSE 1 END, nam DESC, thang DESC, id DESC LIMIT 1;
 
     -- 1. TÒA 3: An Nhiên Residence (Bình thường, đủ lịch sử, khớp đối soát)
     INSERT INTO DIEM_DO_DUNG_CHUNG (toa_nha_id, ma_cong_to, ten_cong_to, loai_dich_vu, don_vi, loai_diem_do, khu_vuc, don_gia_mua, hoat_dong)
@@ -103,13 +100,13 @@ BEGIN
     ON CONFLICT (toa_nha_id, ma_cong_to) DO UPDATE SET ten_cong_to = EXCLUDED.ten_cong_to
     RETURNING id INTO dd_san_p1;
 
-    -- Chỉ số ghi nhận cho 4 kỳ tòa 3
-    -- Tổng điện: 1570, 1575, 1565, 1570
+    -- Chỉ số ghi nhận cho 4 kỳ đã chốt của DEMO-P1 (công tơ tổng > tổng phòng + khu vực chung ~1.7-2.0% -> khớp đối soát)
+    -- Tổng điện: k1=1930 (phòng 1344 + chung 555 + hao hụt 31), k2=1734 (1140+564+30), k3=1408 (836+546+26), k4=1690 (1106+555+29)
     INSERT INTO CHI_SO_DUNG_CHUNG (diem_do_id, ky_id, chi_so_dau, chi_so_cuoi, muc_tieu_thu, nguoi_ghi_id)
-    VALUES (dd_tong_p1, k1, 10000.00, 11570.00, 1570.00, actor),
-           (dd_tong_p1, k2, 11570.00, 13145.00, 1575.00, actor),
-           (dd_tong_p1, k3, 13145.00, 14710.00, 1565.00, actor),
-           (dd_tong_p1, k4, 14710.00, 16280.00, 1570.00, actor)
+    VALUES (dd_tong_p1, k1, 10000.00, 11930.00, 1930.00, actor),
+           (dd_tong_p1, k2, 11930.00, 13664.00, 1734.00, actor),
+           (dd_tong_p1, k3, 13664.00, 15072.00, 1408.00, actor),
+           (dd_tong_p1, k4, 15072.00, 16762.00, 1690.00, actor)
     ON CONFLICT (diem_do_id, ky_id) DO NOTHING;
 
     -- Hành lang: 120, 122, 118, 120
@@ -136,9 +133,9 @@ BEGIN
            (dd_bom_p1, k4, 2255.00, 2340.00, 85.00, actor)
     ON CONFLICT (diem_do_id, ky_id) DO NOTHING;
 
-    -- Tổng nước & sân bãi kỳ 4
+    -- Tổng nước (phòng 66 + sân 20 + hao hụt 2 = 88 m3) & sân bãi kỳ 4
     INSERT INTO CHI_SO_DUNG_CHUNG (diem_do_id, ky_id, chi_so_dau, chi_so_cuoi, muc_tieu_thu, nguoi_ghi_id)
-    VALUES (dd_tong_nuoc_p1, k4, 500.00, 582.00, 82.00, actor),
+    VALUES (dd_tong_nuoc_p1, k4, 500.00, 588.00, 88.00, actor),
            (dd_san_p1, k4, 100.00, 120.00, 20.00, actor)
     ON CONFLICT (diem_do_id, ky_id) DO NOTHING;
 
