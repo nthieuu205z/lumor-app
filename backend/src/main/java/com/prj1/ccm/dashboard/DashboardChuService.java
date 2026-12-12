@@ -69,6 +69,17 @@ public class DashboardChuService {
             String denNgayStr,
             NguoiDung nguoiDung
     ) {
+        return layDashboard(toaNhaId, tuNgayStr, denNgayStr, false, nguoiDung);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public ThongTinDashboardChu layDashboard(
+            Long toaNhaId,
+            String tuNgayStr,
+            String denNgayStr,
+            boolean tatCa,
+            NguoiDung nguoiDung
+    ) {
         kiemTraQuyenChu(nguoiDung);
 
         String tenToaNha = TEN_TAT_CA_TOA;
@@ -78,7 +89,7 @@ public class DashboardChuService {
         }
 
         LocalDate homNay = LocalDate.now(clock);
-        KhoangNgay khoangNgay = chuanHoaKhoangNgay(tuNgayStr, denNgayStr, homNay);
+        KhoangNgay khoangNgay = chuanHoaKhoangNgay(nguoiDung.id(), toaNhaId, tuNgayStr, denNgayStr, tatCa, homNay);
 
         // 1. Tài chính theo tháng
         List<DashboardChuRepository.TaiChinhThangRecord> taiChinhList = repository.findTaiChinhTheoThang(
@@ -374,21 +385,34 @@ public class DashboardChuService {
         }
     }
 
-    private KhoangNgay chuanHoaKhoangNgay(String tuNgayStr, String denNgayStr, LocalDate homNay) {
+    private KhoangNgay chuanHoaKhoangNgay(
+            Long nguoiDungId,
+            Long toaNhaId,
+            String tuNgayStr,
+            String denNgayStr,
+            boolean tatCa,
+            LocalDate homNay
+    ) {
         LocalDate tuNgay;
         LocalDate denNgay;
 
         try {
-            if (tuNgayStr != null && !tuNgayStr.isBlank()) {
-                tuNgay = LocalDate.parse(tuNgayStr);
-            } else {
-                tuNgay = homNay.minusMonths(5).withDayOfMonth(1); // 6 tháng gần nhất
-            }
-
             if (denNgayStr != null && !denNgayStr.isBlank()) {
                 denNgay = LocalDate.parse(denNgayStr);
             } else {
                 denNgay = homNay;
+            }
+
+            if (tuNgayStr != null && !tuNgayStr.isBlank()) {
+                tuNgay = LocalDate.parse(tuNgayStr);
+            } else if (tatCa) {
+                LocalDate somNhat = repository.timNgayBatDauDuLieuSomNhat(nguoiDungId, toaNhaId);
+                tuNgay = somNhat != null ? somNhat.withDayOfMonth(1) : homNay.minusMonths(5).withDayOfMonth(1);
+                if (tuNgay.isAfter(denNgay)) {
+                    tuNgay = denNgay.withDayOfMonth(1);
+                }
+            } else {
+                tuNgay = homNay.minusMonths(5).withDayOfMonth(1); // 6 tháng gần nhất
             }
         } catch (DateTimeParseException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Định dạng ngày không hợp lệ.");

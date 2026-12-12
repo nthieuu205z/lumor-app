@@ -38,8 +38,9 @@ public class BaoCaoExcelController {
     @GetMapping("/tong-quan/xuat-excel")
     public ResponseEntity<byte[]> tongQuan(@RequestParam(required = false) Long toaNhaId,
             @RequestParam(required = false) String tuNgay, @RequestParam(required = false) String denNgay,
+            @RequestParam(required = false, defaultValue = "false") boolean tatCa,
             HttpServletRequest request) {
-        ThongTinTongQuanBaoCao data = tongQuan.layTongQuan(toaNhaId, tuNgay, denNgay, user(request));
+        ThongTinTongQuanBaoCao data = tongQuan.layTongQuan(toaNhaId, tuNgay, denNgay, tatCa, user(request));
         List<List<?>> rows = rows("Tổng quan", data.tinhLuc(), data.toaNhaId(), data.tuNgay(), data.denNgay());
         ThongTinKpiTongQuan kpi = data.kpi();
         rows.add(row("Doanh thu phát hành", "Đã thu", "Công nợ", "Tỷ lệ lấp đầy (%)", "Tổng phòng", "Đang thuê", "Phòng trống", "Sự cố đang mở"));

@@ -246,6 +246,98 @@ describe('ChuDashboard', () => {
     const roomCard = container.querySelector('article[title="Xem danh mục toà nhà & phòng"]')
     expect(roomCard).not.toBeNull()
   })
+
+  it('supports Tất cả and Chọn tháng/năm (month, full year, custom date range with validation)', async () => {
+    const requestedUrls: string[] = []
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url === '/api/toa-nha') return jsonResponse([{ id: 3, maToa: 'DEMO-P1', ten: 'An Nhiên Residence' }])
+      if (url.startsWith('/api/dashboard/chu')) {
+        requestedUrls.push(url)
+        const sp = new URL(url, 'http://x').searchParams
+        return jsonResponse({
+          toaNhaId: null,
+          tenToaNha: 'Tất cả toà được phân quyền',
+          tuNgay: sp.get('tuNgay') ?? '2025-07-01',
+          denNgay: sp.get('denNgay') ?? '2026-12-12',
+          thoiDiemCapNhat: '2026-12-12T10:00:00Z',
+          kpi: {
+            doanhThuPhatHanh: 10000000,
+            thucThu: 9000000,
+            daThuHopDong: 9000000,
+            congNoHienTai: 1000000,
+            soHoaDonQuaHan: 1,
+            tyLeLapDay: 75.0,
+            tongSoPhong: 12,
+            soPhongDangThue: 9,
+            soPhongTrong: 3,
+            soPhongDangSua: 0,
+            chiPhiBaoTri: 500000,
+            soSuCoDangMo: 0,
+          },
+          taiChinhTheoThang: [{ thang: '2026-08-01', nhan: '08/2026', doanhThuPhatHanh: 10000000, thucThu: 9000000, daThuTheoHoaDon: 9000000, congNo: 1000000 }],
+          coCauPhong: { tongSo: 12, dangThue: 9, tyLeDangThue: 75, trong: 3, tyLeTrong: 25, daCoc: 0, tyLeDaCoc: 0, dangSua: 0, tyLeDangSua: 0, ngung: 0, tyLeNgung: 0 },
+          tyLeLapDayLichSu: [],
+          soSanhToaNha: [],
+          tieuThuDienNuoc: { dien: [], nuoc: [] },
+          tuoiNo: { chuaDenHan: { soLuong: 0, soTien: 0 }, quaHan1Den7: { soLuong: 1, soTien: 1000000 }, quaHan8Den30: { soLuong: 0, soTien: 0 }, quaHanTren30: { soLuong: 0, soTien: 0 } },
+          chiPhiBaoTri: [],
+          dienNuocDungChung: { khuVucChung: [], doiSoat: null, chiPhiUocTinh: 0 },
+        })
+      }
+      if (url.startsWith('/api/bao-cao/cong-no')) return jsonResponse({ toaNhaId: null, tinhLuc: '2026-12-12T10:00:00Z', congNo: [] })
+      if (url.startsWith('/api/bao-cao/tieu-thu')) return jsonResponse({ toaNhaId: null, phongId: null, kyId: null, tinhLuc: '2026-12-12T10:00:00Z', bieuDo: [], cacDong: [] })
+      if (url.startsWith('/api/hop-dong')) return jsonResponse([])
+      throw new Error(`Unexpected request ${url}`)
+    })
+
+    vi.stubGlobal('fetch', fetchMock)
+    await act(async () => root.render(<ChuDashboard token="test-token" />))
+    await vi.waitFor(() => expect(container.querySelector('[data-testid="owner-dashboard-screen"]')).not.toBeNull())
+
+    const btn = (label: string) => Array.from(container.querySelectorAll('button')).find((b) => b.textContent === label) as HTMLButtonElement
+
+    // 1. Click "Tất cả"
+    await act(async () => btn('Tất cả').click())
+    await vi.waitFor(() => expect(requestedUrls.some((u) => u.includes('tatCa=true'))).toBe(true))
+
+    // 2. Click "Chọn tháng/năm" and pick Tháng 8 + Năm 2026
+    await act(async () => btn('Chọn tháng/năm').click())
+    const selThang = container.querySelector('select[aria-label="Chọn tháng"]') as HTMLSelectElement
+    const selNam = container.querySelector('select[aria-label="Chọn năm"]') as HTMLSelectElement
+    expect(selThang).not.toBeNull()
+    expect(selNam).not.toBeNull()
+
+    await act(async () => {
+      selNam.value = '2026'
+      selNam.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await act(async () => {
+      selThang.value = '8'
+      selThang.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await vi.waitFor(() => expect(requestedUrls.some((u) => u.includes('tuNgay=2026-08-01&denNgay=2026-08-31'))).toBe(true))
+
+    // 3. Pick "Cả năm" inside month select
+    await act(async () => {
+      selThang.value = ''
+      selThang.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await vi.waitFor(() => expect(requestedUrls.some((u) => u.includes('tuNgay=2026-01-01&denNgay=2026-12-31'))).toBe(true))
+
+    // 4. Switch to "Từ ngày – đến ngày" and validate inverted range without crashing API
+    await act(async () => btn('Từ ngày – đến ngày').click())
+    const tuInput = container.querySelector('input[aria-label="Từ ngày"]') as HTMLInputElement
+    const countBefore = requestedUrls.length
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+      setter.call(tuInput, '2027-05-01')
+      tuInput.dispatchEvent(new Event('input', { bubbles: true }))
+      tuInput.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(container.textContent).toContain('Từ ngày không được sau đến ngày.')
+    expect(requestedUrls.length).toBe(countBefore)
+  })
 })
 
 function jsonResponse(body: unknown): Response {

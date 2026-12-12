@@ -189,4 +189,64 @@ public class TongQuanBaoCaoRepository {
                 toaNhaId
         ).isEmpty();
     }
+
+    /** Tìm ngày sớm nhất có hoá đơn phát hành hoặc kỳ/sửa chữa trong phạm vi được phân quyền khi xem tất cả. */
+    public LocalDate findNgayBatDauDuLieuSomNhat(Long nguoiDungId, Long toaNhaId) {
+        StringBuilder sql = new StringBuilder(
+                """
+                SELECT LEAST(
+                    (SELECT MIN(hd.ngay_phat_hanh)
+                     FROM HOA_DON hd
+                     JOIN HOP_DONG h ON h.id = hd.hop_dong_id
+                     JOIN PHONG p ON p.id = h.phong_id
+                     WHERE EXISTS (
+                         SELECT 1 FROM PHAN_QUYEN_TOA pqt
+                         WHERE pqt.toa_nha_id = p.toa_nha_id AND pqt.nguoi_dung_id = ?
+                     )
+                       AND hd.trang_thai NOT IN ('NHAP', 'DA_HUY')
+                """
+        );
+        List<Object> params = new ArrayList<>();
+        params.add(nguoiDungId);
+        if (toaNhaId != null) {
+            sql.append(" AND p.toa_nha_id = ?");
+            params.add(toaNhaId);
+        }
+        sql.append(
+                """
+                    ),
+                    (SELECT MIN(ky.ngay_bat_dau)
+                     FROM KY_THANH_TOAN ky
+                     WHERE EXISTS (
+                         SELECT 1 FROM PHAN_QUYEN_TOA pqt
+                         WHERE pqt.toa_nha_id = ky.toa_nha_id AND pqt.nguoi_dung_id = ?
+                     )
+                """
+        );
+        params.add(nguoiDungId);
+        if (toaNhaId != null) {
+            sql.append(" AND ky.toa_nha_id = ?");
+            params.add(toaNhaId);
+        }
+        sql.append(
+                """
+                    ),
+                    (SELECT MIN((yc.tao_luc AT TIME ZONE 'Asia/Ho_Chi_Minh')::DATE)
+                     FROM YEU_CAU_SUA_CHUA yc
+                     JOIN PHONG p ON p.id = yc.phong_id
+                     WHERE EXISTS (
+                         SELECT 1 FROM PHAN_QUYEN_TOA pqt
+                         WHERE pqt.toa_nha_id = p.toa_nha_id AND pqt.nguoi_dung_id = ?
+                     )
+                       AND yc.trang_thai <> 'DA_HUY'
+                """
+        );
+        params.add(nguoiDungId);
+        if (toaNhaId != null) {
+            sql.append(" AND p.toa_nha_id = ?");
+            params.add(toaNhaId);
+        }
+        sql.append("   ) )");
+        return jdbcTemplate.queryForObject(sql.toString(), LocalDate.class, params.toArray());
+    }
 }

@@ -28,7 +28,7 @@ function moFetch(m: Mo = {}) {
     if (url === '/api/toa-nha') return jsonResponse(toa)
     if (url.startsWith('/api/bao-cao/tong-quan?')) {
       const q = new URL(url, 'http://x').searchParams
-      return jsonResponse(m.tq ? m.tq(url) : tongQuan(q.get('tuNgay')!, q.get('denNgay')!))
+      return jsonResponse(m.tq ? m.tq(url) : tongQuan(q.get('tuNgay') ?? '2025-08-01', q.get('denNgay') ?? '2026-12-12'))
     }
     let k = /^\/api\/hoa-don\?toaNhaId=(\d+)/.exec(url)
     if (k) return jsonResponse(m.hoaDon?.[Number(k[1])] ?? [])
@@ -208,5 +208,34 @@ describe('BaoCaoTongQuan (một trang, chỉ đọc)', () => {
     await vi.waitFor(() => expect(container!.querySelectorAll('[data-report-chart-month]')).toHaveLength(24))
     expect(fetchMock.mock.calls.filter(([u]) => String(u).startsWith('/api/bao-cao/tong-quan')).length).toBe(1)
     expect(performance.now() - t0).toBeLessThan(3000)
+  })
+
+  it('hỗ trợ Tất cả và Chọn tháng/năm trên màn Báo cáo doanh thu', async () => {
+    vi.spyOn(console, 'assert').mockImplementation(() => undefined)
+    window.history.replaceState({}, '', '/bao-cao')
+    const fetchMock = moFetch({
+      hoaDon: { 1: [hd(1, 1, '2025-08-15', 2000000, 2000000), hd(2, 1, '2026-08-15', 3000000, 3000000)] },
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    await hienRa()
+    await vi.waitFor(() => expect(container!.querySelectorAll('.ma-oso')).toHaveLength(4))
+
+    const chip = (ten: string) => Array.from(container!.querySelectorAll<HTMLButtonElement>('button.chip')).find((b) => b.textContent === ten)!
+    await act(async () => chip('Tất cả').click())
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/bao-cao/tong-quan?tatCa=true', expect.anything()))
+
+    await act(async () => chip('Chọn tháng/năm').click())
+    const selThang = container!.querySelector('select[aria-label="Chọn tháng"]') as HTMLSelectElement
+    const selNam = container!.querySelector('select[aria-label="Chọn năm"]') as HTMLSelectElement
+    await act(async () => {
+      selNam.value = '2025'
+      selNam.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await act(async () => {
+      selThang.value = '8'
+      selThang.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/bao-cao/tong-quan?tuNgay=2025-08-01&denNgay=2025-08-31', expect.anything()))
+    await vi.waitFor(() => expect(container!.querySelector('.ma-oso-so')?.textContent).toBe('2.000.000₫'))
   })
 })

@@ -21,18 +21,22 @@ import { BieuDoVung } from './design/charts/BieuDoVung'
 import { Gauge } from './design/charts/Gauge'
 import { ThanhXepHang } from './design/charts/ThanhXepHang'
 import { chuoiDoanhThu, nhomNoQuaHanTheoNguoiThue, tieuThuTheoToaKyGanNhat } from './dashboardTongHop'
+import { BoLocThangNam } from './BoLocThangNam'
+import { khoangCuaThang, layNgayDinhDang, nhanKhoangMoTa, phanTichThangNam } from './khoangThoiGianBaoCao'
 
 type Props = {
   token: string
   mobile?: boolean
 }
 
-type KyNhanh = '6_thang' | 'thang_nay' | 'thang_truoc' | '12_thang'
+type KyNhanh = '6_thang' | 'thang_nay' | 'thang_truoc' | '12_thang' | 'tat_ca' | 'tuy_chon'
 const KY_NHANH: Array<[KyNhanh, string]> = [
   ['6_thang', '6 tháng gần nhất'],
   ['thang_nay', 'Tháng này'],
   ['thang_truoc', 'Tháng trước'],
   ['12_thang', '12 tháng'],
+  ['tat_ca', 'Tất cả'],
+  ['tuy_chon', 'Chọn tháng/năm'],
 ]
 const AVATAR = ['h1', 'h2', 'h3', 'h4', 'h5']
 const NHAN_DOI_SOAT: Record<string, string> = {
@@ -57,12 +61,8 @@ export function ChuDashboard({ token, mobile = false }: Props): React.ReactEleme
   const [idRieng, setToaNhaId] = useState<number | null>(() => docToaNhaIdTuUrl())
   const toaNhaList = rieng ? toaRieng : chung.danhSach
   const toaNhaId = rieng ? idRieng : chung.toaNhaId
-  const [kyNhanh, setKyNhanh] = useState<KyNhanh>('6_thang')
-  const [tuNgay, setTuNgay] = useState(() => {
-    const now = new Date()
-    return layNgayDinhDang(new Date(now.getFullYear(), now.getMonth() - 5, 1))
-  })
-  const [denNgay, setDenNgay] = useState(() => layNgayDinhDang(new Date()))
+  const [trangThaiKy, setTrangThaiKy] = useState(() => docKhoangThoiGianTuUrl())
+  const { kyNhanh, tuNgay, denNgay, tatCa } = trangThaiKy
   const [dashboard, setDashboard] = useState<DashboardData | null>(null)
   const [congNo, setCongNo] = useState<ThongTinKhoanNoBaoCao[] | null>(null)
   const [tieuThu, setTieuThu] = useState<ThongTinDongTieuThuBaoCao[] | null>(null)
@@ -88,20 +88,32 @@ export function ChuDashboard({ token, mobile = false }: Props): React.ReactEleme
     }
   }, [token, rieng])
 
+  useEffect(() => {
+    const docLai = () => setTrangThaiKy(docKhoangThoiGianTuUrl())
+    window.addEventListener('popstate', docLai)
+    return () => window.removeEventListener('popstate', docLai)
+  }, [])
+
   const chonKyNhanh = (opt: KyNhanh) => {
-    setKyNhanh(opt)
-    const now = new Date()
-    const ngay = (lech: number, d = 1) => layNgayDinhDang(new Date(now.getFullYear(), now.getMonth() + lech, d))
-    if (opt === 'thang_nay') {
-      setTuNgay(ngay(0))
-      setDenNgay(ngay(1, 0))
-    } else if (opt === 'thang_truoc') {
-      setTuNgay(ngay(-1))
-      setDenNgay(ngay(0, 0))
-    } else {
-      setTuNgay(ngay(opt === '6_thang' ? -5 : -11))
-      setDenNgay(layNgayDinhDang(now))
+    if (opt === 'tat_ca') {
+      setTrangThaiKy((prev) => ({ ...prev, kyNhanh: 'tat_ca', tatCa: true }))
+      return
     }
+    if (opt === 'tuy_chon') {
+      setTrangThaiKy((prev) => {
+        if (phanTichThangNam(prev.tuNgay, prev.denNgay) !== null && !prev.tatCa) {
+          return { ...prev, kyNhanh: 'tuy_chon', tatCa: false }
+        }
+        const neo = dashboard?.denNgay ?? prev.denNgay
+        const nam = Number(neo.slice(0, 4)) || new Date().getFullYear()
+        const thang = Number(neo.slice(5, 7)) || (new Date().getMonth() + 1)
+        const { tuNgay: tu, denNgay: den } = khoangCuaThang(nam, thang)
+        return { kyNhanh: 'tuy_chon', tuNgay: tu, denNgay: den, tatCa: false }
+      })
+      return
+    }
+    const { tuNgay: tu, denNgay: den } = khoangKyNhanh(opt)
+    setTrangThaiKy({ kyNhanh: opt, tuNgay: tu, denNgay: den, tatCa: false })
   }
 
   useEffect(() => {
@@ -113,9 +125,24 @@ export function ChuDashboard({ token, mobile = false }: Props): React.ReactEleme
     const query = new URLSearchParams(window.location.search)
     if (toaNhaId) query.set('toaNhaId', String(toaNhaId))
     else query.delete('toaNhaId')
-    window.history.replaceState({}, '', `${window.location.pathname}?${query.toString()}`)
+    if (tatCa) {
+      query.set('tatCa', 'true')
+      query.delete('tuNgay')
+      query.delete('denNgay')
+    } else {
+      query.delete('tatCa')
+      if (kyNhanh === '6_thang') {
+        query.delete('tuNgay')
+        query.delete('denNgay')
+      } else {
+        query.set('tuNgay', tuNgay)
+        query.set('denNgay', denNgay)
+      }
+    }
+    const qs = query.toString()
+    window.history.replaceState({}, '', qs ? `${window.location.pathname}?${qs}` : window.location.pathname)
 
-    fetchDashboardChu(token, toaNhaId, tuNgay, denNgay)
+    fetchDashboardChu(token, toaNhaId, tatCa ? undefined : tuNgay, tatCa ? undefined : denNgay, tatCa)
       .then((data) => mounted && setDashboard(data))
       .catch((err: unknown) => {
         if (mounted) setLoi(err instanceof ApiError ? err.message : 'Không thể tải dữ liệu dashboard.')
@@ -124,18 +151,18 @@ export function ChuDashboard({ token, mobile = false }: Props): React.ReactEleme
     return () => {
       mounted = false
     }
-  }, [token, toaNhaId, tuNgay, denNgay])
+  }, [token, toaNhaId, tuNgay, denNgay, tatCa, kyNhanh])
 
   // Đã thu từng toà lấy cùng nguồn daThuHopDong với thẻ "Đã thu" (API so sánh toà chỉ có thucThu theo sổ giao dịch).
   useEffect(() => {
     let mounted = true
     setThuTheoToa(null)
     if (!toaNhaId && toaNhaList.length > 1) {
-      Promise.all(toaNhaList.map((t) => fetchDashboardChu(token, t.id, tuNgay, denNgay).then((r) => ({ ten: t.ten, daThu: Number(r.kpi.daThuHopDong) }))))
+      Promise.all(toaNhaList.map((t) => fetchDashboardChu(token, t.id, tatCa ? undefined : tuNgay, tatCa ? undefined : denNgay, tatCa).then((r) => ({ ten: t.ten, daThu: Number(r.kpi.daThuHopDong) }))))
         .then((ds) => mounted && setThuTheoToa(ds), () => undefined)
     }
     return () => { mounted = false }
-  }, [token, toaNhaId, toaNhaList, tuNgay, denNgay])
+  }, [token, toaNhaId, toaNhaList, tuNgay, denNgay, tatCa])
 
   // Ba nguồn bổ trợ tải độc lập: một nguồn lỗi chỉ làm trống khối của nó (null = chưa có số), không chặn cả màn.
   useEffect(() => {
@@ -157,6 +184,21 @@ export function ChuDashboard({ token, mobile = false }: Props): React.ReactEleme
 
   const kpi = dashboard?.kpi
   const duongDan = (path: string) => (toaNhaId ? `${path}?toaNhaId=${toaNhaId}` : path)
+  const duongDanBaoCao = () => {
+    const p = new URLSearchParams()
+    if (toaNhaId) p.set('toaNhaId', String(toaNhaId))
+    if (tatCa) {
+      p.set('tatCa', 'true')
+    } else if (dashboard) {
+      p.set('tuNgay', dashboard.tuNgay)
+      p.set('denNgay', dashboard.denNgay)
+    } else {
+      p.set('tuNgay', tuNgay)
+      p.set('denNgay', denNgay)
+    }
+    const qs = p.toString()
+    return qs ? `/bao-cao?${qs}` : '/bao-cao'
+  }
 
   const noiDung = (d: DashboardData, k: DashboardData['kpi']) => {
     const phatHanh = Number(k.doanhThuPhatHanh)
@@ -175,20 +217,21 @@ export function ChuDashboard({ token, mobile = false }: Props): React.ReactEleme
     const soSanh = d.soSanhToaNha.filter((t) => !toaNhaId || t.toaNhaId === toaNhaId)
     const toaDauTien = [...(toaNhaId ? [{ ten: d.tenToaNha, daThu: Number(k.daThuHopDong) }] : thuTheoToa ?? [])].sort((a, b) => b.daThu - a.daThu)[0]
     const sapHet = (hopDong ?? []).filter((h) => h.sapHetHan).sort((a, b) => a.soNgayConLai - b.soNgayConLai)
-    const dien = tieuThu ? tieuThuTheoToaKyGanNhat(tieuThu) : null
+    const dien = tieuThu ? tieuThuTheoToaKyGanNhat(tieuThu, true, d.denNgay) : null
     const kyNuoc = d.tieuThuDienNuoc.nuoc.filter((n) => Number(n.tong) > 0)
     const nuoc = kyNuoc.find((n) => n.nhan === dien?.nhanKy) ?? kyNuoc.at(-1)
     const doiSoat = d.dienNuocDungChung.doiSoat
     const tongDien = dien?.toa.reduce((s, t) => s + t.tong, 0) ?? 0
     const cc = d.coCauPhong
     const coCauPhu = [`${cc.trong} trống`, cc.dangSua > 0 ? `${cc.dangSua} đang sửa` : '', cc.ngung > 0 ? `${cc.ngung} ngưng khai thác` : ''].filter((t) => !t.startsWith('0 ') && t).join(' · ')
+    const moTaKhoang = nhanKhoangMoTa(d.tuNgay, d.denNgay)
     return (
       <div className="grid">
         <Card className={cot('c-4')}>
           <h2 className="h2" style={{ ...NHAN_KPI, marginBottom: 12 }}>Đã thu</h2>
           <p className="kpi-value" style={{ margin: 0 }}>{dinhDangTien(k.daThuHopDong)}<span className="unit">₫</span></p>
-          <p className="kpi-desc" style={MO_TA_KPI}>Đã thu <b>{dinhDangSo(Math.round(daThu * 10) / 10)}%</b> trên {tien(k.doanhThuPhatHanh)} hoá đơn đã gửi trong tháng.</p>
-          <div className="card-foot"><a className="link-more" href={duongDan('/bao-cao')}>Báo cáo doanh thu <Icon name="arrow-right" size="sm" /></a></div>
+          <p className="kpi-desc" style={MO_TA_KPI}>Đã thu <b>{dinhDangSo(Math.round(daThu * 10) / 10)}%</b> trên {tien(k.doanhThuPhatHanh)} hoá đơn đã gửi {moTaKhoang}.</p>
+          <div className="card-foot"><a className="link-more" href={duongDanBaoCao()}>Báo cáo doanh thu <Icon name="arrow-right" size="sm" /></a></div>
         </Card>
         <Card className={cot('c-4')}>
           <h2 className="h2" style={{ ...NHAN_KPI, marginBottom: 12 }}>Còn nợ</h2>
@@ -251,7 +294,7 @@ export function ChuDashboard({ token, mobile = false }: Props): React.ReactEleme
             title="Doanh thu theo tháng"
             action={<div className="legend"><span><i style={{ background: 'var(--ma-chart-1)' }} />Đã thu</span><span><i style={{ background: 'var(--ma-chart-3)' }} />Đã gửi</span></div>}
           >
-            {dt.dauCoSo < 0 ? <EmptyState title="Chưa có số liệu doanh thu trong tháng này." /> : (
+            {dt.dauCoSo < 0 ? <EmptyState title={`Chưa có số liệu doanh thu ${moTaKhoang}.`} /> : (
               <div className="chart-scroll" tabIndex={0} role="region" aria-label="Biểu đồ doanh thu, cuộn ngang trên điện thoại">
                 <BieuDoVung
                   kyCuoiDangMo={dt.kyCuoiDangMo}
@@ -282,7 +325,9 @@ export function ChuDashboard({ token, mobile = false }: Props): React.ReactEleme
             <Card style={{ padding: 20 }}>
               <h2 className="mini-label">Sự cố đang mở</h2>
               <p className="mini-value" style={{ ...MINI_GIA_TRI, color: k.soSuCoDangMo > 0 ? 'var(--ma-waiting)' : MINI_GIA_TRI.color }}>{k.soSuCoDangMo} việc</p>
-              <p className="mini-sub" style={MINI_PHU}>Chi phí tháng này {tien(k.chiPhiBaoTri)}</p>
+              <p className="mini-sub" style={MINI_PHU}>
+                {kyNhanh === 'thang_nay' || kyNhanh === '6_thang' ? 'Chi phí tháng này' : `Chi phí ${moTaKhoang}`} {tien(k.chiPhiBaoTri)}
+              </p>
             </Card>
           </div>
         </div>
@@ -340,6 +385,16 @@ export function ChuDashboard({ token, mobile = false }: Props): React.ReactEleme
         </div>
       </header>
 
+      {kyNhanh === 'tuy_chon' ? (
+        <BoLocThangNam
+          tuNgay={tuNgay}
+          denNgay={denNgay}
+          namHienTai={new Date().getFullYear()}
+          namSomNhat={dashboard?.tuNgay ? Number(dashboard.tuNgay.slice(0, 4)) : undefined}
+          onChange={(tu, den) => setTrangThaiKy({ kyNhanh: 'tuy_chon', tuNgay: tu, denNgay: den, tatCa: false })}
+        />
+      ) : null}
+
       {loi ? <p role="alert" style={{ color: 'var(--ma-urgent)' }}>{loi}</p> : null}
       {dangTai && !dashboard ? <p aria-live="polite" className="t-2">Đang tổng hợp dữ liệu dashboard…</p> : null}
       {dashboard && kpi ? noiDung(dashboard, kpi) : null}
@@ -372,8 +427,30 @@ function vietTat(ten: string): string {
   return ten.trim().split(/\s+/).slice(-2).map((t) => t[0]?.toUpperCase() ?? '').join('')
 }
 
-function layNgayDinhDang(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+function khoangKyNhanh(opt: '6_thang' | 'thang_nay' | 'thang_truoc' | '12_thang'): { tuNgay: string; denNgay: string } {
+  const now = new Date()
+  const ngay = (lech: number, d = 1) => layNgayDinhDang(new Date(now.getFullYear(), now.getMonth() + lech, d))
+  if (opt === 'thang_nay') return { tuNgay: ngay(0), denNgay: ngay(1, 0) }
+  if (opt === 'thang_truoc') return { tuNgay: ngay(-1), denNgay: ngay(0, 0) }
+  return { tuNgay: ngay(opt === '6_thang' ? -5 : -11), denNgay: layNgayDinhDang(now) }
+}
+
+function docKhoangThoiGianTuUrl(): { kyNhanh: KyNhanh; tuNgay: string; denNgay: string; tatCa: boolean } {
+  const q = new URLSearchParams(window.location.search)
+  const macDinh = khoangKyNhanh('6_thang')
+  if (q.get('tatCa') === 'true') {
+    return { kyNhanh: 'tat_ca', tuNgay: macDinh.tuNgay, denNgay: macDinh.denNgay, tatCa: true }
+  }
+  const tu = q.get('tuNgay')
+  const den = q.get('denNgay')
+  if (tu && den && /^\d{4}-\d{2}-\d{2}$/.test(tu) && /^\d{4}-\d{2}-\d{2}$/.test(den) && tu <= den) {
+    const khop = (['6_thang', 'thang_nay', 'thang_truoc', '12_thang'] as const).find((k) => {
+      const m = khoangKyNhanh(k)
+      return m.tuNgay === tu && m.denNgay === den
+    })
+    return { kyNhanh: khop ?? 'tuy_chon', tuNgay: tu, denNgay: den, tatCa: false }
+  }
+  return { kyNhanh: '6_thang', tuNgay: macDinh.tuNgay, denNgay: macDinh.denNgay, tatCa: false }
 }
 
 function docToaNhaIdTuUrl(): number | null {

@@ -593,3 +593,9 @@ th[aria-sort] .th-sort { color: var(--ma-text-primary); font-weight: 600; }
 }
 [data-density="thoang"] .sb-user .name, [data-density="thoang"] .avatar, [data-density="thoang"] .avatar.sm { font: var(--ma-text-body-sm); font-weight: 600; }
 [data-density="thoang"] .pager .pg { min-width: 44px; height: 44px; font: var(--ma-text-body-sm); font-weight: 500; }
+
+/* Bộ lọc tháng/năm gọn gàng trong topbar báo cáo & dashboard. */
+.bo-loc-thang-nam { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; background: var(--ma-bg-card); border: 1px solid var(--ma-line-200); border-radius: var(--ma-radius); margin-bottom: 12px; }
+.bo-loc-o { display: inline-flex; align-items: center; gap: 8px; }
+.bo-loc-o .select, .bo-loc-o .input { width: auto; min-width: 112px; }
+@media (max-width: 767px) { .bo-loc-thang-nam { padding: 10px 12px; } .bo-loc-o { flex: 1 1 140px; } .bo-loc-o .select, .bo-loc-o .input { flex: 1; min-width: 0; } }

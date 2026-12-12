@@ -24,9 +24,10 @@ public class TongQuanBaoCaoController {
             @RequestParam(required = false) Long toaNhaId,
             @RequestParam(required = false) String tuNgay,
             @RequestParam(required = false) String denNgay,
+            @RequestParam(required = false, defaultValue = "false") boolean tatCa,
             HttpServletRequest request
     ) {
         NguoiDung nguoiDung = (NguoiDung) request.getAttribute(AuthInterceptor.CURRENT_USER_ATTRIBUTE);
-        return service.layTongQuan(toaNhaId, tuNgay, denNgay, nguoiDung);
+        return service.layTongQuan(toaNhaId, tuNgay, denNgay, tatCa, nguoiDung);
     }
 }

@@ -625,6 +625,90 @@ public class DashboardChuRepository {
         return count == null ? 0 : count;
     }
 
+    /** Tìm ngày bắt đầu sớm nhất có hoá đơn, kỳ thanh toán hoặc yêu cầu sửa chữa trong phạm vi toà được phân quyền. */
+    public LocalDate timNgayBatDauDuLieuSomNhat(Long nguoiDungId, Long toaNhaId) {
+        StringBuilder sql = new StringBuilder(
+                """
+                SELECT LEAST(
+                    (SELECT MIN(hd.ngay_phat_hanh)
+                     FROM HOA_DON hd
+                     JOIN HOP_DONG h ON h.id = hd.hop_dong_id
+                     JOIN PHONG p ON p.id = h.phong_id
+                     WHERE EXISTS (
+                         SELECT 1 FROM PHAN_QUYEN_TOA pqt
+                         WHERE pqt.toa_nha_id = p.toa_nha_id AND pqt.nguoi_dung_id = ?
+                     )
+                       AND hd.trang_thai NOT IN ('NHAP', 'DA_HUY')
+                """
+        );
+        List<Object> params = new ArrayList<>();
+        params.add(nguoiDungId);
+        if (toaNhaId != null) {
+            sql.append(" AND p.toa_nha_id = ?");
+            params.add(toaNhaId);
+        }
+        sql.append(
+                """
+                    ),
+                    (SELECT MIN(ky.ngay_bat_dau)
+                     FROM KY_THANH_TOAN ky
+                     WHERE EXISTS (
+                         SELECT 1 FROM PHAN_QUYEN_TOA pqt
+                         WHERE pqt.toa_nha_id = ky.toa_nha_id AND pqt.nguoi_dung_id = ?
+                     )
+                """
+        );
+        params.add(nguoiDungId);
+        if (toaNhaId != null) {
+            sql.append(" AND ky.toa_nha_id = ?");
+            params.add(toaNhaId);
+        }
+        sql.append(
+                """
+                    ),
+                    (SELECT MIN((yc.tao_luc AT TIME ZONE 'Asia/Ho_Chi_Minh')::DATE)
+                     FROM YEU_CAU_SUA_CHUA yc
+                     JOIN PHONG p ON p.id = yc.phong_id
+                     WHERE EXISTS (
+                         SELECT 1 FROM PHAN_QUYEN_TOA pqt
+                         WHERE pqt.toa_nha_id = p.toa_nha_id AND pqt.nguoi_dung_id = ?
+                     )
+                       AND yc.trang_thai <> 'DA_HUY'
+                """
+        );
+        params.add(nguoiDungId);
+        if (toaNhaId != null) {
+            sql.append(" AND p.toa_nha_id = ?");
+            params.add(toaNhaId);
+        }
+        sql.append("   ) ) AS ngay_som_nhat");
+
+        Date date = jdbcTemplate.queryForObject(sql.toString(), Date.class, params.toArray());
+        if (date != null) {
+            return date.toLocalDate();
+        }
+        StringBuilder hdSql = new StringBuilder(
+                """
+                SELECT MIN(h.ngay_bat_dau)
+                FROM HOP_DONG h
+                JOIN PHONG p ON p.id = h.phong_id
+                WHERE EXISTS (
+                    SELECT 1 FROM PHAN_QUYEN_TOA pqt
+                    WHERE pqt.toa_nha_id = p.toa_nha_id AND pqt.nguoi_dung_id = ?
+                )
+                  AND h.trang_thai <> 'NHAP'
+                """
+        );
+        List<Object> hdParams = new ArrayList<>();
+        hdParams.add(nguoiDungId);
+        if (toaNhaId != null) {
+            hdSql.append(" AND p.toa_nha_id = ?");
+            hdParams.add(toaNhaId);
+        }
+        Date hdDate = jdbcTemplate.queryForObject(hdSql.toString(), Date.class, hdParams.toArray());
+        return hdDate == null ? null : hdDate.toLocalDate();
+    }
+
     public record TaiChinhThangRecord(
             LocalDate thang,
             BigDecimal doanhThuPhatHanh,

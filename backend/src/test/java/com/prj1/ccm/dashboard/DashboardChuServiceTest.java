@@ -76,6 +76,10 @@ class DashboardChuServiceTest {
         public int demSoSuCoDangMo(Long nguoiDungId, Long toaNhaId) {
             return 2;
         }
+        @Override
+        public LocalDate timNgayBatDauDuLieuSomNhat(Long nguoiDungId, Long toaNhaId) {
+            return LocalDate.of(2025, 4, 18);
+        }
     }
 
     static class FakeKyRepository extends com.prj1.ccm.toanha.KyThanhToanRepository {
@@ -126,5 +130,15 @@ class DashboardChuServiceTest {
         assertThat(dashboard.kpi().tyLeLapDay()).isEqualByComparingTo("80.00");
         assertThat(dashboard.kpi().tongSoPhong()).isEqualTo(10);
         assertThat(dashboard.kpi().soSuCoDangMo()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("tatCa=true resolves start date to the first day of earliest recorded month")
+    void testAllTimeResolvesEarliestMonth() {
+        NguoiDung chu = new NguoiDung(1L, "Owner", "0999000011", "hash", VaiTro.CHU, com.prj1.ccm.nguoidung.TrangThaiNguoiDung.HOAT_DONG, 1, null);
+
+        var dashboard = service.layDashboard(null, null, null, true, chu);
+        assertThat(dashboard.tuNgay()).isEqualTo("2025-04-01");
+        assertThat(dashboard.denNgay()).isEqualTo("2026-11-06");
     }
 }
