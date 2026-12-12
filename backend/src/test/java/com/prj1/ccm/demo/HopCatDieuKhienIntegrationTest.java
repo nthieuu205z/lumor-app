@@ -80,7 +80,9 @@ class HopCatDieuKhienIntegrationTest {
     private ResponseEntity<String> get(String url, String token) {
         var req = http.get().uri(url);
         if (token != null) req.header("Authorization", "Bearer " + token);
-        return req.exchange((rq, rs) -> ResponseEntity.status(rs.getStatusCode()).body(new String(rs.getBody().readAllBytes())));
+        return req.exchange((rq, rs) -> ResponseEntity.status(rs.getStatusCode())
+                .headers(h -> h.addAll(rs.getHeaders()))
+                .body(new String(rs.getBody().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)));
     }
 
     private ResponseEntity<String> postJson(String url, Object body, String token) throws Exception {
@@ -240,5 +242,17 @@ class HopCatDieuKhienIntegrationTest {
                 Integer.class, id2);
         assertThat(moc1Sau).isGreaterThan(0);
         assertThat(moc2Sau).isEqualTo(moc2Truoc);
+    }
+
+    @Test
+    @Order(6)
+    void trangDieuKhien_chiCongRieng() {
+        var res = get(urlDieuKhien("/dieu-khien"), null);
+        assertThat(res.getStatusCode().value()).isEqualTo(200);
+        assertThat(res.getHeaders().getContentType()).isNotNull();
+        assertThat(res.getHeaders().getContentType().toString()).contains("text/html");
+        assertThat(res.getBody()).contains("Khôi phục");
+
+        assertThat(get(urlApp("/dieu-khien"), null).getStatusCode().value()).isEqualTo(404);
     }
 }
