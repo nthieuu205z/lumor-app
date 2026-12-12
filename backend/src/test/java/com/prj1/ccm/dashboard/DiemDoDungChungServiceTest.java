@@ -14,7 +14,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -62,7 +65,7 @@ class DiemDoDungChungServiceTest {
         public void luuChiSo(
                 Long diemDoId, Long kyId, BigDecimal chiSoDau, BigDecimal chiSoCuoi,
                 BigDecimal mucTieuThu, boolean coThayCongTo, BigDecimal chiSoCuoiCongToCu,
-                BigDecimal chiSoDauCongToMoi, Long nguoiGhiId, String ghiChu
+                BigDecimal chiSoDauCongToMoi, Long nguoiGhiId, String ghiChu, Instant thoiDiemGhi
         ) {
             chiSoList.add(new ChiSoDungChungRecord(
                     100L, diemDoId, kyId, chiSoDau, chiSoCuoi, mucTieuThu,
@@ -174,7 +177,8 @@ class DiemDoDungChungServiceTest {
             canhBaoRepo,
             kyRepo,
             phanQuyenService,
-            auditRepo
+            auditRepo,
+            Clock.fixed(Instant.parse("2026-10-15T00:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh"))
     );
 
     private final NguoiDung chu = new NguoiDung(7L, "Phúc", "0999000011", "hash", VaiTro.CHU, TrangThaiNguoiDung.HOAT_DONG, 1, null);

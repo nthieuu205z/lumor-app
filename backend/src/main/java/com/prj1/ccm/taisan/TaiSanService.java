@@ -70,7 +70,7 @@ public class TaiSanService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Giá trị ước tính không được âm");
         }
 
-        return taiSanRepository.themTaiSan(phongId, yeuCau);
+        return taiSanRepository.themTaiSan(phongId, yeuCau, LocalDate.now(clock.withZone(java.time.ZoneId.of("Asia/Ho_Chi_Minh"))));
     }
 
     @Transactional

@@ -45,10 +45,10 @@ public class TaiSanRepository {
         ), phongId);
     }
 
-    public Long themTaiSan(Long phongId, YeuCauKhaiBaoTaiSan yeuCau) {
+    public Long themTaiSan(Long phongId, YeuCauKhaiBaoTaiSan yeuCau, LocalDate ngayLap) {
         String sql = """
-                INSERT INTO TAI_SAN_PHONG (phong_id, ten_tai_san, loai_tai_san, so_luong, tinh_trang, gia_tri_uoc_tinh, ghi_chu)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO TAI_SAN_PHONG (phong_id, ten_tai_san, loai_tai_san, so_luong, tinh_trang, gia_tri_uoc_tinh, ghi_chu, ngay_lap)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """;
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbcTemplate.update(connection -> {
@@ -60,6 +60,7 @@ public class TaiSanRepository {
             ps.setString(5, yeuCau.tinhTrang() != null ? yeuCau.tinhTrang() : "HOAT_DONG_TOT");
             ps.setBigDecimal(6, yeuCau.giaTriUocTinh() != null ? yeuCau.giaTriUocTinh() : BigDecimal.ZERO);
             ps.setString(7, yeuCau.ghiChu());
+            ps.setDate(8, Date.valueOf(ngayLap));
             return ps;
         }, keyHolder);
 

@@ -108,8 +108,8 @@ class GiaoDichCocRepository {
     GiaoDichCocDaGhi ghi(GiaoDichCocMoi giaoDichMoi) {
         return jdbcTemplate.queryForObject(
                 """
-                        INSERT INTO GIAO_DICH_COC(hop_dong_id, loai, so_tien, ngay, nguoi_thu_id, ly_do)
-                        VALUES (?, ?, ?, ?, ?, ?)
+                        INSERT INTO GIAO_DICH_COC(hop_dong_id, loai, so_tien, ngay, nguoi_thu_id, ma_bien_lai, ly_do)
+                        VALUES (?, ?, ?, ?, ?, 'COC-' || TO_CHAR(?::date, 'YYYYMMDD') || '-' || LPAD(NEXTVAL('seq_giao_dich_coc_ma_bien_lai')::TEXT, 8, '0'), ?)
                         RETURNING id, hop_dong_id, loai, so_tien, ngay, nguoi_thu_id, ma_bien_lai, ly_do
                         """,
                 (resultSet, rowNum) -> mapGiaoDich(resultSet),
@@ -118,6 +118,7 @@ class GiaoDichCocRepository {
                 giaoDichMoi.soTien(),
                 Date.valueOf(giaoDichMoi.ngay()),
                 giaoDichMoi.nguoiThuId(),
+                Date.valueOf(giaoDichMoi.ngayBienLai()),
                 giaoDichMoi.lyDo()
         );
     }
@@ -165,7 +166,8 @@ class GiaoDichCocRepository {
             java.math.BigDecimal soTien,
             LocalDate ngay,
             Long nguoiThuId,
-            String lyDo
+            String lyDo,
+            LocalDate ngayBienLai
     ) {
     }
 

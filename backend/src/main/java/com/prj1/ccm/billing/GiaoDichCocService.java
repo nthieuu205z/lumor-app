@@ -56,21 +56,23 @@ public class GiaoDichCocService {
         BigDecimal congNo = giaoDichCocRepository.tongCongNo(hopDongId).setScale(MONEY_SCALE);
         BigDecimal tongHoaDonCuoi = giaoDichCocRepository.tongTienHoaDon(hoaDonCuoiId).setScale(MONEY_SCALE);
         LocalDate ngay = LocalDate.now(clock);
-        if (khauTruHopLe.signum() > 0) giaoDichCocRepository.ghi(new GiaoDichCocRepository.GiaoDichCocMoi(hopDongId, LoaiGiaoDichCoc.KHAU_TRU_COC, khauTruHopLe, ngay, nguoiDung.id(), lyDo.trim()));
+        LocalDate ngayBienLai = LocalDate.now(clock.withZone(java.time.ZoneId.of("Asia/Ho_Chi_Minh")));
+        if (khauTruHopLe.signum() > 0) giaoDichCocRepository.ghi(new GiaoDichCocRepository.GiaoDichCocMoi(hopDongId, LoaiGiaoDichCoc.KHAU_TRU_COC, khauTruHopLe, ngay, nguoiDung.id(), lyDo.trim(), ngayBienLai));
         BigDecimal ketQua = quyTacThanhLyHopDong.tinhKetQuaQuyetToan(
                 new TienTe(daThu), new TienTe(congNo), new TienTe(khauTruHopLe)
         ).giaTri();
         thanhToanCongNoBangQuyetToan(hopDongId, nguoiDung.id());
-        if (ketQua.signum() > 0) giaoDichCocRepository.ghi(new GiaoDichCocRepository.GiaoDichCocMoi(hopDongId, LoaiGiaoDichCoc.HOAN_COC, ketQua, ngay, nguoiDung.id(), null));
+        if (ketQua.signum() > 0) giaoDichCocRepository.ghi(new GiaoDichCocRepository.GiaoDichCocMoi(hopDongId, LoaiGiaoDichCoc.HOAN_COC, ketQua, ngay, nguoiDung.id(), null, ngayBienLai));
         Long hoaDonQuyetToanId = ketQua.signum() < 0 ? giaoDichCocRepository.taoHoaDonQuyetToan(hopDongId, "QT-" + maToa + "-" + hopDongId, ngay, ngay.plusDays(soNgayHan), ketQua.negate()) : null;
         return ThongTinQuyetToan.tao(hoaDonCuoiId, tongHoaDonCuoi, daThu, congNo, khauTruHopLe,
                 (ketQua.signum() > 0 ? ketQua : BigDecimal.ZERO).setScale(MONEY_SCALE), hoaDonQuyetToanId);
     }
 
     private void thanhToanCongNoBangQuyetToan(Long hopDongId, Long nguoiThucHienId) {
+        java.time.Instant lucQuyetToan = clock.instant();
         for (GiaoDichCocRepository.HoaDonCongNo hoaDon : giaoDichCocRepository.layHoaDonCongNo(hopDongId)) {
             BigDecimal soTienQuyetToan = hoaDon.tongTien().subtract(hoaDon.daThu());
-            thanhToanRepository.ghiNhanQuyetToan(hoaDon.hoaDonId(), soTienQuyetToan, nguoiThucHienId);
+            thanhToanRepository.ghiNhanQuyetToan(hoaDon.hoaDonId(), soTienQuyetToan, nguoiThucHienId, lucQuyetToan);
             thanhToanRepository.capNhatDaThu(hoaDon.hoaDonId(), hoaDon.tongTien());
             thanhToanRepository.capNhatTrangThai(hoaDon.hoaDonId(), com.prj1.ccm.billing.calc.TrangThaiHoaDon.DA_THANH_TOAN);
         }
@@ -96,6 +98,7 @@ public class GiaoDichCocService {
             );
         }
 
+        LocalDate ngayBienLai = LocalDate.now(clock.withZone(java.time.ZoneId.of("Asia/Ho_Chi_Minh")));
         GiaoDichCocRepository.GiaoDichCocDaGhi giaoDich = giaoDichCocRepository.ghi(
                 new GiaoDichCocRepository.GiaoDichCocMoi(
                         hopDongId,
@@ -103,7 +106,8 @@ public class GiaoDichCocService {
                         hopLe.soTien(),
                         hopLe.ngay(),
                         nguoiDung.id(),
-                        hopLe.lyDo()
+                        hopLe.lyDo(),
+                        ngayBienLai
                 )
         );
         nhatKyThaoTacRepository.ghi(
