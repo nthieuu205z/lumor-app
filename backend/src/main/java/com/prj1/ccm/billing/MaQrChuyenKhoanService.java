@@ -6,6 +6,7 @@ import com.google.zxing.WriterException;
 import com.google.zxing.client.j2se.MatrixToImageWriter;
 import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
+import com.prj1.ccm.dongho.DongHoNghiepVu;
 import com.prj1.ccm.nguoidung.NguoiDung;
 import com.prj1.ccm.nguoidung.VaiTro;
 import com.prj1.ccm.toanha.PhanQuyenToaService;
@@ -47,7 +48,7 @@ public class MaQrChuyenKhoanService {
     ) {
         this.phanQuyenToaService = phanQuyenToaService;
         this.maQrChuyenKhoanRepository = maQrChuyenKhoanRepository;
-        this.clock = clock;
+        this.clock = DongHoNghiepVu.gioThat(clock);
         this.khoaKy = khoaKy.getBytes(StandardCharsets.UTF_8);
     }
 

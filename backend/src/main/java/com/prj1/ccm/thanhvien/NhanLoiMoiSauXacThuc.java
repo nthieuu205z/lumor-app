@@ -1,6 +1,7 @@
 package com.prj1.ccm.thanhvien;
 
 import com.prj1.ccm.auth.SauXacThucEmail;
+import com.prj1.ccm.dongho.DongHoNghiepVu;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -17,7 +18,7 @@ class NhanLoiMoiSauXacThuc implements SauXacThucEmail {
     NhanLoiMoiSauXacThuc(JdbcTemplate jdbc, ThanhVienService thanhVien, Clock clock) {
         this.jdbc = jdbc;
         this.thanhVien = thanhVien;
-        this.clock = clock;
+        this.clock = DongHoNghiepVu.gioThat(clock);
     }
 
     @Override

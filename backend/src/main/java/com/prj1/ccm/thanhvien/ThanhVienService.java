@@ -5,6 +5,7 @@ import com.prj1.ccm.auth.MaDungMotLanService;
 import com.prj1.ccm.auth.NguoiDungRepository;
 import com.prj1.ccm.auth.TaiKhoanService;
 import com.prj1.ccm.auth.XacThucService;
+import com.prj1.ccm.dongho.DongHoNghiepVu;
 import com.prj1.ccm.email.MauThu;
 import com.prj1.ccm.email.ThuBatDongBo;
 import com.prj1.ccm.nguoidung.NguoiDung;
@@ -59,7 +60,7 @@ public class ThanhVienService {
         this.thu = thu;
         this.xacThuc = xacThuc;
         this.nguoiDungRepo = nguoiDungRepo;
-        this.clock = clock;
+        this.clock = DongHoNghiepVu.gioThat(clock);
     }
 
     public static String cheEmail(String email) {

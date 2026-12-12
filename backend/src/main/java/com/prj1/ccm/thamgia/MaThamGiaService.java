@@ -5,6 +5,7 @@ import com.prj1.ccm.auth.DangNhapResponse;
 import com.prj1.ccm.auth.NguoiDungRepository;
 import com.prj1.ccm.auth.TaiKhoan;
 import com.prj1.ccm.auth.XacThucService;
+import com.prj1.ccm.dongho.DongHoNghiepVu;
 import com.prj1.ccm.email.MauThu;
 import com.prj1.ccm.nguoidung.NguoiDung;
 import com.prj1.ccm.nguoidung.VaiTro;
@@ -76,7 +77,7 @@ public class MaThamGiaService {
     public MaThamGiaService(JdbcTemplate jdbc, Clock clock, ThanhVienService thanhVien, NhatKyThaoTacRepository nhatKy, MauThu mauThu,
                             XacThucService xacThuc, NguoiDungRepository nguoiDungRepo) {
         this.jdbc = jdbc;
-        this.clock = clock;
+        this.clock = DongHoNghiepVu.gioThat(clock);
         this.thanhVien = thanhVien;
         this.nhatKy = nhatKy;
         this.mauThu = mauThu;

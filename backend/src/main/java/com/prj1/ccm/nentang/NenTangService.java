@@ -1,6 +1,7 @@
 package com.prj1.ccm.nentang;
 
 import com.prj1.ccm.auth.MaDungMotLanService;
+import com.prj1.ccm.dongho.DongHoNghiepVu;
 import com.prj1.ccm.email.MauThu;
 import com.prj1.ccm.nguoidung.NguoiDung;
 import com.prj1.ccm.nguoidung.VaiTro;
@@ -43,7 +44,7 @@ public class NenTangService {
         this.nhatKy = nhatKy;
         this.maMotLan = maMotLan;
         this.mauThu = mauThu;
-        this.clock = clock;
+        this.clock = DongHoNghiepVu.gioThat(clock);
         this.hanXacThuc = Duration.ofHours(xacThucGio);
     }
 

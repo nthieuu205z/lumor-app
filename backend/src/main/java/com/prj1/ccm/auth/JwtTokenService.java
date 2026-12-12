@@ -1,5 +1,6 @@
 package com.prj1.ccm.auth;
 
+import com.prj1.ccm.dongho.DongHoNghiepVu;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
@@ -34,7 +35,7 @@ public class JwtTokenService {
             @Value("${app.auth.token-ttl-seconds:1800}") long tokenTtlSeconds
     ) {
         this.objectMapper = objectMapper;
-        this.clock = clock;
+        this.clock = DongHoNghiepVu.gioThat(clock);
         this.signingKey = jwtSecret.getBytes(StandardCharsets.UTF_8);
         this.tokenTtlSeconds = tokenTtlSeconds;
     }
