@@ -1,5 +1,6 @@
 package com.prj1.ccm.auth;
 
+import com.prj1.ccm.dongho.DongHoNghiepVu;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.MDC;
@@ -32,11 +33,12 @@ public class AuthInterceptor implements HandlerInterceptor {
         this.jwtTokenService = jwtTokenService;
         this.nguoiDungRepository = nguoiDungRepository;
         this.authErrorWriter = authErrorWriter;
-        this.clock = clock;
+        this.clock = DongHoNghiepVu.gioThat(clock);
     }
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws IOException {
+        DongHoNghiepVu.xoaToChuc();
         String authorization = request.getHeader(HttpHeaders.AUTHORIZATION);
         if (authorization == null || !authorization.startsWith("Bearer ")) {
             if (laLienKetAnhDaKy(request)) {
@@ -75,6 +77,9 @@ public class AuthInterceptor implements HandlerInterceptor {
         MDC.put("taiKhoan", String.valueOf(nguoiDung.taiKhoanId()));
         MDC.put("toChuc", String.valueOf(nguoiDung.toChucId()));
         MDC.put("nguoiDung", String.valueOf(nguoiDung.id()));
+        if (nguoiDung.toChucId() != null) {
+            DongHoNghiepVu.datToChuc(nguoiDung.toChucId());
+        }
         return true;
     }
 
@@ -107,6 +112,7 @@ public class AuthInterceptor implements HandlerInterceptor {
 
     @Override
     public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) {
+        DongHoNghiepVu.xoaToChuc();
         MDC.remove("taiKhoan");
         MDC.remove("toChuc");
         MDC.remove("nguoiDung");

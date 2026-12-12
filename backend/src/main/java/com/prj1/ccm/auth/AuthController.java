@@ -1,5 +1,6 @@
 package com.prj1.ccm.auth;
 
+import com.prj1.ccm.dongho.DongHoNghiepVu;
 import com.prj1.ccm.nguoidung.NguoiDung;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
@@ -20,13 +21,16 @@ public class AuthController {
     private final TaiKhoanService taiKhoanService;
     private final NguoiDungRepository nguoiDungRepository;
     private final TaiKhoanRepository taiKhoanRepository;
+    private final DongHoNghiepVu dongHo;
 
     public AuthController(XacThucService xacThucService, TaiKhoanService taiKhoanService,
-                          NguoiDungRepository nguoiDungRepository, TaiKhoanRepository taiKhoanRepository) {
+                          NguoiDungRepository nguoiDungRepository, TaiKhoanRepository taiKhoanRepository,
+                          DongHoNghiepVu dongHo) {
         this.xacThucService = xacThucService;
         this.taiKhoanService = taiKhoanService;
         this.nguoiDungRepository = nguoiDungRepository;
         this.taiKhoanRepository = taiKhoanRepository;
+        this.dongHo = dongHo;
     }
 
     /** FR-AUT-01/02: định danh email hoặc SĐT (tài khoản cũ); khoá 15 phút sau 5 lần sai. */
@@ -72,7 +76,8 @@ public class AuthController {
         NguoiDung nd = (NguoiDung) request.getAttribute(AuthInterceptor.CURRENT_USER_ATTRIBUTE);
         DangChon dangChon = nd == null ? null : new DangChon(nd.id(), nd.vaiTro().name(), nd.toChucId() == null ? null
                 : new DangChon.ToChuc(nd.toChucId(), nguoiDungRepository.tenToChuc(nd.toChucId())));
-        return new ThongTinMe(new ThongTinMe.TaiKhoanMe(day.id(), day.hoTen(), day.email(), day.soDienThoai()), dangChon);
+        int soNgayLech = nd == null ? 0 : dongHo.soNgayLech(nd.toChucId());
+        return new ThongTinMe(new ThongTinMe.TaiKhoanMe(day.id(), day.hoTen(), day.email(), day.soDienThoai()), dangChon, soNgayLech);
     }
 
     @PostMapping("/api/auth/chuyen-to-chuc")
@@ -107,7 +112,7 @@ public class AuthController {
     public record EmailChe(String emailChe) {
     }
 
-    public record ThongTinMe(TaiKhoanMe taiKhoan, DangChon dangChon) {
+    public record ThongTinMe(TaiKhoanMe taiKhoan, DangChon dangChon, int soNgayLech) {
         public record TaiKhoanMe(Long id, String hoTen, String email, String soDienThoai) {
         }
     }
