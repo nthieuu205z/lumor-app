@@ -30,6 +30,10 @@ app:
     dat-lai-phut: 30
   rate-limit:
     enabled: true
+  payos:
+    # Trống = payOS tắt (bản demo): app vẫn chạy, chỉ VietQR. Sinh khoá: openssl rand -base64 32
+    master-key: ${ARDO_PAYOS_MASTER_KEY:}
+    base-url: ${ARDO_PAYOS_BASE_URL:https://api-merchant.payos.vn}
   turnstile:
     secret: ${ARDO_TURNSTILE_SECRET:}
   toa-nha:

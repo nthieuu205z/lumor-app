@@ -30,6 +30,8 @@ public class ThongBaoService {
     private static final String THONG_BAO_PHAN_CONG = "Việc sửa chữa mới được phân công";
     private static final String THONG_BAO_HOA_DON = "Hoá đơn mới";
     public static final String TIEU_DE_BAO_DA_CHUYEN = "Người thuê báo đã chuyển";
+    public static final String TIEU_DE_PAYOS_DA_NHAN = "Đã nhận tiền qua payOS";
+    public static final String TIEU_DE_PAYOS_CAN_XU_LY = "Tiền payOS cần xử lý";
     private static final String LOI_TIEU_DE_TRONG = "Tiêu đề thông báo không được để trống";
     private static final String LOI_NOI_DUNG_TRONG = "Nội dung thông báo không được để trống";
     private static final String LOI_PHAM_VI = "Chỉ được chọn một phạm vi: toàn toà, tầng hoặc phòng";
@@ -236,6 +238,26 @@ public class ThongBaoService {
         for (Long quanLyId : thongBaoRepository.findNguoiQuanLyIdTheoToa(toaNhaId)) {
             thongBaoRepository.insert(new ThongBao(null, null, quanLyId, LoaiDoiTuongThongBao.HOA_DON, hoaDonId,
                     TIEU_DE_BAO_DA_CHUYEN, noiDung, false, null, clock.instant()));
+        }
+    }
+
+    /** payOS: tiền đã về và đã ghi vào hoá đơn; báo QL của toà và Chủ tổ chức. */
+    @Transactional
+    public void taoKhiPayosDaNhan(Long hoaDonId, Long toaNhaId, Long toChucId, String noiDung) {
+        guiQuanLyVaChu(hoaDonId, toaNhaId, toChucId, TIEU_DE_PAYOS_DA_NHAN, noiDung);
+    }
+
+    /** payOS: tiền đã về nhưng không ghi được (hoá đơn đã huỷ...): cần người xử lý tay. */
+    @Transactional
+    public void taoKhiPayosCanXuLy(Long hoaDonId, Long toaNhaId, Long toChucId, String noiDung) {
+        guiQuanLyVaChu(hoaDonId, toaNhaId, toChucId, TIEU_DE_PAYOS_CAN_XU_LY, noiDung);
+    }
+
+    private void guiQuanLyVaChu(Long hoaDonId, Long toaNhaId, Long toChucId, String tieuDe, String noiDung) {
+        java.util.LinkedHashSet<Long> nguoiNhan = new java.util.LinkedHashSet<>(thongBaoRepository.findNguoiQuanLyIdTheoToa(toaNhaId));
+        nguoiNhan.addAll(thongBaoRepository.findChuIdTheoToChuc(toChucId));
+        for (Long id : nguoiNhan) {
+            thongBaoRepository.insert(new ThongBao(null, null, id, LoaiDoiTuongThongBao.HOA_DON, hoaDonId, tieuDe, noiDung, false, null, clock.instant()));
         }
     }
 

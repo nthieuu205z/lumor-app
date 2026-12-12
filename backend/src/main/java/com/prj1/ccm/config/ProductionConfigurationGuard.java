@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import com.prj1.ccm.payos.PayosMaHoaKhoa;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -35,6 +36,14 @@ public class ProductionConfigurationGuard implements ApplicationRunner {
             if (apiKey == null || apiKey.isBlank()) throw new IllegalStateException("Production phải có ARDO_EMAIL_API_KEY.");
         }
         if (!env.getProperty("app.lien-ket.public-url", "").startsWith("https://")) throw new IllegalStateException("ARDO_PUBLIC_URL phải là https:// trong production.");
+        // payOS tắt khi không có khoá chủ (bản demo); có khoá thì phải đúng định dạng, và không được mất khoá khi DB đã có cấu hình.
+        String khoaChuPayos = env.getProperty("app.payos.master-key");
+        if (khoaChuPayos != null && !khoaChuPayos.isBlank()) {
+            new PayosMaHoaKhoa(khoaChuPayos);
+        } else {
+            Long daCau = jdbc.queryForObject("SELECT count(*) FROM CAU_HINH_PAYOS", Long.class);
+            if (daCau != null && daCau > 0) throw new IllegalStateException("DB đã có cấu hình payOS nhưng thiếu ARDO_PAYOS_MASTER_KEY: đặt lại đúng khoá chủ đã dùng khi lưu (mất khoá chủ thì Chủ phải dán lại khoá payOS).");
+        }
         Long mau = jdbc.queryForObject("SELECT count(*) FROM TAI_KHOAN WHERE trang_thai = 'HOAT_DONG' AND so_dien_thoai IN (" + SDT_MAU_V2 + ")", Long.class);
         if (mau != null && mau > 0) throw new IllegalStateException("Production còn " + mau + " tài khoản mẫu V2 đang hoạt động (mật khẩu công khai trong repo); chạy trên DB trống để tự dọn hoặc khoá chúng.");
         Boolean superuser = jdbc.queryForObject("SELECT rolsuper FROM pg_roles WHERE rolname=CURRENT_USER", Boolean.class);

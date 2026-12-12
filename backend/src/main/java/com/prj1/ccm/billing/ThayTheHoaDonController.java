@@ -3,6 +3,7 @@ package com.prj1.ccm.billing;
 import com.prj1.ccm.auth.AuthInterceptor;
 import com.prj1.ccm.nguoidung.NguoiDung;
 import com.prj1.ccm.nguoidung.VaiTro;
+import com.prj1.ccm.payos.YeuCauThanhToanPayosService;
 import com.prj1.ccm.toanha.PhanQuyenToaService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
@@ -19,8 +20,10 @@ public class ThayTheHoaDonController {
     private final PhanQuyenToaService permissions;
     private final HuyHoaDonNhapService cancellation;
     private final TaoHoaDonHangLoatService creation;
-    public ThayTheHoaDonController(JdbcTemplate jdbc, PhanQuyenToaService permissions, HuyHoaDonNhapService cancellation, TaoHoaDonHangLoatService creation) {
-        this.jdbc = jdbc; this.permissions = permissions; this.cancellation = cancellation; this.creation = creation;
+    private final YeuCauThanhToanPayosService payos;
+    public ThayTheHoaDonController(JdbcTemplate jdbc, PhanQuyenToaService permissions, HuyHoaDonNhapService cancellation, TaoHoaDonHangLoatService creation,
+            YeuCauThanhToanPayosService payos) {
+        this.jdbc = jdbc; this.permissions = permissions; this.cancellation = cancellation; this.creation = creation; this.payos = payos;
     }
 
     /** FR-INV-06/BR-08 cancels and regenerates one invoice atomically, retaining the original history. */
@@ -39,6 +42,7 @@ public class ThayTheHoaDonController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Hoá đơn không tồn tại hoặc đã huỷ."));
         BigDecimal paid = jdbc.queryForObject("SELECT COALESCE(SUM(so_tien),0) FROM THANH_TOAN WHERE hoa_don_id=?", BigDecimal.class, hoaDonId);
         if (paid != null && paid.signum() != 0) throw new ResponseStatusException(HttpStatus.CONFLICT, "Lập bút toán đối ứng cho các khoản đã thu trước khi thay thế hoá đơn.");
+        payos.huyChoCuaHoaDon(hoaDonId); // QR payOS đang chờ không còn đúng số nợ; tiền về muộn vẫn được bắt ở bước ghi thu
         cancellation.huy(toaNhaId, kyId, hoaDonId, command, user);
         Long replacement = creation.taoThayThe(toaNhaId, kyId, contract, hoaDonId, user);
         return new KetQua(hoaDonId, replacement);

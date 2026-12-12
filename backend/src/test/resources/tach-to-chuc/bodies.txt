@@ -98,3 +98,8 @@ POST /api/thanh-vien/{id}/mo-khoa | -
 POST /api/thanh-vien/{id}/cap-lai-mat-khau | -
 POST /api/nen-tang/to-chuc/{id}/khoa | {"lyDo":"x"}
 POST /api/nen-tang/to-chuc/{id}/mo-khoa | -
+PUT /api/payos/cau-hinh | SELF
+DELETE /api/payos/cau-hinh | SELF
+POST /api/payos/cau-hinh/kiem-tra | SELF
+POST /api/cong/hoa-don/{hoaDonId}/payos | -
+POST /api/toa-nha/{toaNhaId}/ky-thanh-toan/{kyId}/hoa-don/{hoaDonId}/payos | {"soTien":1000}

@@ -36,6 +36,7 @@ const SU_CO = m('/su-co', 'Sự cố', 'wrench', { dem: 'suCo', nong: true })
 const AN_TOAN = m('/an-toan', 'An toàn PCCC', 'shield')
 const NHAT_KY = m('/nhat-ky-thao-tac', 'Nhật ký', 'history')
 const THANH_VIEN = m('/thanh-vien', 'Thành viên', 'users')
+const THANH_TOAN_TU_DONG = m('/thanh-toan-tu-dong', 'Thanh toán tự động', 'qr')
 const TOA = m('/toa-nha', 'Toà & phòng', 'building', { nhanNgan: 'Toà', activeFor: ['/toa-nha', '/phong'] })
 
 function cauHinhTheoVaiTro(): Record<VaiTroDieuHuong, CauHinhDieuHuong> {
@@ -43,7 +44,7 @@ function cauHinhTheoVaiTro(): Record<VaiTroDieuHuong, CauHinhDieuHuong> {
     CHU: {
       bottomNav: true,
       thanhDuoi: ['/hom-nay', '/thu-tien', '/toa-nha', '/su-co'],
-      chanSidebar: [m('/dich-vu', 'Giá dịch vụ & cài đặt', 'settings'), THANH_VIEN, LICH_HEN, AN_TOAN, NHAT_KY],
+      chanSidebar: [m('/dich-vu', 'Giá dịch vụ & cài đặt', 'settings'), THANH_VIEN, THANH_TOAN_TU_DONG, LICH_HEN, AN_TOAN, NHAT_KY],
       nhom: [
         { nhan: '', muc: [HOM_NAY, TIEN, TOA, NGUOI_THUE, HOP_DONG, SU_CO, m('/tong-quan', 'Báo cáo', 'chart', { activeFor: ['/tong-quan', '/bao-cao', '/bao-cao/tieu-thu', '/bao-cao/chi-phi-bao-tri'] })] },
       ],
