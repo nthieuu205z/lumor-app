@@ -32,7 +32,7 @@ export type Occupant = { id: number; nguoiThueId: number; hoTen: string; quanHe:
 export type Worker = { id: number; hoTen: string; soDienThoai: string }
 
 /** GET /api/cong/thanh-toan: chuyển khoản của toà người thuê đang ở (không có cấu hình Bên A). */
-export type ThongTinThanhToanCong = { toaNhaId: number; tenToaNha: string; maNganHang: string; tenNganHang: string | null; soTaiKhoan: string; chuTaiKhoan: string | null; noiDungMau: string }
+export type ThongTinThanhToanCong = { toaNhaId: number; tenToaNha: string; maNganHang: string; tenNganHang: string | null; soTaiKhoan: string; chuTaiKhoan: string | null; noiDungMau: string; /** false hoặc thiếu = tổ chức chưa bật payOS → giữ VietQR tĩnh. */ payosBat?: boolean }
 export const fetchThanhToanCong = (token: string) => managementRequest<ThongTinThanhToanCong>(token, '/api/cong/thanh-toan')
 export const baoDaChuyenKhoan = (token: string, hoaDonId: number) =>
   managementRequest<{ hoaDonId: number; baoLuc: string; daBaoTruoc: boolean }>(token, `/api/cong/hoa-don/${hoaDonId}/bao-da-chuyen`, 'POST')
@@ -42,3 +42,22 @@ export type GhiChuLienHe = { id: number; kenh: KenhLienHe; noiDung: string; nguo
 export const fetchGhiChuLienHe = (token: string, nguoiThueId: number) => managementRequest<GhiChuLienHe[]>(token, `/api/nguoi-thue/${nguoiThueId}/ghi-chu`)
 export const themGhiChuLienHe = (token: string, nguoiThueId: number, noiDung: string, kenh: KenhLienHe) =>
   managementRequest<GhiChuLienHe>(token, `/api/nguoi-thue/${nguoiThueId}/ghi-chu`, 'POST', { noiDung, kenh })
+
+// payOS (spec 2026-12-12). Hợp đồng API do backend P1/P2 chốt; xem phần giả định trong báo cáo lô P3.
+export type TrangThaiYeuCauPayos = 'CHO' | 'DA_NHAN' | 'DA_NHAN_MOT_PHAN' | 'HET_HAN' | 'HUY' | 'CAN_XU_LY'
+/** POST tạo/dùng lại yêu cầu. `qrCode` là chuỗi EMV; số tiền là chuỗi thập phân như mọi API tiền khác. */
+export type YeuCauPayos = { id: number; trangThai: TrangThaiYeuCauPayos; soTien: string; qrCode: string; checkoutUrl: string; hetHanLuc: string; tenTkNhan?: string | null; cuoi4TkNhan?: string | null }
+export type TinhTrangYeuCauPayos = { trangThai: TrangThaiYeuCauPayos; soTien: string; daNhan: string; hoaDonTrangThai: string; conNo: string; hetHanLuc: string }
+export const taoYeuCauPayosCong = (token: string, hoaDonId: number) => managementRequest<YeuCauPayos>(token, `/api/cong/hoa-don/${hoaDonId}/payos`, 'POST')
+export const fetchYeuCauPayos = (token: string, id: number) => managementRequest<TinhTrangYeuCauPayos>(token, `/api/payos/yeu-cau/${id}`)
+
+export type CauHinhPayos = {
+  daCauHinh: boolean; cuoi4Client: string | null; cuoi4Api: string | null; cuoi4Checksum: string | null
+  tenTkNhan: string | null; cuoi4TkNhan: string | null; kiemTraLuc: string | null; webhookXacNhanLuc: string | null; mayChuSanSang: boolean
+  /** Tuỳ chọn: URL webhook đầy đủ để Chủ tự khai ở my.payos.vn khi kiểm tra tự động không xác nhận được. */
+  webhookUrl?: string | null
+}
+export const fetchCauHinhPayos = (token: string) => managementRequest<CauHinhPayos>(token, '/api/payos/cau-hinh')
+export const luuCauHinhPayos = (token: string, khoa: { clientId: string; apiKey: string; checksumKey: string }) => managementRequest<unknown>(token, '/api/payos/cau-hinh', 'PUT', khoa)
+export const kiemTraCauHinhPayos = (token: string) => managementRequest<unknown>(token, '/api/payos/cau-hinh/kiem-tra', 'POST')
+export const xoaCauHinhPayos = (token: string) => managementRequest<void>(token, '/api/payos/cau-hinh', 'DELETE')
