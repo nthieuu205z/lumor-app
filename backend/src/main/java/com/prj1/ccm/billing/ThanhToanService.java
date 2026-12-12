@@ -127,7 +127,8 @@ public class ThanhToanService {
                         hopLe.soTien(),
                         hopLe.hinhThuc(),
                         hopLe.ngayThu(),
-                        nguoiThuId
+                        nguoiThuId,
+                        clock.instant()
                 )
         );
         BigDecimal daThu = tongDaiSo(hoaDon.hoaDonId());
@@ -216,7 +217,8 @@ public class ThanhToanService {
                         hopLe.soTien().negate(),
                         thanhToanGoc.thanhToanId(),
                         hopLe.lyDo().trim(),
-                        nguoiDung.id()
+                        nguoiDung.id(),
+                        clock.instant()
                 )
         );
         BigDecimal daThu = tongDaiSo(thanhToanGoc.hoaDonId());

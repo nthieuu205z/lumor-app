@@ -19,16 +19,26 @@ class NhacTienRepository {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    List<Long> timHoaDonDenMoc(LocalDate ngayNghiepVu) {
+    List<Long> timCacToChucHoatDong() {
+        return jdbcTemplate.queryForList(
+                "SELECT id FROM TO_CHUC WHERE trang_thai = 'HOAT_DONG' ORDER BY id",
+                Long.class
+        );
+    }
+
+    List<Long> timHoaDonDenMoc(LocalDate ngayNghiepVu, Long toChucId) {
         return jdbcTemplate.queryForList(
                 """
                         SELECT id
                         FROM HOA_DON
                         WHERE han_thanh_toan <= (?::date + 3)
+                          AND (?::bigint IS NULL OR to_chuc_id = ?)
                         ORDER BY id
                         """,
                 Long.class,
-                Date.valueOf(ngayNghiepVu)
+                Date.valueOf(ngayNghiepVu),
+                toChucId,
+                toChucId
         );
     }
 

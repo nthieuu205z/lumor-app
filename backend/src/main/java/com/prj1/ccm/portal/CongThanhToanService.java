@@ -9,15 +9,19 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Clock;
+
 @Service
 public class CongThanhToanService {
     private final CongThanhToanRepository repository;
     private final ThongBaoService thongBaoService;
+    private final Clock clock;
     private final YeuCauThanhToanPayosService payos;
 
-    CongThanhToanService(CongThanhToanRepository repository, ThongBaoService thongBaoService, YeuCauThanhToanPayosService payos) {
+    CongThanhToanService(CongThanhToanRepository repository, ThongBaoService thongBaoService, Clock clock, YeuCauThanhToanPayosService payos) {
         this.repository = repository;
         this.thongBaoService = thongBaoService;
+        this.clock = clock;
         this.payos = payos;
     }
 
@@ -36,7 +40,7 @@ public class CongThanhToanService {
         kiemTraNguoiThue(nguoiDung);
         var hoaDon = repository.findHoaDon(hoaDonId, nguoiDung.nguoiThueId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        boolean moi = repository.themBao(hoaDonId, nguoiDung.nguoiThueId());
+        boolean moi = repository.themBao(hoaDonId, nguoiDung.nguoiThueId(), clock.instant());
         if (moi && !hoaDon.conNo()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Hoá đơn đã thanh toán đủ");
         }

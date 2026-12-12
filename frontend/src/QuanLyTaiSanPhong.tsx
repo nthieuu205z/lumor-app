@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { homNayIso } from './dongHo'
 import {
   fetchTaiSanPhong,
   themTaiSanPhong,
@@ -80,7 +81,7 @@ export default function QuanLyTaiSanPhong({
 
   // Form Lập biên bản bàn giao
   const [loaiBienBan, setLoaiBienBan] = useState<'NHAN_PHONG' | 'TRA_PHONG'>('NHAN_PHONG')
-  const [ngayThucHien, setNgayThucHien] = useState(() => new Date().toISOString().slice(0, 10))
+  const [ngayThucHien, setNgayThucHien] = useState(() => homNayIso())
   const [ghiChuBienBan, setGhiChuBienBan] = useState('')
   const [chiTietKiemKe, setChiTietKiemKe] = useState<
     Array<{

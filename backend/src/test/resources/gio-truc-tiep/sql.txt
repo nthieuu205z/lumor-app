@@ -1,0 +1,23 @@
+# SQL lấy giờ của DB trong mã Java, đếm trên main 1662c63 (12/12/2026). Mỗi dòng = một chỗ.
+# Danh sách chỉ được co lại (QuetLayGioTrucTiepTest). Lô 2 xoá các dòng [NGHIỆP VỤ].
+com/prj1/ccm/auth/NguoiDungRepository.java NOW()                         # [GIỮ] chon_luc: lúc chọn tổ chức gần nhất (auth)
+com/prj1/ccm/dashboard/CanhBaoTieuThuRepository.java CURRENT_TIMESTAMP   # [GIỮ] audit thoi_diem_cap_nhat
+com/prj1/ccm/dashboard/CanhBaoTieuThuRepository.java CURRENT_TIMESTAMP   # [GIỮ] audit thoi_diem_cap_nhat
+com/prj1/ccm/dashboard/CanhBaoTieuThuRepository.java CURRENT_TIMESTAMP   # [GIỮ] audit thoi_diem_cap_nhat (insert)
+com/prj1/ccm/dashboard/CanhBaoTieuThuRepository.java CURRENT_TIMESTAMP   # [GIỮ] audit thoi_diem_cap_nhat
+com/prj1/ccm/hopdong/HopDongHoSoRepository.java CURRENT_TIMESTAMP        # [GIỮ] audit cap_nhat_luc
+com/prj1/ccm/hopdong/HopDongHoSoRepository.java CURRENT_TIMESTAMP        # [GIỮ] audit cap_nhat_luc
+com/prj1/ccm/hopdong/HopDongHoSoRepository.java CURRENT_TIMESTAMP        # [GIỮ] audit cap_nhat_luc
+com/prj1/ccm/nguoithue/NhatKyThaoTacRepository.java CURRENT_TIMESTAMP    # [GIỮ] nhật ký thao tác append-only = giờ thật
+com/prj1/ccm/publicportal/PublicPortalRepository.java CURRENT_TIMESTAMP  # [GIỮ] audit cap_nhat_luc lịch hẹn
+com/prj1/ccm/toanha/CauHinhBenARepository.java CURRENT_TIMESTAMP         # [GIỮ] audit cap_nhat_luc (insert)
+com/prj1/ccm/toanha/CauHinhBenARepository.java CURRENT_TIMESTAMP         # [GIỮ] audit cap_nhat_luc
+com/prj1/ccm/payos/PayosRepository.java NOW()                  # [GIỮ] payOS: cap_nhat_luc cấu hình (audit, giờ thật)
+com/prj1/ccm/payos/PayosRepository.java NOW()                  # [GIỮ] payOS: kiem_tra_luc: lúc gọi cổng kiểm tra khoá (giờ thật)
+com/prj1/ccm/payos/PayosRepository.java NOW()                  # [GIỮ] payOS: webhook_xac_nhan_luc: lúc cổng gọi webhook (giờ thật)
+com/prj1/ccm/payos/PayosRepository.java NOW()                  # [GIỮ] payOS: tái dùng QR còn hạn >= 2 phút: so với het_han_luc giờ thật của cổng
+com/prj1/ccm/payos/PayosRepository.java NOW()                  # [GIỮ] payOS: tao_luc yêu cầu thanh toán payOS (giờ thật)
+com/prj1/ccm/payos/PayosRepository.java NOW()                  # [GIỮ] payOS: đối soát: cửa sổ 24h theo tao_luc giờ thật
+com/prj1/ccm/payos/PayosRepository.java NOW()                  # [GIỮ] payOS: đối soát: chu kỳ hỏi lại theo doi_soat_luc giờ thật
+com/prj1/ccm/payos/PayosRepository.java NOW()                  # [GIỮ] payOS: đối soát: ghi doi_soat_luc giờ thật
+com/prj1/ccm/payos/PayosRepository.java NOW()                  # [GIỮ] payOS: đối soát: giới hạn tần suất theo doi_soat_luc giờ thật

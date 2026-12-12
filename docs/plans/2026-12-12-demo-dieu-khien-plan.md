@@ -113,8 +113,8 @@ Mỗi lô chạy song song: một git worktree + nhánh riêng, Testcontainers t
 
 | File | Lô ghi | Quy tắc |
 |---|---|---|
-| `V69__dong_ho_to_chuc.sql` | Lô 1 | số đã gán |
-| `V70__xoa_to_chuc.sql` | Lô 4 | số đã gán. Trước khi tạo, `ls … \| sort -V \| tail -1`: nhóm đã lấy V69/V70 thì dời lên số trống kế tiếp, báo controller |
+| `V70__dong_ho_to_chuc.sql` | Lô 1 | đã dời từ V69 (payOS chiếm) |
+| `V71__xoa_to_chuc.sql` | Lô 4 | đã dời từ V70. Trước khi tạo, `ls … \| sort -V \| tail -1`: nhóm đã lấy V70/V71 thì dời lên số trống kế tiếp, báo controller |
 | `backend/src/test/resources/gio-truc-tiep/{java,sql}.txt` | Lô 1 tạo; Lô 2 **chỉ xoá dòng**; lô khác không thêm dòng | test đỏ "thừa"/"mới" bắt sai |
 | `frontend/src/gio-truc-tiep.txt` | Lô 3 | |
 | `backend/src/test/resources/tach-to-chuc/endpoints.txt`, `bodies.txt` | **không lô nào** | không thêm endpoint `/api/*` mới: `soNgayLech` đi trong `GET /api/auth/me` sẵn có; API điều khiển nằm ở `/dieu-khien/**` (ngoài `/api`, không dùng token người dùng). Lô nào buộc phải thêm `/api/*` thì thêm dòng ở hai file này trong cùng commit |
@@ -209,12 +209,12 @@ AC4.
 ### Task 1.3: Tổ chức hiện tại vào đồng hồ, lưu độ lệch, `/api/auth/me` trả `soNgayLech`
 
 **Files:**
-- Create: `backend/src/main/resources/db/migration/V69__dong_ho_to_chuc.sql`
+- Create: `backend/src/main/resources/db/migration/V70__dong_ho_to_chuc.sql`
 - Create: `backend/src/main/java/com/prj1/ccm/dongho/DongHoToChucRepository.java`, `NapDongHoKhiKhoiDong.java`
 - Modify: `auth/AuthInterceptor.java` (preHandle: ngay trước `return true` của nhánh có tổ chức gọi `DongHoNghiepVu.datToChuc(nguoiDung.toChucId())`; ĐẦU preHandle gọi `DongHoNghiepVu.xoaToChuc()`; `afterCompletion` gọi `xoaToChuc()`), `auth/AuthController.java` + record `ThongTinMe` (thêm `int soNgayLech`)
 - Test: `backend/src/test/java/com/prj1/ccm/dongho/AuthInterceptorDongHoTest.java`, `DongHoToChucIntegrationTest.java`
 
-V69:
+V70:
 
 ```sql
 CREATE TABLE DONG_HO_TO_CHUC (
@@ -323,9 +323,9 @@ AC1 ("không màn nào còn hiện 12/12").
 
 Cần có trước: Lô 1 merge. Task 4.4 cần Task 2.3 merge (rebase nhánh lô 4 lên `feat/demo-dieu-khien` trước khi làm 4.4).
 
-### Task 4.1: Xoá đúng một tổ chức (`V70__xoa_to_chuc.sql`)
+### Task 4.1: Xoá đúng một tổ chức (`V71__xoa_to_chuc.sql`)
 
-**Files:** Create `backend/src/main/resources/db/migration/V70__xoa_to_chuc.sql`, `backend/src/main/java/com/prj1/ccm/demo/XoaToChucRepository.java`; Test `backend/src/test/java/com/prj1/ccm/demo/XoaToChucIntegrationTest.java`
+**Files:** Create `backend/src/main/resources/db/migration/V71__xoa_to_chuc.sql`, `backend/src/main/java/com/prj1/ccm/demo/XoaToChucRepository.java`; Test `backend/src/test/java/com/prj1/ccm/demo/XoaToChucIntegrationTest.java`
 
 Hàm `xoa_to_chuc(p_to_chuc_id BIGINT) RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path = public`: từ chối (RAISE) nếu `TO_CHUC.ma` không khớp `hop-cat-%` và khác `mau-lumor`; xoá theo thứ tự khoá ngoại mọi hàng thuộc tổ chức (đi từ `TOA_NHA`/`NGUOI_THUE`/`NGUOI_DUNG`/`HOA_DON`/`NHAT_KY_THAO_TAC`/`MA_THAM_GIA`/`PHAN_QUYEN_TOA` có `to_chuc_id`, xuống các bảng con; bảng có `ON DELETE CASCADE` để FK tự dọn), `TAI_KHOAN` chỉ xoá khi không còn thành viên ở tổ chức khác, cuối cùng `TO_CHUC`. Cuối migration: `REVOKE ALL ON FUNCTION xoa_to_chuc(BIGINT) FROM PUBLIC;` — app không gọi được trừ khi deploy demo cấp quyền (Task 5.1). Vì sao hàm DB chứ không SQL trong Java: xoá `NHAT_KY_THAO_TAC` cần superuser (trigger V53), mà app công khai không được chạy superuser; hàm `SECURITY DEFINER` (chủ = `miniapart`) chỉ mở đúng việc này, và trên prod người vận hành gọi được bằng psql để làm mới `mau-lumor`.
 
@@ -525,7 +525,7 @@ Sau khi bạn Accept, em kiểm từ máy của bạn (hoặc nhờ bạn chạy
 5. **`tailscale serve --http 8081`** (không `--https`): lưu lượng trong tailnet đã mã hoá WireGuard; HTTPS của Tailscale cần bật cert và tên máy lên log chứng chỉ công khai.
 6. **Một mật khẩu chung cho mọi tài khoản hộp cát** (`LUMOR_DEMO_MAT_KHAU`), SĐT khác nhau theo tiền tố `098k`. Không chống được việc cố ý đăng nhập hộp của người khác; đủ cho "không giẫm nhau" do nhầm.
 7. **Khôi phục = xoá tổ chức rồi nạp lại**, nên `toChucId` của hộp cát đổi và người đang đăng nhập hộp đó bị văng (phải đăng nhập lại). Người ở hộp khác không bị ảnh hưởng (đúng AC3).
-8. **Xoá tổ chức là hàm DB `SECURITY DEFINER`** (V70), chỉ nhận `hop-cat-%`/`mau-lumor`, quyền gọi chỉ cấp ở DB demo — app công khai vẫn chạy user không superuser.
+8. **Xoá tổ chức là hàm DB `SECURITY DEFINER`** (V71), chỉ nhận `hop-cat-%`/`mau-lumor`, quyền gọi chỉ cấp ở DB demo — app công khai vẫn chạy user không superuser.
 9. **`frontend` lấy độ lệch từ `GET /api/auth/me`** (thêm trường `soNgayLech`), không thêm endpoint. Sau khi tua, người dùng tải lại trang (F5) mới thấy ngày mới; trang điều khiển ghi nhắc này.
 10. **Audit (`tao_luc`, `cap_nhat_luc`, nhật ký thao tác) giữ giờ thật**; chỉ cột người dùng nhìn như ngày nghiệp vụ (mã biên lai, ngày lập, thời điểm ghi chỉ số…) theo đồng hồ.
 11. **Bản demo mới là project `lumor-demo` với DB/volume mới**; không đụng volume cũ `miniapart-prj1demo_*` còn trên VM. `ThoBatchDemoSeeder` không dùng.

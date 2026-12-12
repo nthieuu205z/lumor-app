@@ -634,7 +634,7 @@ class HopDongHoSoServiceTest {
                 when(dichVuRepository.findById(2L)).thenReturn(Optional.of(entityDv));
 
                 NguoiOCung noc = new NguoiOCung(1L, hopDongId, 99L, "Bạn Cùng Phòng", "Bạn bè",
-                                LocalDate.of(2026, 11, 1), null);
+                                LocalDate.of(2026, 11, 1), null, java.time.LocalDateTime.of(2026, 11, 1, 0, 0));
                 when(nguoiOCungRepository.findByHopDongId(hopDongId)).thenReturn(List.of(noc));
 
                 when(hopDongHoSoRepository.chotHoSo(eq(1L), eq(1), eq(quanLy.id()), any(), any(), any(), any()))
@@ -860,7 +860,7 @@ class HopDongHoSoServiceTest {
                 HopDongHoSo draft = taoHoSoMau(1L, hopDongId, 1, "DRAFT", "Chủ", "Trần Văn B");
                 when(hopDongHoSoRepository.findLatestByHopDongId(hopDongId)).thenReturn(Optional.of(draft));
 
-                NguoiOCung liveNoc = new NguoiOCung(1L, hopDongId, 99L, "Người Sống", "Em", LocalDate.of(2026, 11, 1), null);
+                NguoiOCung liveNoc = new NguoiOCung(1L, hopDongId, 99L, "Người Sống", "Em", LocalDate.of(2026, 11, 1), null, java.time.LocalDateTime.of(2026, 11, 1, 0, 0));
                 when(nguoiOCungRepository.findByHopDongId(hopDongId)).thenReturn(List.of(liveNoc));
 
                 HopDongHoSoDto dto = hopDongService.layHoSoHopDong(hopDongId, quanLy);

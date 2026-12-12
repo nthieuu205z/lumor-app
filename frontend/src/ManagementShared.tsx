@@ -4,6 +4,7 @@ import { Button } from './design/core/Button'
 import { Icon } from './design/core/Icon'
 import { Field as DesignField } from './design/forms/Field'
 import { ngoaiProvider, useMotToa, useToaDangChon } from './toaDangChon'
+import { homNayIso } from './dongHo'
 
 export const fieldStyle: CSSProperties = { minHeight: 44, width: '100%', minWidth: 0, border: '1px solid var(--ma-border-strong)', borderRadius: 'var(--ma-radius)', background: 'var(--ma-bg-card)', color: 'var(--ma-text-primary)', padding: '10px 14px', font: 'var(--ma-text-body)' } // giống .input (inline vì 83 chỗ dùng style=)
 export const gridStyle: CSSProperties = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,230px),1fr))', gap: 14, minWidth: 0, maxWidth: '100%' }
@@ -49,4 +50,4 @@ export function BuildingSelect({ buildings, value, onChange }: { buildings: Thon
   return <Field title="Toà nhà"><select style={fieldStyle} value={value ?? ''} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}><option value="">Chọn toà nhà</option>{buildings.map((b) => <option key={b.id} value={b.id}>{b.ten}</option>)}</select></Field>
 }
 export function SaveButton({ busy, children = 'Lưu thay đổi' }: { busy: boolean; children?: ReactNode }) { return <Button variant="primary" type="submit" blocked={busy} blockedReason={busy ? 'Đang lưu, vui lòng chờ.' : undefined}>{children}</Button> }
-export function today() { return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }) }
+export function today() { return homNayIso() }

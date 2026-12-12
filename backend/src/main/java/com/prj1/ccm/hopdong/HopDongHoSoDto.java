@@ -136,7 +136,8 @@ public record HopDongHoSoDto(
             String trangThaiHopDong,
             List<ThongTinNguoiOCung> dsNguoiOCung,
             List<String> canhBao,
-            boolean daCoHoSoChot
+            boolean daCoHoSoChot,
+            LocalDate ngayLapMacDinh
     ) {
         return new HopDongHoSoDto(
                 hoSo != null ? hoSo.id() : null,
@@ -146,7 +147,7 @@ public record HopDongHoSoDto(
                 hoSo != null ? hoSo.mauHopDongId() : null,
                 hoSo != null ? hoSo.mauPhienBan() : null,
                 hoSo != null ? hoSo.tieuDe() : "HỢP ĐỒNG THUÊ PHÒNG",
-                hoSo != null ? hoSo.ngayLap() : LocalDate.now(),
+                hoSo != null ? hoSo.ngayLap() : ngayLapMacDinh,
                 hoSo != null ? hoSo.diaDiemLap() : "Hà Nội",
                 hoSo != null ? hoSo.mucDichThue() : "Để ở",
                 hoSo != null ? hoSo.phamViSuDung() : "Sử dụng riêng diện tích phòng thuê và sử dụng chung các tiện ích công cộng của toà nhà theo nội quy.",

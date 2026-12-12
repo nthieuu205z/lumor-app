@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { bayGio } from './dongHo'
 import {
   ApiError,
   danhDauThongBaoDaDoc,
@@ -388,7 +389,7 @@ function xoaKhoiTapHop(current: Set<string>, id: string) {
 }
 
 function macDinhHetHan() {
-  const date = new Date(Date.now() + 24 * 60 * 60 * 1000)
+  const date = new Date(bayGio().getTime() + 24 * 60 * 60 * 1000)
   date.setSeconds(0, 0)
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
 }

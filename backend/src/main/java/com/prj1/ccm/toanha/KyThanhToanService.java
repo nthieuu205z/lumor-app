@@ -11,6 +11,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.lang.reflect.Method;
 import java.sql.SQLException;
+import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -33,19 +34,22 @@ public class KyThanhToanService {
     private final ChiSoDichVuRepository chiSoDichVuRepository;
     private final NguoiOCungRepository nguoiOCungRepository;
     private final NhanKhauKyRepository nhanKhauKyRepository;
+    private final Clock clock;
 
     public KyThanhToanService(
             PhanQuyenToaService phanQuyenToaService,
             KyThanhToanRepository kyThanhToanRepository,
             ChiSoDichVuRepository chiSoDichVuRepository,
             NguoiOCungRepository nguoiOCungRepository,
-            NhanKhauKyRepository nhanKhauKyRepository
+            NhanKhauKyRepository nhanKhauKyRepository,
+            Clock clock
     ) {
         this.phanQuyenToaService = phanQuyenToaService;
         this.kyThanhToanRepository = kyThanhToanRepository;
         this.chiSoDichVuRepository = chiSoDichVuRepository;
         this.nguoiOCungRepository = nguoiOCungRepository;
         this.nhanKhauKyRepository = nhanKhauKyRepository;
+        this.clock = clock;
     }
 
     public List<ThongTinKyThanhToan> danhSachKyThanhToan(Long toaNhaId, NguoiDung nguoiDung) {
@@ -165,7 +169,7 @@ public class KyThanhToanService {
                 .stream()
                 .map(soNguoi -> new NhanKhauKyRepository.NhanKhauKy(soNguoi.phongId(), soNguoi.soNguoi()))
                 .toList();
-        nhanKhauKyRepository.insertAll(kyThanhToan.id(), nhanKhauTrongKy, Instant.now());
+        nhanKhauKyRepository.insertAll(kyThanhToan.id(), nhanKhauTrongKy, Instant.now(clock));
     }
 
     static String thongBaoXungDotTuRangBuoc(DataIntegrityViolationException exception) {

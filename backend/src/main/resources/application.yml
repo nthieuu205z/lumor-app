@@ -38,3 +38,11 @@ app:
     secret: ${ARDO_TURNSTILE_SECRET:}
   toa-nha:
     canh-bao-tieu-thu-nguong: ${METER_ANOMALY_WARNING_THRESHOLD:1.50}
+
+lumor:
+  demo:
+    bat: ${LUMOR_DEMO_BAT:false}
+    cong-dieu-khien: ${LUMOR_DEMO_CONG_DIEU_KHIEN:8081}
+    ten-hop-cat: ${LUMOR_DEMO_TEN_HOP_CAT:Hiếu,Đức,Bạn 3,Bạn 4,Thuyết trình}
+    mat-khau: ${LUMOR_DEMO_MAT_KHAU:}
+    nap-luc-khoi-dong: ${LUMOR_DEMO_NAP_LUC_KHOI_DONG:true}

@@ -2,6 +2,7 @@ package com.prj1.ccm.config;
 
 import com.prj1.ccm.auth.AuthErrorWriter;
 import com.prj1.ccm.auth.JwtTokenService;
+import com.prj1.ccm.dongho.DongHoNghiepVu;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletException;
@@ -75,7 +76,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         this.jwt = jwt;
         this.loi = loi;
         this.turnstile = turnstile;
-        this.clock = clock;
+        this.clock = DongHoNghiepVu.gioThat(clock);
         this.bat = bat;
         Duration phut = Duration.ofMinutes(1), gio = Duration.ofHours(1);
         dangKyNhom("login", "POST", "/api/auth/login", Luat.moi(Khoa.IP, 20, phut));

@@ -1,6 +1,7 @@
 // Cấu hình điều hướng UX v2 (ux-v2/02 §2): nhóm theo công việc, không theo bảng dữ liệu.
 // Không đổi quyền: quyền do dinhTuyen.ts quyết định; file này chỉ chọn mục hiện trên sidebar / bottom-nav.
 import type { IconName } from './design/core/Icon'
+import { bayGio } from './dongHo'
 
 export type VaiTroDieuHuong = 'QTHT' | 'CHU' | 'QUAN_LY' | 'THO' | 'NGUOI_THUE'
 
@@ -27,7 +28,7 @@ const m = (duongDan: string, nhan: string, icon: IconName, extra: Partial<MucDie
 const HOM_NAY = m('/hom-nay', 'Hôm nay', 'dashboard')
 const TIEN = m('/thu-tien', 'Tiền', 'wallet', { activeFor: ['/thu-tien', '/hoa-don'] })
 const THU_TIEN = m('/thu-tien', 'Thu tiền', 'wallet', { activeFor: ['/thu-tien', '/hoa-don'] })
-const THANG = m('/chu-ky', `Tháng ${new Date().getMonth() + 1}`, 'meter', { dem: 'chuKy', nong: true })
+const thangHienTai = () => m('/chu-ky', `Tháng ${bayGio().getMonth() + 1}`, 'meter', { dem: 'chuKy', nong: true })
 const NGUOI_THUE = m('/nguoi-thue', 'Người thuê', 'users', { activeFor: ['/nguoi-thue', '/cu-tru'] })
 const HOP_DONG = m('/hop-dong', 'Hợp đồng', 'contract')
 const LICH_HEN = m('/lich-hen', 'Lịch xem phòng', 'calendar', { dem: 'lichHen' })
@@ -38,43 +39,45 @@ const THANH_VIEN = m('/thanh-vien', 'Thành viên', 'users')
 const THANH_TOAN_TU_DONG = m('/thanh-toan-tu-dong', 'Thanh toán tự động', 'qr')
 const TOA = m('/toa-nha', 'Toà & phòng', 'building', { nhanNgan: 'Toà', activeFor: ['/toa-nha', '/phong'] })
 
-const CAU_HINH: Record<VaiTroDieuHuong, CauHinhDieuHuong> = {
-  CHU: {
-    bottomNav: true,
-    thanhDuoi: ['/hom-nay', '/thu-tien', '/toa-nha', '/su-co'],
-    chanSidebar: [m('/dich-vu', 'Giá dịch vụ & cài đặt', 'settings'), THANH_VIEN, THANH_TOAN_TU_DONG, LICH_HEN, AN_TOAN, NHAT_KY],
-    nhom: [
-      { nhan: '', muc: [HOM_NAY, TIEN, TOA, NGUOI_THUE, HOP_DONG, SU_CO, m('/tong-quan', 'Báo cáo', 'chart', { activeFor: ['/tong-quan', '/bao-cao', '/bao-cao/tieu-thu', '/bao-cao/chi-phi-bao-tri'] })] },
-    ],
-  },
-  QUAN_LY: {
-    bottomNav: false,
-    chanSidebar: [AN_TOAN, m('/thong-bao', 'Báo cho cư dân', 'megaphone'), m('/dich-vu', 'Giá dịch vụ', 'settings')],
-    nhom: [
-      { nhan: '', muc: [HOM_NAY, THANG, THU_TIEN, m('/phong', 'Phòng', 'door'), NGUOI_THUE, HOP_DONG, LICH_HEN, SU_CO] },
-    ],
-  },
-  QTHT: {
-    bottomNav: false,
-    chanSidebar: [],
-    nhom: [{ nhan: '', muc: [m('/nen-tang', 'Nền tảng', 'key')] }],
-  },
-  THO: {
-    bottomNav: true,
-    chanSidebar: [],
-    nhom: [{ nhan: '', muc: [m('/viec-cua-toi', 'Việc của tôi', 'wrench', { nhanNgan: 'Việc' }), m('/tho/chi-phi', 'Tiền công', 'wallet')] }],
-  },
-  NGUOI_THUE: {
-    bottomNav: true,
-    chanSidebar: [],
-    nhom: [{ nhan: '', muc: [m('/hoa-don-cua-toi', 'Tiền nhà', 'receipt', { activeFor: ['/hoa-don-cua-toi', '/hoa-don'] }), m('/bao-hong', 'Báo hỏng', 'wrench'), m('/hop-dong', 'Phòng tôi', 'home'), m('/lich-su', 'Lịch sử', 'history', { activeFor: ['/lich-su', '/tieu-thu'] })] }],
-  },
+function cauHinhTheoVaiTro(): Record<VaiTroDieuHuong, CauHinhDieuHuong> {
+  return {
+    CHU: {
+      bottomNav: true,
+      thanhDuoi: ['/hom-nay', '/thu-tien', '/toa-nha', '/su-co'],
+      chanSidebar: [m('/dich-vu', 'Giá dịch vụ & cài đặt', 'settings'), THANH_VIEN, THANH_TOAN_TU_DONG, LICH_HEN, AN_TOAN, NHAT_KY],
+      nhom: [
+        { nhan: '', muc: [HOM_NAY, TIEN, TOA, NGUOI_THUE, HOP_DONG, SU_CO, m('/tong-quan', 'Báo cáo', 'chart', { activeFor: ['/tong-quan', '/bao-cao', '/bao-cao/tieu-thu', '/bao-cao/chi-phi-bao-tri'] })] },
+      ],
+    },
+    QUAN_LY: {
+      bottomNav: false,
+      chanSidebar: [AN_TOAN, m('/thong-bao', 'Báo cho cư dân', 'megaphone'), m('/dich-vu', 'Giá dịch vụ', 'settings')],
+      nhom: [
+        { nhan: '', muc: [HOM_NAY, thangHienTai(), THU_TIEN, m('/phong', 'Phòng', 'door'), NGUOI_THUE, HOP_DONG, LICH_HEN, SU_CO] },
+      ],
+    },
+    QTHT: {
+      bottomNav: false,
+      chanSidebar: [],
+      nhom: [{ nhan: '', muc: [m('/nen-tang', 'Nền tảng', 'key')] }],
+    },
+    THO: {
+      bottomNav: true,
+      chanSidebar: [],
+      nhom: [{ nhan: '', muc: [m('/viec-cua-toi', 'Việc của tôi', 'wrench', { nhanNgan: 'Việc' }), m('/tho/chi-phi', 'Tiền công', 'wallet')] }],
+    },
+    NGUOI_THUE: {
+      bottomNav: true,
+      chanSidebar: [],
+      nhom: [{ nhan: '', muc: [m('/hoa-don-cua-toi', 'Tiền nhà', 'receipt', { activeFor: ['/hoa-don-cua-toi', '/hoa-don'] }), m('/bao-hong', 'Báo hỏng', 'wrench'), m('/hop-dong', 'Phòng tôi', 'home'), m('/lich-su', 'Lịch sử', 'history', { activeFor: ['/lich-su', '/tieu-thu'] })] }],
+    },
+  }
 }
 
-const DANH_SACH_VAI_TRO = Object.keys(CAU_HINH)
+const DANH_SACH_VAI_TRO: VaiTroDieuHuong[] = ['CHU', 'QUAN_LY', 'QTHT', 'THO', 'NGUOI_THUE']
 
 export function layCauHinhDieuHuong(vaiTro: string): CauHinhDieuHuong {
-  return DANH_SACH_VAI_TRO.includes(vaiTro) ? CAU_HINH[vaiTro as VaiTroDieuHuong] : { nhom: [], chanSidebar: [], bottomNav: false }
+  return DANH_SACH_VAI_TRO.includes(vaiTro as VaiTroDieuHuong) ? cauHinhTheoVaiTro()[vaiTro as VaiTroDieuHuong] : { nhom: [], chanSidebar: [], bottomNav: false }
 }
 
 /** Mọi mục của vai trò (nhóm + chân sidebar), theo thứ tự hiện. */

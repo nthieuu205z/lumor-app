@@ -1,5 +1,6 @@
 package com.prj1.ccm.auth;
 
+import com.prj1.ccm.dongho.DongHoNghiepVu;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -30,7 +31,7 @@ public class MaDungMotLanService {
 
     public MaDungMotLanService(JdbcTemplate jdbc, Clock clock) {
         this.jdbc = jdbc;
-        this.clock = clock;
+        this.clock = DongHoNghiepVu.gioThat(clock);
     }
 
     /** Tạo mã mới (vô hiệu mã cũ chưa dùng cùng mục đích); trả token gốc, chỉ có ở đây. */

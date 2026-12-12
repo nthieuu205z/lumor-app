@@ -2,6 +2,7 @@ import QRCode from 'qrcode'
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import './CanTra.css'
 import type { ThongTinHoaDonChiTiet, ThongTinHoaDonLichSu } from './api'
+import { bayGio } from './dongHo'
 import { Button } from './design/core/Button'
 import { dinhDangNgayIso, dinhDangTien } from './design/core/format'
 import { Icon } from './design/core/Icon'
@@ -24,7 +25,7 @@ const NGAY_MS = 86_400_000
 /** "7/2026"; hoá đơn quyết toán (không có tháng) → "Quyết toán". */
 const kyCua = (h: ThongTinHoaDonLichSu) => (h.thang != null && h.nam != null ? `${h.thang}/${h.nam}` : 'Quyết toán')
 const tongTien = (ds: ThongTinHoaDonLichSu[]) => (ds.reduce((a, h) => a + Math.round(Number(h.conLai) * 100), 0) / 100).toFixed(2)
-const soNgayTre = (han: string) => Math.max(0, Math.floor((Date.now() - Date.parse(`${han}T00:00:00`)) / NGAY_MS))
+const soNgayTre = (han: string) => Math.max(0, Math.floor((bayGio().getTime() - Date.parse(`${han}T00:00:00`)) / NGAY_MS))
 const boDuoi0 = (s: string) => (s.includes('.') ? s.replace(/\.?0+$/, '') : s)
 
 /** Phạm vi trả: "4 tháng, từ 7/2026 đến 10/2026"; một tháng: "Tháng 10/2026". */

@@ -1,5 +1,6 @@
 package com.prj1.ccm.auth;
 
+import com.prj1.ccm.dongho.DongHoNghiepVu;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -17,7 +18,7 @@ public class DonDepDangKyBoDo {
 
     public DonDepDangKyBoDo(TaiKhoanRepository repo, Clock clock) {
         this.repo = repo;
-        this.clock = clock;
+        this.clock = DongHoNghiepVu.gioThat(clock);
     }
 
     @Scheduled(cron = "0 15 3 * * *", zone = "Asia/Ho_Chi_Minh")
