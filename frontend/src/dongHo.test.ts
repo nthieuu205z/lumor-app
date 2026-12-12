@@ -3,6 +3,7 @@ import { join, relative } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fetchPhien } from './api'
 import { bayGio, datSoNgayLech, homNayIso } from './dongHo'
+import { layMenuTheoVaiTro } from './roleNavigation'
 
 const GOC = join(__dirname)
 const tep = (d: string): string[] =>
@@ -45,6 +46,14 @@ describe('dongHo', () => {
     const me = await fetchPhien('token-hop-1')
     expect(me.soNgayLech).toBe(13)
     expect(homNayIso()).toBe('2026-12-25')
+  })
+
+  it('roleNavigation dựng nhãn Tháng theo bayGio() sau khi đặt độ lệch', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime('2026-12-12T03:00:00Z')
+    datSoNgayLech(25)
+    const thang = layMenuTheoVaiTro('QUAN_LY').find((m) => m.duongDan === '/chu-ky')
+    expect(thang?.nhan).toBe('Tháng 1')
   })
 
   it('không chỗ mới tự lấy giờ (so với gio-truc-tiep.txt)', () => {

@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react'
+import { homNayIso } from './dongHo'
 import {
   ApiError,
   fetchChiPhiBaoTriBaoCao,
@@ -275,7 +276,7 @@ function BangNhom({ groups }: { groups: ThongTinNhomChiPhiBaoTriBaoCao[] }): Rea
 
 export function layBoLocChiPhiBaoTriTuUrl(url: string | URL): BoLocChiPhiBaoTriBaoCao {
   const searchParams = new URL(url, 'http://miniapart.local').searchParams
-  const homNay = ngayKinhDoanhHienTai()
+  const homNay = homNayIso()
   return {
     toaNhaId: soNguyenDuong(searchParams.get('toaNhaId')),
     phongId: soNguyenDuong(searchParams.get('phongId')),
@@ -298,14 +299,8 @@ function dieuHuongLienKet(event: React.MouseEvent<HTMLAnchorElement>) {
 }
 
 function boLocMacDinh(): BoLocChiPhiBaoTriBaoCao {
-  const homNay = ngayKinhDoanhHienTai()
+  const homNay = homNayIso()
   return { toaNhaId: null, phongId: null, tuNgay: `${homNay.slice(0, 8)}01`, denNgay: homNay }
-}
-
-function ngayKinhDoanhHienTai(): string {
-  const phanNgay = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date())
-  const lay = (type: string) => phanNgay.find((part) => part.type === type)?.value ?? ''
-  return `${lay('year')}-${lay('month')}-${lay('day')}`
 }
 
 function ngayHopLe(value: string | null): boolean {

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { bayGio } from './dongHo'
 import { ngoaiProvider, useToaDangChon } from './toaDangChon'
 import {
   ApiError,
@@ -105,8 +106,8 @@ export function ChuDashboard({ token, mobile = false }: Props): React.ReactEleme
           return { ...prev, kyNhanh: 'tuy_chon', tatCa: false }
         }
         const neo = dashboard?.denNgay ?? prev.denNgay
-        const nam = Number(neo.slice(0, 4)) || new Date().getFullYear()
-        const thang = Number(neo.slice(5, 7)) || (new Date().getMonth() + 1)
+        const nam = Number(neo.slice(0, 4)) || bayGio().getFullYear()
+        const thang = Number(neo.slice(5, 7)) || (bayGio().getMonth() + 1)
         const { tuNgay: tu, denNgay: den } = khoangCuaThang(nam, thang)
         return { kyNhanh: 'tuy_chon', tuNgay: tu, denNgay: den, tatCa: false }
       })
@@ -389,7 +390,7 @@ export function ChuDashboard({ token, mobile = false }: Props): React.ReactEleme
         <BoLocThangNam
           tuNgay={tuNgay}
           denNgay={denNgay}
-          namHienTai={new Date().getFullYear()}
+          namHienTai={bayGio().getFullYear()}
           namSomNhat={dashboard?.tuNgay ? Number(dashboard.tuNgay.slice(0, 4)) : undefined}
           onChange={(tu, den) => setTrangThaiKy({ kyNhanh: 'tuy_chon', tuNgay: tu, denNgay: den, tatCa: false })}
         />
@@ -403,7 +404,7 @@ export function ChuDashboard({ token, mobile = false }: Props): React.ReactEleme
 }
 
 function nhanThangNay(): string {
-  const n = new Date()
+  const n = bayGio()
   return `${String(n.getMonth() + 1).padStart(2, '0')}/${n.getFullYear()}`
 }
 
@@ -428,7 +429,7 @@ function vietTat(ten: string): string {
 }
 
 function khoangKyNhanh(opt: '6_thang' | 'thang_nay' | 'thang_truoc' | '12_thang'): { tuNgay: string; denNgay: string } {
-  const now = new Date()
+  const now = bayGio()
   const ngay = (lech: number, d = 1) => layNgayDinhDang(new Date(now.getFullYear(), now.getMonth() + lech, d))
   if (opt === 'thang_nay') return { tuNgay: ngay(0), denNgay: ngay(1, 0) }
   if (opt === 'thang_truoc') return { tuNgay: ngay(-1), denNgay: ngay(0, 0) }

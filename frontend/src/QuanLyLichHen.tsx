@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { bayGio } from './dongHo'
 import {
   capNhatTrangThaiLichHen,
   fetchPublicLichHen,
@@ -43,9 +44,9 @@ const chuCaiDau = (ten: string) => ten.trim().split(/\s+/).slice(-2).map((t) => 
 function nhanNgay(khoa: string): string {
   const [y, m, d] = khoa.split('-')
   if (!d) return 'Chưa rõ ngày'
-  const mai = new Date(); mai.setDate(mai.getDate() + 1)
+  const mai = bayGio(); mai.setDate(mai.getDate() + 1)
   const ngay = `${d}/${m}/${y}`
-  if (khoa === ngayKhoa(new Date())) return `Hôm nay · ${ngay}`
+  if (khoa === ngayKhoa(bayGio())) return `Hôm nay · ${ngay}`
   if (khoa === ngayKhoa(mai)) return `Ngày mai · ${ngay}`
   return ngay
 }
@@ -94,7 +95,7 @@ export default function QuanLyLichHen({ token }: Props) {
 
   // Hôm nay + sắp tới xếp tăng dần (việc cần làm trước); ngày đã qua xếp giảm dần phía sau.
   const nhomTheoNgay = useMemo(() => {
-    const homNay = ngayKhoa(new Date())
+    const homNay = ngayKhoa(bayGio())
     const map = new Map<string, LichHenXemPhong[]>()
     for (const lh of danhSachLichHen.filter((x) => locTrangThai === 'TAT_CA' || x.trangThai === locTrangThai)) {
       const k = khoaCuaLich(lh.thoiGianHen)

@@ -4,6 +4,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import CanTra from './CanTra'
+import { datSoNgayLech } from './dongHo'
 import type { ThongTinHoaDonChiTiet, ThongTinHoaDonLichSu } from './api'
 
 declare global { var IS_REACT_ACT_ENVIRONMENT: boolean | undefined }
@@ -25,7 +26,7 @@ const ve = async (lichSu: ThongTinHoaDonLichSu[], tra: string | null, mobile = f
 
 describe('CanTra (khách thuê)', () => {
   beforeEach(() => { globalThis.IS_REACT_ACT_ENVIRONMENT = true; container = document.createElement('div'); document.body.appendChild(container) })
-  afterEach(async () => { await act(async () => root?.unmount()); container.remove(); vi.restoreAllMocks() })
+  afterEach(async () => { datSoNgayLech(0); vi.useRealTimers(); await act(async () => root?.unmount()); container.remove(); vi.restoreAllMocks() })
 
   it('tổng = Σ conLai bốn tháng (7.580.000), 4 tháng chưa trả đủ, nút chính đúng nhãn và href', async () => {
     await ve(bonKy, null)
@@ -123,5 +124,13 @@ describe('CanTra (khách thuê)', () => {
     await veTra('tat-ca', gia({ 'GET /api/cong/thanh-toan': { ...TT, maNganHang: '', soTaiKhoan: '' } }))
     expect(container.querySelector('[data-tra-khong-co-tk]')?.textContent).toContain('Hỏi quản lý')
     expect(container.querySelector('img[data-qr], [data-so-tai-khoan]')).toBeNull()
+  })
+
+  it('tính ngày trễ theo soNgayLech (mốc 25/12 khi lệch +13 từ 12/12)', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime('2026-12-12T03:00:00Z')
+    datSoNgayLech(13)
+    await ve([{ ...kyLs(99, 12, '1895000.00'), hanThanhToan: '2026-12-20' }], null)
+    expect(container.textContent).toContain('trễ 5 ngày')
   })
 })

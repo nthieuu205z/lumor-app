@@ -1,33 +1,8 @@
-CanTra.tsx Date.now()
-ChiPhiBaoTriBaoCao.tsx new Date()
-ChuDashboard.tsx new Date()
-ChuDashboard.tsx new Date()
-ChuDashboard.tsx new Date()
-ChuDashboard.tsx new Date()
-ChuDashboard.tsx new Date()
-ChuKyThang.tsx new Date()
-ChuKyThang.tsx new Date()
 ChuongThongBao.tsx Date.now() # [GIỮ] "x phút trước" so với tao_luc giờ thật
 congKhai/ChiTietPhong.tsx new Date() # [GIỮ] trang công khai, không có tổ chức -> giờ thật
 congKhai/ChiTietPhong.tsx Date.now() # [GIỮ] trang công khai, không có tổ chức -> giờ thật
 congKhai/ChiTietPhong.tsx new Date() # [GIỮ] trang công khai, không có tổ chức -> giờ thật
 design/layout/Screen.tsx Date.now() # [GIỮ] hạn JWT giờ thật
 design/layout/Screen.tsx Date.now() # [GIỮ] hạn JWT giờ thật
-financeApi.ts new Date()
-HomNay.tsx Date.now()
-HopDongQuanLy.tsx new Date()
-HoSoToa360.tsx new Date()
-khoangThoiGianBaoCao.ts new Date()
-ManagementShared.tsx new Date()
-QuanLyDashboard.tsx Date.now()
-QuanLyLichHen.tsx new Date()
-QuanLyLichHen.tsx new Date()
-QuanLyLichHen.tsx new Date()
-QuanLyTaiSanPhong.tsx new Date()
-roleNavigation.ts new Date()
-SuCoQuanLy.tsx new Date()
-ThongBao.tsx Date.now()
 ThongBao.tsx Date.now() # [GIỮ] id ngẫu nhiên cục bộ
-ThoTongQuan.tsx new Date()
 ThuTien.tsx new Date() # [GIỮ] giờ:phút theo giờ thật
-TuanThuVanHanh.tsx new Date()

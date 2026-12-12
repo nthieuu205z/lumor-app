@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react'
+import { bayGio } from './dongHo'
 import {
   fetchThoTongQuan,
   type ThoTongQuanData,
@@ -36,7 +37,7 @@ export function ThoTongQuan({ token, mobile = false, onNavigate }: ThoTongQuanPr
 
     if (khoangNgay !== 'ALL') {
       const days = Number(khoangNgay)
-      const now = new Date()
+      const now = bayGio()
       denNgay = now.toISOString().slice(0, 10)
       const past = new Date(now.getTime() - days * 24 * 60 * 60 * 1000)
       tuNgay = past.toISOString().slice(0, 10)
