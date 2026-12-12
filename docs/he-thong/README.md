@@ -1,6 +1,6 @@
 # Tài liệu hệ thống Lumor
 
-Bộ tài liệu này mô tả **Lumor** (web quản lý nhà cho thuê nhiều tổ chức, `https://lumor.id.vn`): kiến trúc, nghiệp vụ, dữ liệu, cách dùng, vận hành, bảo mật. Mã nguồn: `github.com/nthieuu205z/MiniApart` (nhánh `saas/spec`). Viết cho người tự học lập trình: đọc từ trên xuống, hoặc nhảy thẳng tới mục cần.
+Bộ tài liệu này mô tả **Lumor** (web quản lý nhà cho thuê nhiều tổ chức, `https://lumor.id.vn`): kiến trúc, nghiệp vụ, dữ liệu, cách dùng, vận hành, bảo mật. Mã nguồn: `github.com/nthieuu205z/lumor-app` (riêng tư, nhánh `main`; thành viên được mời có quyền Write). Viết cho người tự học lập trình: đọc từ trên xuống, hoặc nhảy thẳng tới mục cần.
 
 Đọc nhanh bằng trang `index.html` cùng thư mục (mở bằng trình duyệt, đọc offline được).
 

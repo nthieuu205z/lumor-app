@@ -45,7 +45,7 @@ Giờ trong hệ thống: backend dùng múi giờ `Asia/Ho_Chi_Minh` cho đồn
 | `miniapart-prj1demo` | Demo `demo.lumor.id.vn` (giữ tên cũ để giữ DB và ảnh) | `docker-compose.demo.yml` + `docker-compose.server.yml` | `/opt/miniapart/.env.server` | `miniapart-prj1demo-{backend,frontend,postgres}-1` |
 | `ardo-edge` | Caddy dùng chung | `deploy/docker-compose.edge.yml` | `.env.server` (chỉ lấy `SITE_ADDRESS`) | `ardo-edge-caddy-1` |
 
-Code trên VM: `/opt/miniapart`, nhánh `saas/spec`, lấy từ `https://github.com/nthieuu205z/MiniApart.git` (remote `goc`; remote `origin` là `tduc456447-sys/MiniApart`). VM: GCP `miniapart`, vùng asia-southeast1, e2-small (2 GB RAM + swap 2 GB). Chi tiết vận hành: [Sổ tay vận hành](05-so-tay-van-hanh.md).
+Code trên VM: `/opt/miniapart`, nhánh `main`, lấy từ repo riêng tư `github.com/nthieuu205z/lumor-app` (remote `lumor` trên VM, đọc bằng deploy key chỉ-đọc `/root/.ssh/lumor_app_deploy`, khai báo host `github-lumor` trong `/root/.ssh/config`). Repo cũ `nthieuu205z/MiniApart` (công khai) giữ nguyên, không còn dùng để deploy. VM: GCP `miniapart`, vùng asia-southeast1, e2-small (2 GB RAM + swap 2 GB). Chi tiết vận hành: [Sổ tay vận hành](05-so-tay-van-hanh.md).
 
 Khác biệt prod/demo: prod chạy profile `production` (có guard cấu hình), DB trống + 1 QTHT; demo chạy profile `presentation-demo` và nạp dữ liệu mẫu.
 

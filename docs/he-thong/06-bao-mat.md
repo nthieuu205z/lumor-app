@@ -13,7 +13,7 @@ Chương này nói: cái gì cần bảo vệ, bị đe doạ thế nào, đã c
 | Nhật ký thao tác | `NHAT_KY_THAO_TAC` (chỉ thêm, trigger `trg_nhat_ky_bat_bien` chặn UPDATE/DELETE, migration V53) | Mất khả năng truy vết |
 | Sao lưu | `/var/backups/ardo/` (prod), `/opt/backup/` (demo) | Chứa toàn bộ dữ liệu; lộ bản sao lưu = lộ tất cả |
 | Máy chủ | VM GCP `miniapart`, IP tĩnh 34.87.183.201 | Chiếm VM = chiếm mọi thứ ở trên |
-| Tên miền, DNS, tài khoản Resend/GCP/GitHub | Tenten, Resend, Google Cloud, GitHub `nthieuu205z/MiniApart` | Chiếm tên miền hoặc nhà gửi thư |
+| Tên miền, DNS, tài khoản Resend/GCP/GitHub | Tenten, Resend, Google Cloud, GitHub `nthieuu205z/lumor-app` (riêng tư) | Chiếm tên miền hoặc nhà gửi thư |
 
 ## 6.2 Đe doạ → biện pháp
 

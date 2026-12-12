@@ -35,11 +35,11 @@ Quy tắc: **demo trước, prod sau**; mỗi lần chỉ một project.
    $PROD run --rm backup once
    ls -d /var/backups/ardo/miniapart-* | sort | tail -1     # ghi lại tên bản vừa tạo
    ```
-2. Lấy code. Nhánh trên VM là `saas/spec`, remote chính là `goc`:
+2. Lấy code. Nhánh trên VM là `main`, remote là `lumor` (repo `nthieuu205z/lumor-app`):
    ```sh
    git fetch --all && git status -sb
    git log --oneline -1                                      # ghi lại commit hiện tại để lùi
-   git pull --ff-only goc saas/spec                          # (cần thử một lần)
+   git pull --ff-only lumor main
    ```
 3. Kiểm cú pháp cấu hình, phải in `CONFIG_OK`:
    ```sh
@@ -345,7 +345,7 @@ cd /opt/miniapart
 $PROD run --rm backup once && ls -d /var/backups/ardo/miniapart-* | sort | tail -1
 # 2. Lấy code + deploy prod (nhánh có tính năng; cờ nạp vẫn tắt)
 git fetch --all && git log --oneline -1
-git pull --ff-only goc saas/spec
+git pull --ff-only lumor main
 $PROD config -q && $EDGE config -q && echo CONFIG_OK
 $PROD up -d --build
 docker logs --tail 30 ardo-prod-backend-1
