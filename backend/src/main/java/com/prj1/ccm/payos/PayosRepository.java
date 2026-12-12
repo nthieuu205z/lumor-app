@@ -1,0 +1,184 @@
+package com.prj1.ccm.payos;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Repository;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Optional;
+
+/** SQL của ba bảng payOS và vài truy vấn hoá đơn chỉ-đọc dùng riêng cho gói này. */
+@Repository
+class PayosRepository {
+    record CauHinh(long toChucId, byte[] clientIdMh, byte[] apiKeyMh, byte[] checksumKeyMh, String cuoi4Client, String cuoi4Api,
+                   String cuoi4Checksum, String maWebhook, String tenTkNhan, String cuoi4TkNhan, Instant kiemTraLuc,
+                   Instant webhookXacNhanLuc) {
+    }
+
+    record YeuCau(long id, long orderCode, long toChucId, long hoaDonId, BigDecimal soTien, String paymentLinkId, String qrCode,
+                  String checkoutUrl, String tenTkNhan, String cuoi4TkNhan, String trangThai, Instant hetHanLuc, long nguoiTaoId) {
+    }
+
+    record HoaDon(long id, long toChucId, long toaNhaId, String maHoaDon, String soPhong, String trangThai, BigDecimal tongTien,
+                  BigDecimal daThu) {
+    }
+
+    private static final String COT_YEU_CAU = "id, order_code, to_chuc_id, hoa_don_id, so_tien, payment_link_id, qr_code, checkout_url, "
+            + "ten_tk_nhan, cuoi4_tk_nhan, trang_thai, het_han_luc, nguoi_tao_id";
+    private static final String TU_HOA_DON = """
+            SELECT hd.id, hd.to_chuc_id, p.toa_nha_id, hd.ma_hoa_don, p.so_phong, hd.trang_thai, hd.tong_tien, hd.da_thu
+            FROM HOA_DON hd JOIN HOP_DONG h ON h.id = hd.hop_dong_id JOIN PHONG p ON p.id = h.phong_id
+            """;
+
+    private final JdbcTemplate jdbc;
+
+    PayosRepository(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    private static Instant luc(java.sql.ResultSet rs, String cot) throws java.sql.SQLException {
+        OffsetDateTime t = rs.getObject(cot, OffsetDateTime.class);
+        return t == null ? null : t.toInstant();
+    }
+
+    private static final RowMapper<CauHinh> CAU_HINH = (rs, i) -> new CauHinh(rs.getLong("to_chuc_id"), rs.getBytes("client_id_mh"),
+            rs.getBytes("api_key_mh"), rs.getBytes("checksum_key_mh"), rs.getString("cuoi4_client"), rs.getString("cuoi4_api"),
+            rs.getString("cuoi4_checksum"), rs.getString("ma_webhook"), rs.getString("ten_tk_nhan"), rs.getString("cuoi4_tk_nhan"),
+            luc(rs, "kiem_tra_luc"), luc(rs, "webhook_xac_nhan_luc"));
+
+    private static final RowMapper<YeuCau> YEU_CAU = (rs, i) -> new YeuCau(rs.getLong("id"), rs.getLong("order_code"),
+            rs.getLong("to_chuc_id"), rs.getLong("hoa_don_id"), rs.getBigDecimal("so_tien"), rs.getString("payment_link_id"),
+            rs.getString("qr_code"), rs.getString("checkout_url"), rs.getString("ten_tk_nhan"), rs.getString("cuoi4_tk_nhan"),
+            rs.getString("trang_thai"), luc(rs, "het_han_luc"), rs.getLong("nguoi_tao_id"));
+
+    private static final RowMapper<HoaDon> HOA_DON = (rs, i) -> new HoaDon(rs.getLong(1), rs.getLong(2), rs.getLong(3),
+            rs.getString(4), rs.getString(5), rs.getString(6), rs.getBigDecimal(7), rs.getBigDecimal(8));
+
+    // ---- cấu hình
+    Optional<CauHinh> timCauHinh(long toChucId) {
+        return jdbc.query("SELECT * FROM CAU_HINH_PAYOS WHERE to_chuc_id = ?", CAU_HINH, toChucId).stream().findFirst();
+    }
+
+    Optional<CauHinh> timTheoMaWebhook(String ma) {
+        return jdbc.query("SELECT * FROM CAU_HINH_PAYOS WHERE ma_webhook = ?", CAU_HINH, ma).stream().findFirst();
+    }
+
+    /** Khoá mới => phải kiểm tra lại: xoá kết quả kiểm tra cũ. Ném DuplicateKeyException nếu client id thuộc tổ chức khác. */
+    void luuCauHinh(long toChucId, byte[] clientMh, byte[] apiMh, byte[] checksumMh, String clientBam, String cuoi4Client,
+                    String cuoi4Api, String cuoi4Checksum, String maWebhookMoi, long nguoiId) {
+        jdbc.update("""
+                INSERT INTO CAU_HINH_PAYOS(to_chuc_id, client_id_mh, api_key_mh, checksum_key_mh, client_id_bam, cuoi4_client, cuoi4_api,
+                                           cuoi4_checksum, ma_webhook, cap_nhat_boi)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (to_chuc_id) DO UPDATE SET client_id_mh = EXCLUDED.client_id_mh, api_key_mh = EXCLUDED.api_key_mh,
+                    checksum_key_mh = EXCLUDED.checksum_key_mh, client_id_bam = EXCLUDED.client_id_bam,
+                    cuoi4_client = EXCLUDED.cuoi4_client, cuoi4_api = EXCLUDED.cuoi4_api, cuoi4_checksum = EXCLUDED.cuoi4_checksum,
+                    ten_tk_nhan = NULL, cuoi4_tk_nhan = NULL, kiem_tra_luc = NULL, webhook_xac_nhan_luc = NULL,
+                    cap_nhat_boi = EXCLUDED.cap_nhat_boi, cap_nhat_luc = now()
+                """, toChucId, clientMh, apiMh, checksumMh, clientBam, cuoi4Client, cuoi4Api, cuoi4Checksum, maWebhookMoi, nguoiId);
+    }
+
+    void datKetQuaKiemTra(long toChucId, String tenTk, String cuoi4Tk) {
+        jdbc.update("UPDATE CAU_HINH_PAYOS SET ten_tk_nhan = ?, cuoi4_tk_nhan = ?, kiem_tra_luc = now() WHERE to_chuc_id = ?", tenTk, cuoi4Tk, toChucId);
+    }
+
+    void datWebhookXacNhan(long toChucId) {
+        jdbc.update("UPDATE CAU_HINH_PAYOS SET webhook_xac_nhan_luc = now() WHERE to_chuc_id = ?", toChucId);
+    }
+
+    void xoaCauHinh(long toChucId) {
+        jdbc.update("DELETE FROM CAU_HINH_PAYOS WHERE to_chuc_id = ?", toChucId);
+    }
+
+    // ---- hoá đơn
+    Optional<HoaDon> timHoaDonCuaNguoiThue(long hoaDonId, long nguoiThueId) {
+        return jdbc.query(TU_HOA_DON + " WHERE hd.id = ? AND h.nguoi_thue_id = ?", HOA_DON, hoaDonId, nguoiThueId).stream().findFirst();
+    }
+
+    Optional<HoaDon> timHoaDonTrongToa(long toaNhaId, long kyId, long hoaDonId) {
+        return jdbc.query(TU_HOA_DON + " WHERE hd.id = ? AND hd.ky_id = ? AND p.toa_nha_id = ?", HOA_DON, hoaDonId, kyId, toaNhaId)
+                .stream().findFirst();
+    }
+
+    Optional<HoaDon> timHoaDon(long hoaDonId) {
+        return jdbc.query(TU_HOA_DON + " WHERE hd.id = ?", HOA_DON, hoaDonId).stream().findFirst();
+    }
+
+    // ---- yêu cầu thanh toán
+    Optional<YeuCau> timDungLai(long hoaDonId, long nguoiTaoId, BigDecimal soTien) {
+        return jdbc.query("SELECT " + COT_YEU_CAU + """
+                 FROM YEU_CAU_THANH_TOAN_PAYOS WHERE hoa_don_id = ? AND nguoi_tao_id = ? AND trang_thai = 'CHO' AND so_tien = ?
+                   AND het_han_luc >= now() + interval '2 minutes' ORDER BY id DESC LIMIT 1
+                """, YEU_CAU, hoaDonId, nguoiTaoId, soTien).stream().findFirst();
+    }
+
+    long layOrderCodeMoi() {
+        return jdbc.queryForObject("SELECT nextval('seq_payos_order_code')", Long.class);
+    }
+
+    YeuCau themYeuCau(long orderCode, long toChucId, long hoaDonId, BigDecimal soTien, String paymentLinkId, String qrCode,
+                      String checkoutUrl, String tenTk, String cuoi4Tk, Instant hetHan, long nguoiTaoId) {
+        return jdbc.queryForObject("""
+                INSERT INTO YEU_CAU_THANH_TOAN_PAYOS(order_code, to_chuc_id, hoa_don_id, so_tien, payment_link_id, qr_code, checkout_url,
+                    ten_tk_nhan, cuoi4_tk_nhan, het_han_luc, nguoi_tao_id, doi_soat_luc)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, now())
+                RETURNING """ + " " + COT_YEU_CAU, YEU_CAU, orderCode, toChucId, hoaDonId, soTien, paymentLinkId, qrCode, checkoutUrl,
+                tenTk, cuoi4Tk, java.sql.Timestamp.from(hetHan), nguoiTaoId);
+    }
+
+    Optional<YeuCau> timYeuCau(long id) {
+        return jdbc.query("SELECT " + COT_YEU_CAU + " FROM YEU_CAU_THANH_TOAN_PAYOS WHERE id = ?", YEU_CAU, id).stream().findFirst();
+    }
+
+    /** Khoá dòng: hai luồng (webhook, đối soát) cùng xử lý một order phải xếp hàng. */
+    Optional<YeuCau> khoaYeuCau(long toChucId, long orderCode) {
+        return jdbc.query("SELECT " + COT_YEU_CAU + " FROM YEU_CAU_THANH_TOAN_PAYOS WHERE to_chuc_id = ? AND order_code = ? FOR UPDATE",
+                YEU_CAU, toChucId, orderCode).stream().findFirst();
+    }
+
+    void datTrangThai(long id, String trangThai) {
+        jdbc.update("UPDATE YEU_CAU_THANH_TOAN_PAYOS SET trang_thai = ? WHERE id = ?", trangThai, id);
+    }
+
+    /** Chuyển yêu cầu CHO của hoá đơn sang HUY; trả (toChucId, orderCode) để gọi payOS huỷ sau commit. */
+    List<long[]> huyChoCuaHoaDon(long hoaDonId) {
+        return jdbc.query("UPDATE YEU_CAU_THANH_TOAN_PAYOS SET trang_thai = 'HUY' WHERE hoa_don_id = ? AND trang_thai = 'CHO' "
+                + "RETURNING to_chuc_id, order_code", (rs, i) -> new long[]{rs.getLong(1), rs.getLong(2)}, hoaDonId);
+    }
+
+    void huyChoCuaToChuc(long toChucId) {
+        jdbc.update("UPDATE YEU_CAU_THANH_TOAN_PAYOS SET trang_thai = 'HUY' WHERE to_chuc_id = ? AND trang_thai = 'CHO'", toChucId);
+    }
+
+    List<Long> canDoiSoat(int phutChuaHoi) {
+        return jdbc.queryForList("SELECT id FROM YEU_CAU_THANH_TOAN_PAYOS WHERE trang_thai = 'CHO' AND tao_luc > now() - interval '24 hours' "
+                + "AND (doi_soat_luc IS NULL OR doi_soat_luc < now() - make_interval(mins => ?)) ORDER BY id", Long.class, phutChuaHoi);
+    }
+
+    /** Giành quyền hỏi payOS (tránh nhiều người cùng hỏi): true nếu lần hỏi trước đã quá {@code giay}. */
+    boolean giaoQuyenDoiSoat(long id, int giay) {
+        return jdbc.update("UPDATE YEU_CAU_THANH_TOAN_PAYOS SET doi_soat_luc = now() WHERE id = ? AND trang_thai = 'CHO' "
+                + "AND (doi_soat_luc IS NULL OR doi_soat_luc < now() - make_interval(secs => ?))", id, giay) == 1;
+    }
+
+    BigDecimal daNhan(long yeuCauId) {
+        return jdbc.queryForObject("SELECT COALESCE(SUM(so_tien), 0) FROM PAYOS_GIAO_DICH WHERE yeu_cau_id = ? AND ket_qua = 'DA_GHI'",
+                BigDecimal.class, yeuCauId);
+    }
+
+    // ---- giao dịch thô
+    boolean daCoGiaoDich(long toChucId, String ma) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS(SELECT 1 FROM PAYOS_GIAO_DICH WHERE to_chuc_id = ? AND ma_giao_dich = ?)", Boolean.class, toChucId, ma));
+    }
+
+    void themGiaoDich(long toChucId, String ma, Long yeuCauId, long orderCode, BigDecimal soTien, String thoiDiem, String nguon,
+                      String ketQua, Long thanhToanId, String duLieuJson) {
+        jdbc.update("INSERT INTO PAYOS_GIAO_DICH(to_chuc_id, ma_giao_dich, yeu_cau_id, order_code, so_tien, thoi_diem_ngan_hang, nguon, "
+                + "ket_qua, thanh_toan_id, du_lieu) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb) ON CONFLICT (to_chuc_id, ma_giao_dich) DO NOTHING",
+                toChucId, ma, yeuCauId, orderCode, soTien, thoiDiem, nguon, ketQua, thanhToanId, duLieuJson);
+    }
+}

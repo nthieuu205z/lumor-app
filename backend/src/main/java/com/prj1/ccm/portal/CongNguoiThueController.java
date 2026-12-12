@@ -8,6 +8,8 @@ import com.prj1.ccm.billing.ThongTinBieuDoTieuThu;
 import com.prj1.ccm.hopdong.HopDongService;
 import com.prj1.ccm.hopdong.ThongTinHopDong;
 import com.prj1.ccm.nguoidung.NguoiDung;
+import com.prj1.ccm.payos.YeuCauPayosDto;
+import com.prj1.ccm.payos.YeuCauThanhToanPayosService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -24,10 +26,12 @@ public class CongNguoiThueController {
     private final HoaDonChiTietService hoaDonChiTietService;
     private final HopDongService hopDongService;
     private final CongThanhToanService congThanhToanService;
+    private final YeuCauThanhToanPayosService payosService;
 
     public CongNguoiThueController(HoaDonChiTietService hoaDonChiTietService, HopDongService hopDongService,
-                                   CongThanhToanService congThanhToanService) {
+                                   CongThanhToanService congThanhToanService, YeuCauThanhToanPayosService payosService) {
         this.congThanhToanService = congThanhToanService;
+        this.payosService = payosService;
         this.hoaDonChiTietService = hoaDonChiTietService;
         this.hopDongService = hopDongService;
     }
@@ -122,6 +126,12 @@ public class CongNguoiThueController {
     @PostMapping("/hoa-don/{hoaDonId}/bao-da-chuyen")
     public ThongTinBaoDaChuyen baoDaChuyen(@PathVariable Long hoaDonId, HttpServletRequest request) {
         return congThanhToanService.baoDaChuyen(hoaDonId, nguoiDungHienTai(request));
+    }
+
+    /** QR payOS cho đúng số còn nợ của hoá đơn của chính người thuê (số tiền không nhận từ client). */
+    @PostMapping("/hoa-don/{hoaDonId}/payos")
+    public YeuCauPayosDto taoQrPayos(@PathVariable Long hoaDonId, HttpServletRequest request) {
+        return payosService.taoChoNguoiThue(hoaDonId, nguoiDungHienTai(request));
     }
 
     private NguoiDung nguoiDungHienTai(HttpServletRequest request) {

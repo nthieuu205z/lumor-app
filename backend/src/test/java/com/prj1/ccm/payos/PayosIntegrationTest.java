@@ -1,0 +1,673 @@
+package com.prj1.ccm.payos;
+
+import com.prj1.ccm.auth.JwtTokenService;
+import com.prj1.ccm.auth.NguoiDungRepository;
+import com.prj1.ccm.support.HaiToChucFixture;
+import com.prj1.ccm.support.HaiToChucFixture.ToChuc;
+import com.prj1.ccm.support.TaiKhoanThu;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+
+/** payOS end-to-end với một máy chủ payOS giả (HttpServer): cấu hình khoá, tạo QR, webhook, đối soát, lệch tiền, tách tổ chức. */
+@Testcontainers
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@AutoConfigureMockMvc
+@ExtendWith(OutputCaptureExtension.class)
+class PayosIntegrationTest {
+    @Container
+    static final PostgreSQLContainer<?> POSTGRES = new com.prj1.ccm.support.TestPostgres("postgres:17-alpine");
+    static final FakePayos PAYOS = FakePayos.khoiDong();
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    @DynamicPropertySource
+    static void props(DynamicPropertyRegistry r) {
+        r.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+        r.add("spring.datasource.username", POSTGRES::getUsername);
+        r.add("spring.datasource.password", POSTGRES::getPassword);
+        r.add("app.payos.master-key", () -> Base64.getEncoder().encodeToString(new byte[32]));
+        r.add("app.payos.base-url", () -> "http://127.0.0.1:" + PAYOS.server.getAddress().getPort());
+        r.add("app.payos.doi-soat-bat", () -> "false");
+    }
+
+    @AfterAll
+    static void dung() {
+        PAYOS.server.stop(0);
+    }
+
+    @org.springframework.boot.test.web.server.LocalServerPort int port;
+    @Autowired MockMvc mvc;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired JwtTokenService tokens;
+    @Autowired NguoiDungRepository thanhVienRepo;
+    @Autowired PayosDoiSoatService doiSoat;
+    @Autowired YeuCauThanhToanPayosService yeuCauService;
+
+    HaiToChucFixture f;
+    Khoa kA, kB;
+
+    @BeforeEach
+    void batDau() {
+        PAYOS.appPort = port;
+        PAYOS.guiWebhookMau = true;
+        f = new HaiToChucFixture(jdbc, tokens, thanhVienRepo);
+        kA = new Khoa(f.a);
+        kB = new Khoa(f.b);
+        // fixture có sẵn một dòng thu 1.000.000 mà không cập nhật da_thu: bỏ đi để hoá đơn còn nợ nguyên 3.000.000
+        jdbc.update("DELETE FROM THANH_TOAN WHERE id IN (?, ?)", f.a.phu("thanhToanId"), f.b.phu("thanhToanId"));
+    }
+
+    // ---------------------------------------------------------------- P1: cấu hình
+
+    @Test
+    void cauHinh_chiChuDuocVao_khoaKhongLoRa_clientIdTrungToChucKhac409() throws Exception {
+        for (String ai : List.of("QL", "NT", "THO")) {
+            assertThat(goi(get("/api/payos/cau-hinh"), tok(f.a, ai)).status).as("GET " + ai).isEqualTo(403);
+            assertThat(goi(put("/api/payos/cau-hinh"), tok(f.a, ai), kA.json()).status).as("PUT " + ai).isEqualTo(403);
+            assertThat(goi(post("/api/payos/cau-hinh/kiem-tra"), tok(f.a, ai)).status).isEqualTo(403);
+            assertThat(goi(delete("/api/payos/cau-hinh"), tok(f.a, ai)).status).isEqualTo(403);
+        }
+        assertThat(goi(get("/api/payos/cau-hinh"), tok(f.a, "CHU")).json().path("daCauHinh").asBoolean()).isFalse();
+        assertThat(goi(get("/api/payos/cau-hinh"), tok(f.a, "CHU")).json().path("mayChuSanSang").asBoolean()).isTrue();
+
+        Res luu = goi(put("/api/payos/cau-hinh"), tok(f.a, "CHU"), kA.json());
+        assertThat(luu.status).isEqualTo(200);
+        assertThat(luu.json().path("daCauHinh").asBoolean()).isTrue();
+        assertThat(luu.json().path("cuoi4Client").asString()).isEqualTo(kA.clientId.substring(kA.clientId.length() - 4));
+        assertThat(luu.json().path("cuoi4Checksum").asString()).isEqualTo(kA.checksum.substring(kA.checksum.length() - 4));
+        assertThat(luu.json().path("webhookUrl").asString()).contains("/api/payos/webhook/");
+        Res doc = goi(get("/api/payos/cau-hinh"), tok(f.a, "CHU"));
+        for (String khoa : List.of(kA.clientId, kA.apiKey, kA.checksum)) {
+            assertThat(luu.body).doesNotContain(khoa);
+            assertThat(doc.body).doesNotContain(khoa);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM CAU_HINH_PAYOS WHERE position(convert_to(?, 'UTF8') in client_id_mh) > 0 "
+                    + "OR position(convert_to(?, 'UTF8') in api_key_mh) > 0 OR position(convert_to(?, 'UTF8') in checksum_key_mh) > 0",
+                    Integer.class, khoa, khoa, khoa)).as("DB không chứa khoá dạng chữ thường").isZero();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM NHAT_KY_THAO_TAC WHERE gia_tri_truoc LIKE ? OR gia_tri_sau LIKE ?",
+                    Integer.class, "%" + khoa + "%", "%" + khoa + "%")).as("nhật ký không chứa khoá").isZero();
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM NHAT_KY_THAO_TAC WHERE hanh_dong = 'CAU_HINH_PAYOS_LUU' AND nguoi_dung_id = ?",
+                Integer.class, f.a.thanhVien().get("CHU"))).isEqualTo(1);
+
+        // tổ chức khác không thấy / không động tới cấu hình của A
+        assertThat(goi(get("/api/payos/cau-hinh"), tok(f.b, "CHU")).json().path("daCauHinh").asBoolean()).isFalse();
+        assertThat(goi(delete("/api/payos/cau-hinh"), tok(f.b, "CHU")).status).isEqualTo(204);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM CAU_HINH_PAYOS WHERE to_chuc_id = ?", Integer.class, f.a.id())).isEqualTo(1);
+
+        // client id đã thuộc tổ chức khác -> 409; khoá riêng của B -> 200
+        Res trung = goi(put("/api/payos/cau-hinh"), tok(f.b, "CHU"), new Khoa(f.b, kA.clientId).json());
+        assertThat(trung.status).isEqualTo(409);
+        assertThat(trung.body).doesNotContain(kA.clientId);
+        assertThat(goi(put("/api/payos/cau-hinh"), tok(f.b, "CHU"), kB.json()).status).isEqualTo(200);
+        // định dạng sai / thiếu thân -> 400
+        assertThat(goi(put("/api/payos/cau-hinh"), tok(f.b, "CHU"), "{\"clientId\":\"a b\",\"apiKey\":\"x\",\"checksumKey\":\"y\"}").status).isEqualTo(400);
+        assertThat(goi(put("/api/payos/cau-hinh"), tok(f.b, "CHU"), "{}").status).isEqualTo(400);
+    }
+
+    @Test
+    void kiemTraKetNoi_sai401_dung_webhookMauVe_datXacNhan_vaKhongLogKhoa(CapturedOutput log) throws Exception {
+        assertThat(goi(post("/api/payos/cau-hinh/kiem-tra"), tok(f.a, "CHU")).body).contains("PAYOS_CHUA_CAU_HINH");
+        // khoá sai: máy chủ giả trả 401
+        goi(put("/api/payos/cau-hinh"), tok(f.a, "CHU"), new Khoa(f.a, kA.clientId, "api-key-sai-" + UUID.randomUUID(), kA.checksum).json());
+        PAYOS.dangKy(kA);
+        Res sai = goi(post("/api/payos/cau-hinh/kiem-tra"), tok(f.a, "CHU"));
+        assertThat(sai.status).isEqualTo(409);
+        assertThat(sai.json().path("thongBao").asString()).contains("Sai client id");
+        assertThat(goi(get("/api/payos/cau-hinh"), tok(f.a, "CHU")).json().path("webhookXacNhanLuc").isNull()).isTrue();
+
+        // khoá đúng: payOS giả bắn webhook mẫu có chữ ký trong lúc xác nhận
+        goi(put("/api/payos/cau-hinh"), tok(f.a, "CHU"), kA.json());
+        Res dung = goi(post("/api/payos/cau-hinh/kiem-tra"), tok(f.a, "CHU"));
+        assertThat(dung.status).isEqualTo(200);
+        assertThat(dung.json().path("webhookXacNhanLuc").isNull()).isFalse();
+        assertThat(dung.json().path("kiemTraLuc").isNull()).isFalse();
+        assertThat(dung.json().path("tenTkNhan").asString()).isEqualTo("NGUYEN VAN A");
+        assertThat(dung.json().path("cuoi4TkNhan").asString()).isEqualTo("8888");
+        assertThat(PAYOS.webhookUrlNhan.get(kA.clientId)).endsWith("/api/payos/webhook/" + maWebhook(f.a));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM PAYOS_GIAO_DICH WHERE to_chuc_id = ? AND ket_qua = 'BO_QUA' AND order_code = 123",
+                Integer.class, f.a.id())).isEqualTo(1);
+
+        // webhook không về: vẫn 200 nhưng chưa xác nhận
+        PAYOS.guiWebhookMau = false;
+        goi(put("/api/payos/cau-hinh"), tok(f.a, "CHU"), kA.json());
+        Res khongVe = goi(post("/api/payos/cau-hinh/kiem-tra"), tok(f.a, "CHU"));
+        assertThat(khongVe.status).isEqualTo(200);
+        assertThat(khongVe.json().path("webhookXacNhanLuc").isNull()).isTrue();
+        for (String khoa : List.of(kA.clientId, kA.apiKey, kA.checksum)) assertThat(log.getAll()).doesNotContain(khoa);
+    }
+
+    @Test
+    void xoaCauHinh_chuyenYeuCauChoSangHuy_vaVietQrQuayLai() throws Exception {
+        caiDat(f.a, kA);
+        long yc = taoQrKhach(f.a).path("id").asLong();
+        assertThat(goi(get("/api/cong/thanh-toan"), tok(f.a, "NT")).json().path("payosBat").asBoolean()).isTrue();
+        assertThat(goi(delete("/api/payos/cau-hinh"), tok(f.a, "CHU")).status).isEqualTo(204);
+        assertThat(trangThaiYeuCau(yc)).isEqualTo("HUY");
+        assertThat(goi(get("/api/cong/thanh-toan"), tok(f.a, "NT")).json().path("payosBat").asBoolean()).isFalse();
+        Res khongCo = goi(post("/api/cong/hoa-don/" + f.a.hoaDonId() + "/payos"), tok(f.a, "NT"));
+        assertThat(khongCo.status).isEqualTo(409);
+        assertThat(khongCo.json().path("thongBao").asString()).isEqualTo("PAYOS_CHUA_CAU_HINH");
+        // tổ chức chưa từng cấu hình: như cũ
+        assertThat(goi(get("/api/cong/thanh-toan"), tok(f.b, "NT")).json().path("payosBat").asBoolean()).isFalse();
+        assertThat(goi(post("/api/cong/hoa-don/" + f.b.hoaDonId() + "/payos"), tok(f.b, "NT")).status).isEqualTo(409);
+    }
+
+    // ---------------------------------------------------------------- P2: khách tự trả
+
+    @Test
+    void khachTuTra_qrDungSoNo_webhookLap3Lan_motDongThu_thongBao_bienLaiPdf(CapturedOutput log) throws Exception {
+        caiDat(f.a, kA);
+        Res tao = goi(post("/api/cong/hoa-don/" + f.a.hoaDonId() + "/payos"), tok(f.a, "NT"), "{\"soTien\":1}"); // soTien của khách bị bỏ qua
+        assertThat(tao.status).isEqualTo(200);
+        JsonNode yc = tao.json();
+        assertThat(yc.path("soTien").asString()).isEqualTo("3000000.00");
+        assertThat(yc.path("trangThai").asString()).isEqualTo("CHO");
+        assertThat(yc.path("qrCode").asString()).startsWith("0002");
+        assertThat(yc.path("tenTkNhan").asString()).isEqualTo("NGUYEN VAN A");
+        JsonNode guiPayos = PAYOS.taoLink.getLast();
+        assertThat(guiPayos.path("amount").asLong()).isEqualTo(3_000_000);
+        assertThat(guiPayos.path("description").asString()).isEqualTo("TT" + guiPayos.path("orderCode").asLong()).hasSizeLessThanOrEqualTo(9);
+        assertThat(guiPayos.path("returnUrl").asString()).endsWith("/hoa-don-cua-toi");
+        long thoiHan = guiPayos.path("expiredAt").asLong() - java.time.Instant.now().getEpochSecond();
+        assertThat(thoiHan).isBetween(29L * 60, 30L * 60 + 5);
+        // dùng lại yêu cầu còn hạn, cùng số tiền
+        assertThat(taoQrKhach(f.a).path("id").asLong()).isEqualTo(yc.path("id").asLong());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM YEU_CAU_THANH_TOAN_PAYOS WHERE hoa_don_id = ?", Integer.class, f.a.hoaDonId())).isEqualTo(1);
+        // khách tổ chức khác / vai khác -> 404 / 403
+        assertThat(goi(post("/api/cong/hoa-don/" + f.a.hoaDonId() + "/payos"), tok(f.b, "NT")).status).isEqualTo(404);
+        assertThat(goi(post("/api/cong/hoa-don/" + f.a.hoaDonId() + "/payos"), tok(f.a, "QL")).status).isEqualTo(403);
+
+        String webhook = webhookBody(kA, guiPayos.path("orderCode").asLong(), "plink-" + guiPayos.path("orderCode").asLong(), 3_000_000, "TF-AC2-1");
+        for (int i = 0; i < 3; i++) assertThat(goi(post("/api/payos/webhook/" + maWebhook(f.a)), null, webhook).status).isEqualTo(200);
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM THANH_TOAN WHERE hoa_don_id = ?", Integer.class, f.a.hoaDonId())).isEqualTo(1);
+        Map<String, Object> tt = jdbc.queryForMap("SELECT id, so_tien, loai, hinh_thuc, nguoi_thu_id FROM THANH_TOAN WHERE hoa_don_id = ?", f.a.hoaDonId());
+        assertThat(tt.get("hinh_thuc")).isEqualTo("CHUYEN_KHOAN");
+        assertThat(tt.get("nguoi_thu_id")).isNull();
+        assertThat(jdbc.queryForObject("SELECT trang_thai || ':' || da_thu FROM HOA_DON WHERE id = ?", String.class, f.a.hoaDonId())).startsWith("DA_THANH_TOAN:3000000");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM PAYOS_GIAO_DICH WHERE yeu_cau_id = ? AND ket_qua = 'DA_GHI'", Integer.class, yc.path("id").asLong())).isEqualTo(1);
+        Res tinhTrang = goi(get("/api/payos/yeu-cau/" + yc.path("id").asLong()), tok(f.a, "NT"));
+        assertThat(tinhTrang.json().path("trangThai").asString()).isEqualTo("DA_NHAN");
+        assertThat(tinhTrang.json().path("daNhan").asString()).isEqualTo("3000000.00");
+        assertThat(tinhTrang.json().path("conNo").asString()).isEqualTo("0.00");
+        assertThat(tinhTrang.json().path("hoaDonTrangThai").asString()).isEqualTo("DA_THANH_TOAN");
+        // Chủ và QL toà có thông báo; biên lai PDF (không người thu) tải được
+        for (String ai : List.of("CHU", "QL")) {
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM THONG_BAO WHERE nguoi_nhan_id = ? AND tieu_de = 'Đã nhận tiền qua payOS'",
+                    Integer.class, f.a.thanhVien().get(ai))).as(ai).isEqualTo(1);
+        }
+        assertThat(jdbc.queryForObject("SELECT noi_dung FROM THONG_BAO WHERE nguoi_nhan_id = ? AND tieu_de = 'Đã nhận tiền qua payOS'",
+                String.class, f.a.thanhVien().get("CHU"))).contains("payOS").contains("3.000.000");
+        var pdf = mvc.perform(get("/api/thanh-toan/" + tt.get("id") + "/bien-lai-pdf").header("Authorization", "Bearer " + tok(f.a, "QL"))).andReturn().getResponse();
+        assertThat(pdf.getStatus()).isEqualTo(200);
+        assertThat(new String(pdf.getContentAsByteArray(), 0, 4, StandardCharsets.ISO_8859_1)).isEqualTo("%PDF");
+        // sổ hoá đơn hiện dòng thu; nhật ký ghi theo người tạo yêu cầu
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM NHAT_KY_THAO_TAC WHERE hanh_dong = 'GHI_NHAN_THANH_TOAN_PAYOS' AND nguoi_dung_id = ?",
+                Integer.class, f.a.thanhVien().get("NT"))).isEqualTo(1);
+        for (String khoa : List.of(kA.clientId, kA.apiKey, kA.checksum)) assertThat(log.getAll()).doesNotContain(khoa);
+    }
+
+    @Test
+    void webhookGiaVaLech_401_khongGhi_khongLoLyDo() throws Exception {
+        caiDat(f.a, kA);
+        caiDat(f.b, kB);
+        JsonNode yc = taoQrKhach(f.a);
+        long oc = orderCode(yc.path("id").asLong());
+        String ma = maWebhook(f.a);
+        String tot = webhookBody(kA, oc, "plink-" + oc, 3_000_000, "TF-GIA-1");
+        String suaAmount = tot.replace("\"amount\":3000000", "\"amount\":3000001");
+        String kyBangKhoaB = webhookBody(kB, oc, "plink-" + oc, 3_000_000, "TF-GIA-2");
+        for (String xau : List.of(suaAmount, kyBangKhoaB, "khong phai json", "{}", "{\"data\":{\"amount\":1},\"signature\":\"abc\"}")) {
+            Res r = goi(post("/api/payos/webhook/" + ma), null, xau);
+            assertThat(r.status).isEqualTo(401);
+            assertThat(r.body).isEmpty();
+        }
+        assertThat(goi(post("/api/payos/webhook/ma-khong-ton-tai"), null, tot).status).isEqualTo(404);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM THANH_TOAN WHERE hoa_don_id = ?", Integer.class, f.a.hoaDonId())).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM PAYOS_GIAO_DICH WHERE to_chuc_id = ?", Integer.class, f.a.id())).isZero();
+        assertThat(trangThaiYeuCau(yc.path("id").asLong())).isEqualTo("CHO");
+    }
+
+    @Test
+    void orderCodeCuaToChucKhacGuiVaoWebhookToChucA_boQua_khongGhiThuChoB() throws Exception {
+        caiDat(f.a, kA);
+        caiDat(f.b, kB);
+        long ycB = taoQrKhach(f.b).path("id").asLong();
+        long ocB = orderCode(ycB);
+        // ký bằng khoá của A (hợp lệ với mã webhook của A) nhưng mang orderCode + paymentLinkId của B
+        Res r = goi(post("/api/payos/webhook/" + maWebhook(f.a)), null, webhookBody(kA, ocB, "plink-" + ocB, 3_000_000, "TF-CHEO-1"));
+        assertThat(r.status).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT ket_qua FROM PAYOS_GIAO_DICH WHERE to_chuc_id = ?", String.class, f.a.id())).isEqualTo("BO_QUA");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM THANH_TOAN WHERE hoa_don_id = ?", Integer.class, f.b.hoaDonId())).isZero();
+        assertThat(trangThaiYeuCau(ycB)).isEqualTo("CHO");
+    }
+
+    @Test
+    void chuyenThieu_conNoDung_qrMoiChoPhanConLai_roiTraDu() throws Exception {
+        caiDat(f.a, kA);
+        JsonNode yc = taoQrKhach(f.a);
+        long oc = orderCode(yc.path("id").asLong());
+        webhook(kA, f.a, oc, 1_000_000, "TF-THIEU-1");
+        Res tt = goi(get("/api/payos/yeu-cau/" + yc.path("id").asLong()), tok(f.a, "NT"));
+        assertThat(tt.json().path("trangThai").asString()).isEqualTo("DA_NHAN_MOT_PHAN");
+        assertThat(tt.json().path("conNo").asString()).isEqualTo("2000000.00");
+        assertThat(tt.json().path("hoaDonTrangThai").asString()).isEqualTo("DA_THU_MOT_PHAN");
+        JsonNode moi = taoQrKhach(f.a);
+        assertThat(moi.path("id").asLong()).isNotEqualTo(yc.path("id").asLong());
+        assertThat(moi.path("soTien").asString()).isEqualTo("2000000.00");
+        webhook(kA, f.a, orderCode(moi.path("id").asLong()), 2_000_000, "TF-THIEU-2");
+        assertThat(jdbc.queryForObject("SELECT trang_thai FROM HOA_DON WHERE id = ?", String.class, f.a.hoaDonId())).isEqualTo("DA_THANH_TOAN");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM THANH_TOAN WHERE hoa_don_id = ?", Integer.class, f.a.hoaDonId())).isEqualTo(2);
+    }
+
+    @Test
+    void chuyenThua_phanDuThanhSoDuKhaDung_vaThongBaoGhiRo() throws Exception {
+        caiDat(f.a, kA);
+        JsonNode yc = taoQrKhach(f.a);
+        webhook(kA, f.a, orderCode(yc.path("id").asLong()), 3_500_000, "TF-THUA-1");
+        assertThat(jdbc.queryForObject("SELECT COALESCE(SUM(so_tien), 0) FROM SO_DU_KHA_DUNG WHERE hop_dong_id = ?", java.math.BigDecimal.class, f.a.hopDongId()))
+                .isEqualByComparingTo("500000");
+        assertThat(trangThaiYeuCau(yc.path("id").asLong())).isEqualTo("DA_NHAN");
+        assertThat(jdbc.queryForObject("SELECT noi_dung FROM THONG_BAO WHERE nguoi_nhan_id = ? AND tieu_de = 'Đã nhận tiền qua payOS'",
+                String.class, f.a.thanhVien().get("CHU"))).contains("thừa 500.000 đ, đã thành số dư");
+    }
+
+    @Test
+    void daThuTienMatRoiMoiToiWebhook_tienVanGhi_thanhSoDu() throws Exception {
+        caiDat(f.a, kA);
+        JsonNode yc = taoQrKhach(f.a);
+        Res tienMat = goi(post("/api/toa-nha/" + f.a.toaNhaId() + "/ky-thanh-toan/" + f.a.kyId() + "/hoa-don/" + f.a.hoaDonId() + "/thanh-toan"),
+                tok(f.a, "QL"), "{\"soTien\":3000000,\"hinhThuc\":\"TIEN_MAT\",\"ngayThu\":\"2040-01-06\",\"xacNhanThuThem\":false}");
+        assertThat(tienMat.status).isEqualTo(201);
+        webhook(kA, f.a, orderCode(yc.path("id").asLong()), 3_000_000, "TF-TM-1");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM THANH_TOAN WHERE hoa_don_id = ?", Integer.class, f.a.hoaDonId())).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT COALESCE(SUM(so_tien), 0) FROM SO_DU_KHA_DUNG WHERE hop_dong_id = ?", java.math.BigDecimal.class, f.a.hopDongId()))
+                .isEqualByComparingTo("3000000");
+        assertThat(trangThaiYeuCau(yc.path("id").asLong())).isEqualTo("DA_NHAN");
+    }
+
+    @Test
+    void hoaDonDaHuyKhiTienVe_canXuLy_khongGhiThu_baoChu() throws Exception {
+        caiDat(f.a, kA);
+        JsonNode yc = taoQrKhach(f.a);
+        jdbc.update("UPDATE HOA_DON SET trang_thai = 'DA_HUY' WHERE id = ?", f.a.hoaDonId());
+        webhook(kA, f.a, orderCode(yc.path("id").asLong()), 3_000_000, "TF-HUY-1");
+        assertThat(trangThaiYeuCau(yc.path("id").asLong())).isEqualTo("CAN_XU_LY");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM THANH_TOAN WHERE hoa_don_id = ?", Integer.class, f.a.hoaDonId())).isZero();
+        assertThat(jdbc.queryForObject("SELECT ket_qua FROM PAYOS_GIAO_DICH WHERE yeu_cau_id = ?", String.class, yc.path("id").asLong())).isEqualTo("CAN_XU_LY");
+        assertThat(jdbc.queryForObject("SELECT noi_dung FROM THONG_BAO WHERE nguoi_nhan_id = ? AND tieu_de = 'Tiền payOS cần xử lý'",
+                String.class, f.a.thanhVien().get("CHU"))).contains("đã huỷ").contains("xử lý tay");
+        assertThat(goi(get("/api/payos/yeu-cau/" + yc.path("id").asLong()), tok(f.a, "NT")).json().path("trangThai").asString()).isEqualTo("CAN_XU_LY");
+    }
+
+    @Test
+    void thayTheHoaDon_huyYeuCauChoVaBaoPayosHuy() throws Exception {
+        caiDat(f.a, kA);
+        JsonNode yc = taoQrKhach(f.a);
+        long oc = orderCode(yc.path("id").asLong());
+        yeuCauService.huyChoCuaHoaDon(f.a.hoaDonId());
+        assertThat(trangThaiYeuCau(yc.path("id").asLong())).isEqualTo("HUY");
+        assertThat(PAYOS.daHuy).contains(oc);
+        // tiền về muộn vào yêu cầu đã huỷ trên hoá đơn đã huỷ: vẫn bị bắt ở bước ghi thu, không im lặng
+        jdbc.update("UPDATE HOA_DON SET trang_thai = 'DA_HUY' WHERE id = ?", f.a.hoaDonId());
+        webhook(kA, f.a, oc, 3_000_000, "TF-MUON-1");
+        assertThat(trangThaiYeuCau(yc.path("id").asLong())).isEqualTo("CAN_XU_LY");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM THONG_BAO WHERE nguoi_nhan_id = ? AND tieu_de = 'Tiền payOS cần xử lý'",
+                Integer.class, f.a.thanhVien().get("CHU"))).isEqualTo(1);
+    }
+
+    // ---------------------------------------------------------------- P2: QL tạo QR tại quầy
+
+    @Test
+    void qlTaoQr_soTienNhoHonNo_quyenToa_vaTachToChuc() throws Exception {
+        caiDat(f.a, kA);
+        String url = "/api/toa-nha/" + f.a.toaNhaId() + "/ky-thanh-toan/" + f.a.kyId() + "/hoa-don/" + f.a.hoaDonId() + "/payos";
+        Res nho = goi(post(url), tok(f.a, "QL"), "{\"soTien\":2000}");
+        assertThat(nho.status).isEqualTo(200);
+        assertThat(nho.json().path("soTien").asString()).isEqualTo("2000.00");
+        assertThat(PAYOS.taoLink.getLast().path("amount").asLong()).isEqualTo(2000);
+        assertThat(PAYOS.taoLink.getLast().path("returnUrl").asString()).endsWith("/thu-tien");
+        assertThat(goi(post(url), tok(f.a, "QL"), "{\"soTien\":2000}").json().path("id").asLong()).isEqualTo(nho.json().path("id").asLong());
+        assertThat(goi(post(url), tok(f.a, "QL"), "{\"soTien\":3000001}").status).isEqualTo(400);
+        assertThat(goi(post(url), tok(f.a, "QL"), "{\"soTien\":0}").status).isEqualTo(400);
+        assertThat(goi(post(url), tok(f.a, "QL"), "{\"soTien\":1000.5}").status).isEqualTo(409);
+        assertThat(goi(post(url), tok(f.a, "QL")).json().path("soTien").asString()).isEqualTo("3000000.00");
+        // QL cùng tổ chức nhưng không được giao toà -> 403; tổ chức khác -> 404; khách / thợ -> 403
+        long qlKhongQuyen = TaiKhoanThu.tao(jdbc, "QUAN_LY", f.a.id());
+        assertThat(goi(post(url), f.token(qlKhongQuyen), "{\"soTien\":2000}").status).isEqualTo(403);
+        assertThat(goi(post(url), tok(f.b, "QL"), "{\"soTien\":2000}").status).isEqualTo(404);
+        assertThat(goi(post(url), tok(f.a, "NT"), "{\"soTien\":2000}").status).isEqualTo(403);
+        assertThat(goi(post(url), tok(f.a, "THO"), "{\"soTien\":2000}").status).isEqualTo(403);
+        // QL xem được tình trạng yêu cầu của mình; QL tổ chức khác thì 404; khách không tạo ra nó cũng 404
+        assertThat(goi(get("/api/payos/yeu-cau/" + nho.json().path("id").asLong()), tok(f.a, "QL")).status).isEqualTo(200);
+        assertThat(goi(get("/api/payos/yeu-cau/" + nho.json().path("id").asLong()), tok(f.a, "CHU")).status).isEqualTo(200);
+        assertThat(goi(get("/api/payos/yeu-cau/" + nho.json().path("id").asLong()), tok(f.b, "QL")).status).isEqualTo(404);
+        assertThat(goi(get("/api/payos/yeu-cau/" + nho.json().path("id").asLong()), tok(f.a, "NT")).status).isEqualTo(404);
+    }
+
+    @Test
+    void rangBuocTaoYeuCau_hoaDonDuTien_phanLe_nhapVaHuy() throws Exception {
+        caiDat(f.a, kA);
+        String khach = "/api/cong/hoa-don/" + f.a.hoaDonId() + "/payos";
+        jdbc.update("UPDATE HOA_DON SET tong_tien = 3000000.50 WHERE id = ?", f.a.hoaDonId());
+        assertThat(goi(post(khach), tok(f.a, "NT")).status).isEqualTo(409);
+        jdbc.update("UPDATE HOA_DON SET tong_tien = 3000000, da_thu = 3000000 WHERE id = ?", f.a.hoaDonId());
+        assertThat(goi(post(khach), tok(f.a, "NT")).status).isEqualTo(409);
+        jdbc.update("UPDATE HOA_DON SET da_thu = 0, trang_thai = 'DA_HUY' WHERE id = ?", f.a.hoaDonId());
+        assertThat(goi(post(khach), tok(f.a, "NT")).status).isEqualTo(409);
+        jdbc.update("UPDATE HOA_DON SET trang_thai = 'NHAP' WHERE id = ?", f.a.hoaDonId());
+        assertThat(goi(post(khach), tok(f.a, "NT")).status).isEqualTo(404);
+    }
+
+    // ---------------------------------------------------------------- P2: đối soát bù, song song
+
+    @Test
+    void webhookLac_hoiLaziKhiManHinhDangMo_vaSchedulerBuDungMotDongThu() throws Exception {
+        caiDat(f.a, kA);
+        JsonNode yc = taoQrKhach(f.a);
+        long id = yc.path("id").asLong(), oc = orderCode(id);
+        // payOS chưa thấy tiền: không đổi, tạm chưa hỏi lại vì vừa hỏi lúc tạo
+        assertThat(goi(get("/api/payos/yeu-cau/" + id), tok(f.a, "NT")).json().path("trangThai").asString()).isEqualTo("CHO");
+        PAYOS.traLoi.put(oc, paidJson(oc, 3_000_000, "TF-LAC-1"));
+        // vừa hỏi < 20 giây: chưa hỏi payOS lại
+        assertThat(goi(get("/api/payos/yeu-cau/" + id), tok(f.a, "NT")).json().path("trangThai").asString()).isEqualTo("CHO");
+        jdbc.update("UPDATE YEU_CAU_THANH_TOAN_PAYOS SET doi_soat_luc = now() - interval '30 seconds' WHERE id = ?", id);
+        Res lazy = goi(get("/api/payos/yeu-cau/" + id), tok(f.a, "NT"));
+        assertThat(lazy.json().path("trangThai").asString()).isEqualTo("DA_NHAN");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM THANH_TOAN WHERE hoa_don_id = ?", Integer.class, f.a.hoaDonId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT nguon FROM PAYOS_GIAO_DICH WHERE yeu_cau_id = ?", String.class, id)).isEqualTo("DOI_SOAT");
+
+        // scheduler: yêu cầu khác (tổ chức B) với PAID; chạy hai lần vẫn một dòng thu
+        caiDat(f.b, kB);
+        long ycB = taoQrKhach(f.b).path("id").asLong(), ocB = orderCode(ycB);
+        PAYOS.traLoi.put(ocB, paidJson(ocB, 3_000_000, "TF-LAC-2"));
+        assertThat(doiSoat.doiSoatDenHan()).as("vừa tạo: chưa tới hạn hỏi").isZero();
+        jdbc.update("UPDATE YEU_CAU_THANH_TOAN_PAYOS SET doi_soat_luc = now() - interval '10 minutes' WHERE id = ?", ycB);
+        assertThat(doiSoat.doiSoatDenHan()).isEqualTo(1);
+        assertThat(doiSoat.doiSoatDenHan()).isZero();
+        assertThat(trangThaiYeuCau(ycB)).isEqualTo("DA_NHAN");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM THANH_TOAN WHERE hoa_don_id = ?", Integer.class, f.b.hoaDonId())).isEqualTo(1);
+    }
+
+    @Test
+    void doiSoat_amountPaidKhongTachDuocGiaoDich_canXuLy_vaQuaHanThanhHetHan() throws Exception {
+        caiDat(f.a, kA);
+        long id = taoQrKhach(f.a).path("id").asLong(), oc = orderCode(id);
+        PAYOS.traLoi.put(oc, "{\"orderCode\":" + oc + ",\"status\":\"PAID\",\"amountPaid\":3000000,\"transactions\":[]}");
+        doiSoat.doiSoatMot(id);
+        assertThat(trangThaiYeuCau(id)).isEqualTo("CAN_XU_LY");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM THANH_TOAN WHERE hoa_don_id = ?", Integer.class, f.a.hoaDonId())).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM THONG_BAO WHERE nguoi_nhan_id = ? AND tieu_de = 'Tiền payOS cần xử lý'",
+                Integer.class, f.a.thanhVien().get("CHU"))).isEqualTo(1);
+
+        caiDat(f.b, kB);
+        long idB = taoQrKhach(f.b).path("id").asLong(), ocB = orderCode(idB);
+        PAYOS.traLoi.put(ocB, "{\"orderCode\":" + ocB + ",\"status\":\"EXPIRED\",\"amountPaid\":0,\"transactions\":[]}");
+        doiSoat.doiSoatMot(idB);
+        assertThat(trangThaiYeuCau(idB)).isEqualTo("HET_HAN");
+    }
+
+    @Test
+    void webhookVaDoiSoatChayDongThoiCungGiaoDich_motDongThuDuyNhat() throws Exception {
+        caiDat(f.a, kA);
+        long id = taoQrKhach(f.a).path("id").asLong(), oc = orderCode(id);
+        PAYOS.traLoi.put(oc, paidJson(oc, 3_000_000, "TF-SONG-1"));
+        String webhook = webhookBody(kA, oc, "plink-" + oc, 3_000_000, "TF-SONG-1");
+        String ma = maWebhook(f.a);
+        int soLuong = 6;
+        CountDownLatch xuatPhat = new CountDownLatch(1), xong = new CountDownLatch(soLuong);
+        List<Throwable> loi = new CopyOnWriteArrayList<>();
+        for (int i = 0; i < soLuong; i++) {
+            boolean laWebhook = i % 2 == 0;
+            Thread.ofPlatform().start(() -> {
+                try {
+                    xuatPhat.await();
+                    if (laWebhook) goi(post("/api/payos/webhook/" + ma), null, webhook);
+                    else doiSoat.doiSoatMot(id);
+                } catch (Throwable t) {
+                    loi.add(t);
+                } finally {
+                    xong.countDown();
+                }
+            });
+        }
+        xuatPhat.countDown();
+        xong.await();
+        assertThat(loi).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM THANH_TOAN WHERE hoa_don_id = ?", Integer.class, f.a.hoaDonId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM PAYOS_GIAO_DICH WHERE yeu_cau_id = ? AND ket_qua = 'DA_GHI'", Integer.class, id)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT da_thu FROM HOA_DON WHERE id = ?", java.math.BigDecimal.class, f.a.hoaDonId())).isEqualByComparingTo("3000000");
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private void caiDat(ToChuc t, Khoa k) throws Exception {
+        PAYOS.dangKy(k);
+        assertThat(goi(put("/api/payos/cau-hinh"), tok(t, "CHU"), k.json()).status).isEqualTo(200);
+    }
+
+    private JsonNode taoQrKhach(ToChuc t) throws Exception {
+        Res r = goi(post("/api/cong/hoa-don/" + t.hoaDonId() + "/payos"), tok(t, "NT"));
+        assertThat(r.status).as(r.body).isEqualTo(200);
+        return r.json();
+    }
+
+    private void webhook(Khoa k, ToChuc t, long orderCode, long amount, String reference) throws Exception {
+        assertThat(goi(post("/api/payos/webhook/" + maWebhook(t)), null, webhookBody(k, orderCode, "plink-" + orderCode, amount, reference)).status).isEqualTo(200);
+    }
+
+    private String maWebhook(ToChuc t) {
+        return jdbc.queryForObject("SELECT ma_webhook FROM CAU_HINH_PAYOS WHERE to_chuc_id = ?", String.class, t.id());
+    }
+
+    private long orderCode(long yeuCauId) {
+        return jdbc.queryForObject("SELECT order_code FROM YEU_CAU_THANH_TOAN_PAYOS WHERE id = ?", Long.class, yeuCauId);
+    }
+
+    private String trangThaiYeuCau(long id) {
+        return jdbc.queryForObject("SELECT trang_thai FROM YEU_CAU_THANH_TOAN_PAYOS WHERE id = ?", String.class, id);
+    }
+
+    private String tok(ToChuc t, String ai) {
+        return f.token(t.thanhVien().get(ai));
+    }
+
+    private static String webhookBody(Khoa k, long orderCode, String paymentLinkId, long amount, String reference) {
+        return FakePayos.webhookJson(k.checksum, orderCode, paymentLinkId, amount, reference);
+    }
+
+    private static String paidJson(long orderCode, long amount, String reference) {
+        return "{\"orderCode\":" + orderCode + ",\"status\":\"PAID\",\"amountPaid\":" + amount + ",\"amountRemaining\":0,\"transactions\":[{\"reference\":\""
+                + reference + "\",\"amount\":" + amount + ",\"transactionDateTime\":\"2026-12-12 10:00:00\",\"accountNumber\":\"12345678888\"}]}";
+    }
+
+    record Res(int status, String body) {
+        JsonNode json() {
+            return JSON.readTree(body);
+        }
+    }
+
+    private Res goi(MockHttpServletRequestBuilder rb, String token) throws Exception {
+        return goi(rb, token, null);
+    }
+
+    private Res goi(MockHttpServletRequestBuilder rb, String token, String body) throws Exception {
+        if (token != null) rb.header("Authorization", "Bearer " + token);
+        if (body != null) rb.contentType(MediaType.APPLICATION_JSON).content(body);
+        var res = mvc.perform(rb).andReturn().getResponse();
+        return new Res(res.getStatus(), res.getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    /** Bộ khoá payOS của một tổ chức thử (ngẫu nhiên, mỗi lần một bộ). */
+    static final class Khoa {
+        final String clientId, apiKey, checksum;
+
+        Khoa(ToChuc t) {
+            this(t, "client-" + UUID.randomUUID(), "apikey-" + UUID.randomUUID(), UUID.randomUUID().toString().replace("-", "") + UUID.randomUUID().toString().replace("-", ""));
+        }
+
+        Khoa(ToChuc t, String clientId) {
+            this(t, clientId, "apikey-" + UUID.randomUUID(), UUID.randomUUID().toString().replace("-", ""));
+        }
+
+        Khoa(ToChuc t, String clientId, String apiKey, String checksum) {
+            this.clientId = clientId;
+            this.apiKey = apiKey;
+            this.checksum = checksum;
+        }
+
+        String json() {
+            return JSON.writeValueAsString(Map.of("clientId", clientId, "apiKey", apiKey, "checksumKey", checksum));
+        }
+    }
+
+    /** payOS giả: kiểm header + chữ ký tạo link, trả QR, trả trạng thái do test đặt, bắn webhook mẫu khi confirm-webhook. */
+    static final class FakePayos {
+        final HttpServer server;
+        volatile int appPort;
+        volatile boolean guiWebhookMau = true;
+        final Map<String, String[]> khoaTheoClient = new ConcurrentHashMap<>(); // clientId -> {apiKey, checksum}
+        final Map<String, String> webhookUrlNhan = new ConcurrentHashMap<>();
+        final List<JsonNode> taoLink = new CopyOnWriteArrayList<>();
+        final Map<Long, String> traLoi = new ConcurrentHashMap<>();
+        final List<Long> daHuy = new CopyOnWriteArrayList<>();
+
+        private FakePayos(HttpServer server) {
+            this.server = server;
+        }
+
+        static FakePayos khoiDong() {
+            try {
+                HttpServer s = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+                FakePayos f = new FakePayos(s);
+                s.createContext("/", f::xuLy);
+                s.start();
+                return f;
+            } catch (IOException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+
+        void dangKy(Khoa k) {
+            khoaTheoClient.put(k.clientId, new String[]{k.apiKey, k.checksum});
+        }
+
+        private void xuLy(HttpExchange ex) throws IOException {
+            try {
+                String[] khoa = khoaTheoClient.get(ex.getRequestHeaders().getFirst("x-client-id"));
+                String path = ex.getRequestURI().getPath();
+                String than = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                if (khoa == null || !khoa[0].equals(ex.getRequestHeaders().getFirst("x-api-key"))) {
+                    tra(ex, 401, "{\"code\":\"401\",\"desc\":\"Unauthorized\"}");
+                } else if (path.equals("/v2/payment-requests") && ex.getRequestMethod().equals("POST")) {
+                    JsonNode b = JSON.readTree(than);
+                    String kyDung = PayosChuKy.taoLink(khoa[1], b.path("amount").asLong(), b.path("cancelUrl").asString(), b.path("description").asString(),
+                            b.path("orderCode").asLong(), b.path("returnUrl").asString());
+                    if (!kyDung.equals(b.path("signature").asString())) {
+                        tra(ex, 400, "{\"code\":\"201\",\"desc\":\"Signature sai\"}");
+                        return;
+                    }
+                    taoLink.add(b);
+                    long oc = b.path("orderCode").asLong();
+                    tra(ex, 200, "{\"code\":\"00\",\"desc\":\"success\",\"data\":{\"paymentLinkId\":\"plink-" + oc + "\",\"checkoutUrl\":\"https://pay.test/" + oc
+                            + "\",\"qrCode\":\"00020101021238570010A00000072701270006970422011312345678888020801QRIBFTTA5303704540" + b.path("amount").asLong()
+                            + "5802VN6304ABCD\",\"accountName\":\"NGUYEN VAN A\",\"accountNumber\":\"12345678888\",\"status\":\"PENDING\"}}");
+                } else if (path.startsWith("/v2/payment-requests/") && path.endsWith("/cancel")) {
+                    daHuy.add(Long.parseLong(path.split("/")[3]));
+                    tra(ex, 200, "{\"code\":\"00\",\"desc\":\"success\",\"data\":{}}");
+                } else if (path.startsWith("/v2/payment-requests/")) {
+                    long oc = Long.parseLong(path.substring(path.lastIndexOf('/') + 1));
+                    tra(ex, 200, "{\"code\":\"00\",\"desc\":\"success\",\"data\":" + traLoi.getOrDefault(oc,
+                            "{\"orderCode\":" + oc + ",\"status\":\"PENDING\",\"amountPaid\":0,\"transactions\":[]}") + "}");
+                } else if (path.equals("/confirm-webhook")) {
+                    String url = JSON.readTree(than).path("webhookUrl").asString();
+                    webhookUrlNhan.put(ex.getRequestHeaders().getFirst("x-client-id"), url);
+                    if (guiWebhookMau) {
+                        HttpRequest rq = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + appPort + URI.create(url).getPath()))
+                                .header("Content-Type", "application/json")
+                                .POST(HttpRequest.BodyPublishers.ofString(webhookJson(khoa[1], 123, "124c33293c43417ab7879e14c8d9eb18", 3000, "TF230204212323"))).build();
+                        HttpClient.newHttpClient().send(rq, HttpResponse.BodyHandlers.discarding());
+                    }
+                    tra(ex, 200, "{\"code\":\"00\",\"desc\":\"success\",\"data\":{\"webhookUrl\":\"" + url + "\",\"accountNumber\":\"12345678888\","
+                            + "\"accountName\":\"NGUYEN VAN A\",\"name\":\"Kenh\",\"shortName\":\"K\"}}");
+                } else {
+                    tra(ex, 404, "{}");
+                }
+            } catch (Exception e) {
+                tra(ex, 500, "{}");
+            }
+        }
+
+        static String webhookJson(String checksum, long orderCode, String paymentLinkId, long amount, String reference) {
+            Map<String, Object> data = new LinkedHashMap<>();
+            data.put("orderCode", orderCode);
+            data.put("amount", amount);
+            data.put("description", "TT" + orderCode);
+            data.put("accountNumber", "12345678888");
+            data.put("reference", reference);
+            data.put("transactionDateTime", "2026-12-12 10:02:00");
+            data.put("currency", "VND");
+            data.put("paymentLinkId", paymentLinkId);
+            data.put("code", "00");
+            data.put("desc", "Thành công");
+            data.put("counterAccountName", null);
+            data.put("virtualAccountNumber", "");
+            Map<String, Object> goc = new LinkedHashMap<>();
+            goc.put("code", "00");
+            goc.put("desc", "success");
+            goc.put("success", true);
+            goc.put("data", data);
+            goc.put("signature", PayosChuKy.webhook(checksum, JSON.valueToTree(data)));
+            return JSON.writeValueAsString(goc);
+        }
+
+        private static void tra(HttpExchange ex, int ma, String body) throws IOException {
+            byte[] b = body.getBytes(StandardCharsets.UTF_8);
+            ex.getResponseHeaders().add("Content-Type", "application/json");
+            ex.sendResponseHeaders(ma, b.length);
+            ex.getResponseBody().write(b);
+            ex.close();
+        }
+    }
+}

@@ -22,6 +22,9 @@ services:
       ARDO_NAP_TO_CHUC_MAU: ${ARDO_NAP_TO_CHUC_MAU:-false}
       ARDO_MAU_MAT_KHAU: ${ARDO_MAU_MAT_KHAU:-}
       ARDO_TURNSTILE_SECRET: ${ARDO_TURNSTILE_SECRET:-}
+      # payOS: trống = tắt. Khoá chủ mã hoá khoá payOS của từng tổ chức (openssl rand -base64 32); mất khoá chủ = Chủ phải dán lại khoá payOS.
+      ARDO_PAYOS_MASTER_KEY: ${ARDO_PAYOS_MASTER_KEY:-}
+      ARDO_PAYOS_BASE_URL: ${ARDO_PAYOS_BASE_URL:-https://api-merchant.payos.vn}
       # Chỉ đặt true khi CHƯA có khoá email: thư không gửi đi, link nằm trong log (guard cảnh báo to).
       ARDO_CHO_PHEP_EMAIL_LOG: ${ARDO_CHO_PHEP_EMAIL_LOG:-false}
       JAVA_TOOL_OPTIONS: "-Xmx512m -XX:+UseSerialGC"

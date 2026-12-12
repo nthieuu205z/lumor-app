@@ -51,6 +51,16 @@ class ThanhToanRepository {
                 .findFirst();
     }
 
+    Optional<HoaDonThanhToan> timHoaDonTheoId(Long hoaDonId, boolean khoa) {
+        return jdbcTemplate.query(
+                        "SELECT id, hop_dong_id, tong_tien, trang_thai, han_thanh_toan FROM HOA_DON WHERE id = ?" + (khoa ? " FOR UPDATE" : ""),
+                        (rs, row) -> new HoaDonThanhToan(rs.getLong("id"), rs.getLong("hop_dong_id"), rs.getBigDecimal("tong_tien"),
+                                TrangThaiHoaDon.valueOf(rs.getString("trang_thai")), rs.getObject("han_thanh_toan", LocalDate.class)),
+                        hoaDonId)
+                .stream()
+                .findFirst();
+    }
+
     Optional<Long> timToaNhaCuaHopDong(Long hopDongId) {
         return jdbcTemplate.queryForList(
                         "SELECT p.toa_nha_id FROM HOP_DONG h JOIN PHONG p ON p.id = h.phong_id WHERE h.id = ?",

@@ -206,3 +206,11 @@ TAIKHOAN POST /api/tham-gia/xem
 TAIKHOAN POST /api/tham-gia
 TAIKHOAN POST /api/tai-khoan/loi-moi/{nguoiDungId}/nhan
 TAIKHOAN POST /api/tai-khoan/loi-moi/{nguoiDungId}/tu-choi
+GET /api/payos/cau-hinh
+PUT /api/payos/cau-hinh
+DELETE /api/payos/cau-hinh
+POST /api/payos/cau-hinh/kiem-tra
+GET /api/payos/yeu-cau/{id}
+POST /api/cong/hoa-don/{hoaDonId}/payos
+POST /api/toa-nha/{toaNhaId}/ky-thanh-toan/{kyId}/hoa-don/{hoaDonId}/payos
+MIEN POST /api/payos/webhook/{maWebhook}

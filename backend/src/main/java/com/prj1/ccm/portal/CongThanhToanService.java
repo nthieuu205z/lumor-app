@@ -2,6 +2,7 @@ package com.prj1.ccm.portal;
 
 import com.prj1.ccm.nguoidung.NguoiDung;
 import com.prj1.ccm.nguoidung.VaiTro;
+import com.prj1.ccm.payos.YeuCauThanhToanPayosService;
 import com.prj1.ccm.thongbao.ThongBaoService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -12,17 +13,21 @@ import org.springframework.web.server.ResponseStatusException;
 public class CongThanhToanService {
     private final CongThanhToanRepository repository;
     private final ThongBaoService thongBaoService;
+    private final YeuCauThanhToanPayosService payos;
 
-    CongThanhToanService(CongThanhToanRepository repository, ThongBaoService thongBaoService) {
+    CongThanhToanService(CongThanhToanRepository repository, ThongBaoService thongBaoService, YeuCauThanhToanPayosService payos) {
         this.repository = repository;
         this.thongBaoService = thongBaoService;
+        this.payos = payos;
     }
 
     @Transactional(readOnly = true)
     public ThongTinThanhToanCong thongTin(NguoiDung nguoiDung) {
         kiemTraNguoiThue(nguoiDung);
-        return repository.findTheoNguoiThue(nguoiDung.nguoiThueId())
+        var t = repository.findTheoNguoiThue(nguoiDung.nguoiThueId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Chưa có hợp đồng đang hiệu lực"));
+        return new ThongTinThanhToanCong(t.toaNhaId(), t.tenToaNha(), t.maNganHang(), t.tenNganHang(), t.soTaiKhoan(), t.chuTaiKhoan(),
+                t.noiDungMau(), payos.bat(nguoiDung.toChucId()));
     }
 
     /** Idempotent: lần đầu tạo thông báo cho QL toà, các lần sau chỉ trả lại mốc đã báo. */
