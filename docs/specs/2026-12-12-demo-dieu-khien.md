@@ -1,6 +1,6 @@
 # Spec — Bản demo có điều khiển thời gian + xem DB qua tailnet
 
-Trạng thái: **chờ Chủ tịch duyệt** (12/12/2026).
+Trạng thái: **Đã duyệt 12/12/2026 — Chủ tịch: "duyệt"** (lấy hết đề xuất trong spec).
 
 ## Đã chốt (lời Chủ tịch, 12/12/2026)
 
