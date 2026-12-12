@@ -150,4 +150,5 @@ BEGIN
 END;
 $$;
 
+-- Quyền EXECUTE chỉ cấp ở DB demo qua deploy/demo/user-chi-doc.sql (không cấp ở đây vì V70 cũng chạy trên prod).
 REVOKE ALL ON FUNCTION xoa_to_chuc(BIGINT) FROM PUBLIC;
