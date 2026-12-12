@@ -3,6 +3,7 @@ package com.prj1.ccm.suachua;
 import com.prj1.ccm.billing.PresentationDemoSeeder;
 import com.prj1.ccm.nguoidung.NguoiDung;
 import com.prj1.ccm.nguoidung.VaiTro;
+import com.prj1.ccm.support.TestPostgres;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,7 +12,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.PostgreSQLContainer;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -26,8 +26,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 public class ThoBatchDemoSeederIntegrationTest {
 
     static final String DATABASE = "miniapart_demo_worker";
-    // Postgres dùng-một-lần: test không được phụ thuộc DB cục bộ của người chạy (CI cũng không có).
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine")
+    // Postgres dùng-một-lần: dùng chung TestPostgres để hỗ trợ cả Testcontainers lẫn MINIAPART_TEST_JDBC_URL cục bộ.
+    static final TestPostgres POSTGRES = new TestPostgres("postgres:17-alpine", "miniapart_demo_worker_")
             .withDatabaseName(DATABASE).withUsername("miniapart").withPassword("miniapart");
     static { POSTGRES.start(); }
     // Ngày thật: seeder tạo lịch hẹn và chặn giờ hẹn đã qua, nên ngày cố định sẽ làm test hỏng dần theo thời gian.
@@ -40,9 +40,14 @@ public class ThoBatchDemoSeederIntegrationTest {
         r.add("spring.datasource.password", POSTGRES::getPassword);
         r.add("app.seed-demo", () -> false);
         r.add("app.presentation-demo.enabled", () -> true);
-        r.add("app.presentation-demo.expected-database", () -> DATABASE);
+        r.add("app.presentation-demo.expected-database", () -> dbName(POSTGRES.getJdbcUrl()));
         r.add("app.presentation-demo.reference-date", () -> REF_DATE.toString());
         r.add("app.presentation-demo.password", () -> "DemoOnly2026!");
+    }
+
+    private static String dbName(String url) {
+        String withoutQuery = url.contains("?") ? url.substring(0, url.indexOf('?')) : url;
+        return withoutQuery.substring(withoutQuery.lastIndexOf('/') + 1);
     }
 
     @Autowired
@@ -69,7 +74,8 @@ public class ThoBatchDemoSeederIntegrationTest {
         // Ensure base seeder has run
         baseSeeder.run();
         // Run ThoBatchDemoSeeder
-        ThoBatchDemoSeeder.SeedStats stats = thoSeeder.seed(REF_DATE, DATABASE);
+        String currentDb = dbName(POSTGRES.getJdbcUrl());
+        ThoBatchDemoSeeder.SeedStats stats = thoSeeder.seed(REF_DATE, currentDb);
         assertThat(stats).isNotNull();
 
         // 1. Verify Workers exist
@@ -156,7 +162,7 @@ public class ThoBatchDemoSeederIntegrationTest {
         assertThat(((BigDecimal) zeroRow.get("paid_sum")).compareTo(BigDecimal.ZERO)).isZero();
 
         // 9. Verify Idempotency - running seeder again creates NO new rows
-        ThoBatchDemoSeeder.SeedStats secondRun = thoSeeder.seed(REF_DATE, DATABASE);
+        ThoBatchDemoSeeder.SeedStats secondRun = thoSeeder.seed(REF_DATE, currentDb);
         assertThat(secondRun.soYeuCauMoi()).isZero();
         assertThat(secondRun.soBaoGiaMoi()).isZero();
         assertThat(secondRun.soThanhToanMoi()).isZero();
