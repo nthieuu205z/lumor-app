@@ -130,8 +130,9 @@ class PresentationDemoSeederIntegrationTest {
         org.flywaydb.core.Flyway.configure().dataSource(url,username(),password()).load().migrate();
         var old=new JdbcTemplate(new org.springframework.jdbc.datasource.DriverManagerDataSource(url,username(),password()));
         Long user=old.queryForObject("SELECT min(id) FROM NGUOI_DUNG",Long.class);
+        Long orgId=old.queryForObject("SELECT min(id) FROM TO_CHUC",Long.class);
         for(int b=0;b<6;b++) {
-            Long building=old.queryForObject("INSERT INTO TOA_NHA(ma_toa,ten,dia_chi,so_tang,ngay_chot_so,so_ngay_han_tt,tk_ngan_hang,nguong_that_thoat,ma_ngan_hang) VALUES (?,?,'Demo',4,25,7,'000000',0,'970422') RETURNING id",Long.class,"DEMO-P"+(b+1),"Demo fixture "+b);
+            Long building=old.queryForObject("INSERT INTO TOA_NHA(to_chuc_id,ma_toa,ten,dia_chi,so_tang,ngay_chot_so,so_ngay_han_tt,tk_ngan_hang,nguong_that_thoat,ma_ngan_hang) VALUES (?,?,?,'Demo',4,25,7,'000000',0,'970422') RETURNING id",Long.class,orgId,"DEMO-P"+(b+1),"Demo fixture "+b);
             for(int r=1;r<=12;r++) {
                 String number="%d%02d".formatted((r-1)/3+1,(r-1)%3+1);
                 Long room=old.queryForObject("INSERT INTO PHONG(toa_nha_id,so_phong,tang,dien_tich,suc_chua,gia_thue_mac_dinh,loai_phong,trang_thai,tien_ich) VALUES (?,?,1,25,3,3000000,'Studio','TRONG','Điều hòa, nóng lạnh, tủ quần áo, chỗ để xe, Wifi riêng') RETURNING id",Long.class,building,number);

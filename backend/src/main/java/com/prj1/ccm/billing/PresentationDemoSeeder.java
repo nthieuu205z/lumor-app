@@ -155,11 +155,11 @@ public class PresentationDemoSeeder implements CommandLineRunner {
         for (int b=0; b<6; b++) {
             NguoiDung manager = account(managers[b], "099900002"+b, VaiTro.QUAN_LY, null, hash);
             Long building = id("INSERT INTO TOA_NHA(to_chuc_id,ma_toa,ten,dia_chi,so_tang,ngay_chot_so,so_ngay_han_tt,tk_ngan_hang,nguong_that_thoat,ma_ngan_hang,dang_cong_khai) VALUES (?,?,?,?,?,25,7,?,150000,'970422',TRUE) RETURNING id",
-                    toChuc,"DEMO-P"+(b+1),names[b],addresses[b],4+b%3,"036881220"+b); // số minh hoạ MB (BIN 970422), không phải tài khoản thật
+                    toChuc,"DEMO-P"+(b+1),names[b],addresses[b],4+b%3,"00000000010"+(b+1)); // tài khoản minh họa (BIN 970422), không phải tài khoản thật
             grant(manager,building); grant(owners[b%2],building); grant(workers[b%2],building);
             jdbc.update("INSERT INTO CAU_HINH_BEN_A_TOA_NHA(toa_nha_id,ten_chu_the,ma_so_dinh_danh,dia_chi_lien_he,so_dien_thoai,ho_ten_nguoi_ky,so_tai_khoan,ten_ngan_hang,chu_tai_khoan) VALUES (?,?,?,?,?,?,?,?,?)",
                     building,owners[b%2].hoTen(),"DEMO-OWNER-"+b,addresses[b],owners[b%2].soDienThoai(),owners[b%2].hoTen(),
-                    "036881220"+b,"MB Bank (Ngân hàng TMCP Quân Đội)",new String[]{"NGUYEN HOANG PHUC","TRAN NGOC MAI"}[b%2]);
+                    "00000000010"+(b+1),"MB Bank (Ngân hàng TMCP Quân Đội)",new String[]{"NGUYEN HOANG PHUC","TRAN NGOC MAI"}[b%2]);
             jdbc.update("INSERT INTO MAU_HOP_DONG(toa_nha_id,ten_mau,phien_ban,trang_thai,noi_dung_dieu_khoan,nguoi_tao_id) VALUES (?, ?,1,'PUBLISHED',?,?)",
                     building,"Mẫu thuê phòng — "+names[b],MauHopDongChuan.NOI_DUNG_DIEU_KHOAN_CHUAN,manager.id());
             List<ServicePrice> services = services(building,b,ref);
@@ -176,7 +176,7 @@ public class PresentationDemoSeeder implements CommandLineRunner {
                         anhDaiDien);
                 for (var equipment:PresentationRoomEquipment.inventory(b,r)) assets.themTaiSan(room,new YeuCauKhaiBaoTaiSan(
                         equipment.name(),equipment.category(),1,"HOAT_DONG_TOT",equipment.value(),"Đã kiểm tra khi bố trí phòng"),manager);
-                if (r==12) { rooms.add(new RoomContract(room,null,null,rent,null)); continue; }
+                if (r==12) { rooms.add(new RoomContract(room,null,null,rent,null,r)); continue; }
                 int person = b*11+r;
                 Long tenant = tenant(person,ref);
                 boolean draft=r==10, settlement=r==11;
@@ -191,8 +191,9 @@ public class PresentationDemoSeeder implements CommandLineRunner {
                     }
                     Long handover = r<=6 || settlement ? handover(contract,room,"NHAN_PHONG",start,manager,false) : null;
                     Map<String,Object> fields = new LinkedHashMap<>();
+                    int hanThanhToanNgay = (r == 2 || r == 6) ? 1 : (r == 7 ? 15 : 5);
                     fields.put("ngayLap",start.toString()); fields.put("ngayNhanPhong",start.toString());
-                    fields.put("soNguoiToiDa",3); fields.put("hanThanhToanNgay",5);
+                    fields.put("soNguoiToiDa",3); fields.put("hanThanhToanNgay",hanThanhToanNgay);
                     fields.put("benATenChuThe",owners[b%2].hoTen()); fields.put("benADinhDanh","DEMO-OWNER-"+b);
                     fields.put("benADiaChi",addresses[b]); fields.put("benADienThoai",owners[b%2].soDienThoai());
                     fields.put("benANguoiKy",owners[b%2].hoTen()); fields.put("benATuCachKy","CHU_SO_HUU");
@@ -211,7 +212,7 @@ public class PresentationDemoSeeder implements CommandLineRunner {
                     contracts.nhanCoc(contract,manager); contracts.kichHoat(contract,manager);
                     if (!settlement) account(personName(person),phone(person),VaiTro.NGUOI_THUE,tenant,hash);
                 } else contracts.luuDraftHoSo(contract,mapper.convertValue(Map.of("ngayLap",ref.toString()),YeuCauLuuDraftHoSo.class),manager);
-                rooms.add(new RoomContract(room,contract,tenant,rent,start));
+                rooms.add(new RoomContract(room,contract,tenant,rent,start,r));
             }
             seedBilling(building,b,rooms,services,ref,manager);
             RoomContract returning=rooms.get(10);
@@ -259,10 +260,32 @@ public class PresentationDemoSeeder implements CommandLineRunner {
     private void seedBilling(Long building,int b,List<RoomContract> rooms,List<ServicePrice> services,LocalDate ref,NguoiDung manager) {
         YearMonth oldest=YearMonth.from(ref).minusMonths(4);
         Long period=periods.moKyThanhToan(building,new YeuCauMoKyThanhToan(oldest.getYear(),oldest.getMonthValue()),manager).id();
+        Map<Long,Long> prevElec=new HashMap<>();
+        Map<Long,Long> prevWater=new HashMap<>();
         for(int month=0;month<5;month++) {
             for(RoomContract room:rooms) if(room.contract()!=null && room.start().isBefore(ref)) {
-                for(int s=0;s<2;s++) meters.ghiChiSo(building,period,new YeuCauGhiChiSo(room.room(),services.get(s).id(),
-                        money((month+1L)*(s==0?95+room.room()%50:4+room.room()%5)),false,null,null,true),manager);
+                int r=room.order();
+                boolean boQuaChiSoKyMo=(month==4 && (r==8 || r==9));
+                if(!boQuaChiSoKyMo) {
+                    long baseElec=85L+(room.room()%45);
+                    long seasonElec=switch(month) {
+                        case 0 -> 35L+(r%3)*8L;
+                        case 1 -> 18L+((r+1)%3)*6L;
+                        case 2 -> -10L+(r%2)*5L;
+                        case 3 -> 12L+((r+b)%4)*5L;
+                        default -> 16L+(r%3)*4L;
+                    };
+                    long nextElec=prevElec.getOrDefault(room.room(),0L)+Math.max(40L,baseElec+seasonElec);
+                    prevElec.put(room.room(),nextElec);
+
+                    long baseWater=4L+(room.room()%4);
+                    long seasonWater=(month==0?2L:(month==2?0L:1L));
+                    long nextWater=prevWater.getOrDefault(room.room(),0L)+Math.max(2L,baseWater+seasonWater);
+                    prevWater.put(room.room(),nextWater);
+
+                    meters.ghiChiSo(building,period,new YeuCauGhiChiSo(room.room(),services.get(0).id(),money(nextElec),false,null,null,true),manager);
+                    meters.ghiChiSo(building,period,new YeuCauGhiChiSo(room.room(),services.get(1).id(),money(nextWater),false,null,null,true),manager);
+                }
                 if(month==4) continue; // Keep the current period open for the live meter-entry demo.
                 DuLieuTinhHoaDon data=invoices.layDuLieuTinhHoaDonDeTaoHoaDon(building,period,room.contract());
                 if(!data.coTheTinh()) throw new IllegalStateException("Missing billing inputs: "+data.lyDoKhongTheTinh());
@@ -273,12 +296,37 @@ public class PresentationDemoSeeder implements CommandLineRunner {
                 Long invoice=invoices.taoHoaDon(new TinhHoaDonRepository.HoaDonMoi("DEMO-P"+(b+1)+"-"+room.room()+"-"+oldest.plusMonths(month),period,room.contract(),end,
                         invoices.tinhHanThanhToan(room.contract(),ky,7),calculated.tongTien().giaTri(),calculated.soNguoiOTrongKy(),calculated.soHoQuyDoi(),null),calculated);
                 publication.phatHanh(building,period,invoice,manager);
-                int pattern=(int)(room.room()%4);
+
                 BigDecimal total=calculated.tongTien().giaTri();
-                if(pattern!=0) {
-                    BigDecimal paid=pattern==1 || pattern==3?total.divide(money(2),2,RoundingMode.HALF_UP):total;
-                    payments.ghiNhan(building,period,invoice,new YeuCauThanhToan(paid,HinhThucThanhToan.CHUYEN_KHOAN,end.plusDays(2),false),manager);
-                    if(pattern==3) payments.ghiNhan(building,period,invoice,new YeuCauThanhToan(total.subtract(paid),HinhThucThanhToan.TIEN_MAT,end.plusDays(3),false),manager);
+                LocalDate payDate1=(r>=5)?end.plusDays(6):end.plusDays(1+(r%4));
+                if(payDate1.isAfter(ref)) payDate1=ref;
+                LocalDate payDate2=payDate1.plusDays(1);
+                if(payDate2.isAfter(ref)) payDate2=ref;
+
+                // Tỷ lệ thu thực tế (~96%): các tháng cũ đóng đủ (trừ 1-2 ca cá biệt), phần còn nợ chủ yếu mới phát sinh ở kỳ gần nhất.
+                boolean unpaid=false;
+                boolean halfPaid=false;
+                if(month==2) {
+                    if(b==0 && r==8) halfPaid=true;
+                    else if(b==3 && r==8) unpaid=true;
+                } else if(month==3) {
+                    if(b==0 && r==1) halfPaid=true;
+                    else if((b%2==0 || b==1) && r==4) unpaid=true;
+                    else if((b==2 || b==5) && r==2) halfPaid=true;
+                    else if((b==0 || b==3) && r==7) unpaid=true;
+                }
+
+                if(!unpaid) {
+                    if(halfPaid) {
+                        BigDecimal paid=total.divide(money(2),2,RoundingMode.HALF_UP);
+                        payments.ghiNhan(building,period,invoice,new YeuCauThanhToan(paid,HinhThucThanhToan.CHUYEN_KHOAN,payDate1,false),manager);
+                    } else if(r==3) {
+                        BigDecimal paid=total.divide(money(2),2,RoundingMode.HALF_UP);
+                        payments.ghiNhan(building,period,invoice,new YeuCauThanhToan(paid,HinhThucThanhToan.CHUYEN_KHOAN,payDate1,false),manager);
+                        payments.ghiNhan(building,period,invoice,new YeuCauThanhToan(total.subtract(paid),HinhThucThanhToan.TIEN_MAT,payDate2,false),manager);
+                    } else {
+                        payments.ghiNhan(building,period,invoice,new YeuCauThanhToan(total,HinhThucThanhToan.CHUYEN_KHOAN,payDate1,false),manager);
+                    }
                 }
             }
             if(month<4) {
@@ -336,7 +384,7 @@ public class PresentationDemoSeeder implements CommandLineRunner {
             throw new IllegalStateException("Payment ledger does not reconcile.");
     }
     private record ServicePrice(Long id,BigDecimal price,boolean applied,boolean metered) {}
-    private record RoomContract(Long room,Long contract,Long tenant,BigDecimal rent,LocalDate start) {}
+    private record RoomContract(Long room,Long contract,Long tenant,BigDecimal rent,LocalDate start,int order) {}
     private static String layAnhDaiDienChoPhong(int b, int r) {
         int kieu = r % 4;
         return switch (b) {

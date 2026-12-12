@@ -671,9 +671,14 @@ class TinhHoaDonRepository {
             );
             if (!hanNgayList.isEmpty() && hanNgayList.get(0) != null && hanNgayList.get(0) > 0) {
                 int hanNgay = hanNgayList.get(0);
-                java.time.YearMonth nextMonth = java.time.YearMonth.from(kyThanhToan.ngayKetThuc().plusDays(1));
-                int day = Math.min(hanNgay, nextMonth.lengthOfMonth());
-                return nextMonth.atDay(day);
+                LocalDate end = kyThanhToan.ngayKetThuc();
+                java.time.YearMonth ym = java.time.YearMonth.from(end);
+                LocalDate candidate = ym.atDay(Math.min(hanNgay, ym.lengthOfMonth()));
+                if (!candidate.isAfter(end)) {
+                    ym = ym.plusMonths(1);
+                    candidate = ym.atDay(Math.min(hanNgay, ym.lengthOfMonth()));
+                }
+                return candidate;
             }
         }
         return kyThanhToan.ngayKetThuc().plusDays(soNgayHanTtMacDinh);
