@@ -1,4 +1,4 @@
-# Deploy Ardo trên VM GCP (e2-small, `ssh root@miniapart`)
+# Deploy Ardo trên VM GCP (e2-medium từ 12/12/2026, `ssh root@miniapart`)
 
 | Tên | Project compose | DB | Env | Vào từ |
 |---|---|---|---|---|

@@ -4,8 +4,10 @@ Mọi lệnh chạy trên VM sau khi vào được máy (mục 5.1). Lệnh lấ
 
 ## 5.1 Vào VM và lệnh viết tắt
 
-- Máy: GCP `miniapart`, vùng asia-southeast1 (Singapore), e2-small, Ubuntu, IP tĩnh `34.87.183.201`.
-- Cách vào: `ssh root@miniapart` (OpenSSH bằng khoá, đi qua mạng Tailscale tới `100.70.215.75`; Tailscale SSH đã tắt 11/12/2026 bằng `tailscale set --ssh=false` nên không còn bị hỏi xác nhận 12 giờ/lần). Khoá được phép nằm ở `/root/.ssh/authorized_keys`. Hoặc Google Cloud Console → Compute Engine → VM instances → nút **SSH** (dùng khi Tailscale lỗi).
+- Máy: GCP `miniapart`, vùng asia-southeast1 (Singapore), **e2-medium (2 vCPU, 4 GB)** từ 12/12/2026 (trước đó e2-small), Ubuntu, IP tĩnh `34.87.183.201`. Chi phí khoảng $30/tháng (giá tham khảo, xác nhận trên GCP Billing).
+- Cách vào: `ssh root@miniapart` (OpenSSH bằng khoá, đi qua mạng Tailscale tới `100.70.215.75`; Tailscale SSH đã tắt 11/12/2026 bằng `tailscale set --ssh=false` nên không còn bị hỏi xác nhận 12 giờ/lần). Khoá được phép nằm ở `/root/.ssh/authorized_keys`.
+- **Từ 12/12/2026 SSH chỉ vào được qua Tailscale** (`tailscale0`); mọi đường khác bị chặn bằng luật iptables do unit `ssh-tailnet-only` dựng lại mỗi lần khởi động (`/usr/local/sbin/ssh-tailnet-only.sh`). Hệ quả: nút **SSH** trên Google Cloud Console **không còn dùng được** (nó đi qua IP công khai). Nếu Tailscale hỏng, vào bằng **Compute Engine → VM → Serial port (interactive)**, rồi `systemctl disable --now ssh-tailnet-only && iptables -D INPUT -p tcp --dport 22 ! -i tailscale0 -m conntrack --ctstate NEW -j DROP` để mở lại tạm.
+- Kiểm nhanh: từ máy ngoài tailnet `nc -w3 34.87.183.201 22` phải treo/không ra banner; từ máy trong tailnet `nc -w3 100.70.215.75 22` phải thấy `SSH-2.0-OpenSSH…`.
 - Code ở `/opt/miniapart`.
 
 Đặt ba lệnh viết tắt (mỗi phiên SSH một lần). Mọi mục sau dùng chúng:
@@ -113,6 +115,8 @@ $PROD run --rm backup once
 B=$(ls -d /var/backups/ardo/miniapart-* | sort | tail -1)
 $PROD run --rm --entrypoint sh backup /opt/miniapart/restore-check.sh /backups/$(basename $B); echo "exit=$?"
 ```
+
+**Đã thử khôi phục thật ngày 12/12/2026** (cách thủ công, độc lập với `restore-check.sh`): bản `miniapart-20261212T020003Z` qua `sha256sum -c SHA256SUMS` (khớp), khôi phục vào một container Postgres 17 tạm, rồi đếm dòng so với prod — **giống hệt**: `to_chuc=4 nguoi_dung=68 hop_dong=66 hoa_don=252 thanh_toan=246`, 59 bảng ở cả hai. Lỗi duy nhất là 119 lệnh `GRANT` tới role `miniapart_app` (DB tạm không có role đó; dữ liệu không ảnh hưởng). Container tạm đã xoá sau khi kiểm.
 
 Dọn DB thử khôi phục sau khi kiểm:
 
@@ -222,7 +226,7 @@ gcloud compute instances list                  # lấy <vm> và <zone>
 gcloud compute instances stop <vm> --zone <zone> && gcloud compute instances set-machine-type <vm> --zone <zone> --machine-type e2-medium && gcloud compute instances start <vm> --zone <zone>
 ```
 
-Sau khi lên: SSH lại, `docker compose ls`, kiểm như 5.2 bước 5, đo RAM lại. Khi đã 4 GB có thể nới `-Xmx` và `mem_limit` trong `docker-compose.production.yml` / `docker-compose.server.yml`. Chi phí nâng máy: *(cần xác nhận trên bảng giá GCP)*.
+Sau khi lên: SSH lại, `docker compose ls`, kiểm như 5.2 bước 5, đo RAM lại. Khi đã 4 GB có thể nới `-Xmx` và `mem_limit` trong `docker-compose.production.yml` / `docker-compose.server.yml`. **Đã nâng e2-medium ngày 12/12/2026** (Chủ tịch đổi trên Console: Stop → Edit → Machine type → Save → Start). Hạ về e2-small làm ngược lại. Giá tham khảo vùng Singapore: e2-small ≈ $15/tháng, e2-medium ≈ $30/tháng.
 
 ## 5.10 DNS
 
@@ -288,7 +292,7 @@ Dọn theo thứ tự an toàn: (1) `docker image prune -f` và `docker builder 
 
 **SSH không vào được**
 
-Từ 11/12/2026 `miniapart` dùng OpenSSH thường qua mạng Tailscale (Tailscale SSH đã tắt), nên không còn bước bấm link xác nhận. Không vào được thì: (1) kiểm máy mình còn trong tailnet (`tailscale status`); (2) máy mới phải thêm khoá công khai vào `/root/.ssh/authorized_keys` trên VM; (3) vẫn lỗi thì dùng nút **SSH** trên Google Cloud Console (không phụ thuộc Tailscale), rồi `tailscale status` trên VM. Muốn bật lại Tailscale SSH: `tailscale set --ssh=true` (khi đó ACL `check` sẽ hỏi xác nhận ~12 giờ/lần).
+Từ 11/12/2026 `miniapart` dùng OpenSSH thường qua mạng Tailscale (Tailscale SSH đã tắt), nên không còn bước bấm link xác nhận. **Từ 12/12/2026 SSH chỉ vào được qua `tailscale0`** — nút SSH của GCP Console không còn tác dụng. Không vào được thì: (1) kiểm máy mình còn trong tailnet (`tailscale status`, `tailscale ping 100.70.215.75`); (2) máy mới phải thêm khoá công khai vào `/root/.ssh/authorized_keys` trên VM; (3) Tailscale hỏng hẳn thì vào **Compute Engine → VM → Serial port (interactive)**, chạy `systemctl disable --now ssh-tailnet-only` + `iptables -D INPUT -p tcp --dport 22 ! -i tailscale0 -m conntrack --ctstate NEW -j DROP`, sửa Tailscale, rồi `systemctl enable --now ssh-tailnet-only`. Muốn bật lại Tailscale SSH: `tailscale set --ssh=true` (khi đó ACL `check` sẽ hỏi xác nhận ~12 giờ/lần).
 
 **Sau khi VM khởi động lại**
 
