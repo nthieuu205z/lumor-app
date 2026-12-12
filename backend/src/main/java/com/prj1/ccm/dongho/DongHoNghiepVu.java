@@ -70,9 +70,12 @@ public final class DongHoNghiepVu extends Clock {
     public int tuaToi(Long toChucId, LocalDate ngay) {
         canDemo();
         long moi = ChronoUnit.DAYS.between(LocalDate.now(gioThat), ngay);
-        if (moi <= soNgayLech(toChucId)) throw new IllegalArgumentException("Chỉ tua tới; muốn lùi thì bấm Khôi phục.");
         if (moi > SO_NGAY_LECH_TOI_DA) throw new IllegalArgumentException("Không tua quá " + SO_NGAY_LECH_TOI_DA + " ngày.");
-        soNgayLech.put(toChucId, (int) moi);
+        // compute: kiểm rồi ghi nguyên tử, hai luồng tua cùng lúc thì ngày xa hơn thắng.
+        soNgayLech.compute(toChucId, (k, cu) -> {
+            if (moi <= (cu == null ? 0 : cu)) throw new IllegalArgumentException("Chỉ tua tới; muốn lùi thì bấm Khôi phục.");
+            return (int) moi;
+        });
         return (int) moi;
     }
 

@@ -278,4 +278,26 @@ class HopCatDieuKhienIntegrationTest {
             assertThat(res.getStatusCode().value()).as(p).isEqualTo(404);
         }
     }
+
+    @Test
+    @Order(9)
+    void haiLuongTuaCungLuc_dbKhopBoNho() throws Exception {
+        Long id = jdbc.queryForObject("SELECT id FROM TO_CHUC WHERE ma = 'hop-cat-2'", Long.class);
+        for (int i = 0; i < 15; i++) {
+            LocalDate homNay = dongHo.homNay(id);
+            var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+            var vach = new java.util.concurrent.CyclicBarrier(2);
+            try {
+                var fa = pool.submit(() -> { vach.await(); return postJson(urlDieuKhien("/dieu-khien/api/hop-cat/hop-cat-2/tua"), Map.of("ngay", homNay.plusDays(1).toString()), null); });
+                var fb = pool.submit(() -> { vach.await(); return postJson(urlDieuKhien("/dieu-khien/api/hop-cat/hop-cat-2/tua"), Map.of("ngay", homNay.plusDays(2).toString()), null); });
+                fa.get();
+                fb.get();
+            } finally {
+                pool.shutdownNow();
+            }
+            Integer db = jdbc.queryForObject("SELECT so_ngay_lech FROM DONG_HO_TO_CHUC WHERE to_chuc_id = ?", Integer.class, id);
+            assertThat(dongHo.homNay(id)).as("vòng " + i).isEqualTo(homNay.plusDays(2));
+            assertThat(db).as("DB khớp bộ nhớ, vòng " + i).isEqualTo(dongHo.soNgayLech(id));
+        }
+    }
 }

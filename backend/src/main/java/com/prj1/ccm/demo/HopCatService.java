@@ -27,6 +27,7 @@ import java.util.Map;
 @ConditionalOnProperty(name = "lumor.demo.bat", havingValue = "true")
 public class HopCatService {
     private static final Logger LOG = LoggerFactory.getLogger(HopCatService.class);
+    private static final long KHOA_DIEU_KHIEN = 72620261212L;
 
     public record HopCat(String ma, String ten, Long toChucId, LocalDate homNay, int soNgayLech, String tienToSdt) {
     }
@@ -121,15 +122,20 @@ public class HopCatService {
         }
         CauHinhHopCat cfg = timCauHinh(ma);
         Long toChucId = timToChucIdHoac404(ma);
-        int cu = dongHo.soNgayLech(toChucId);
-        int moi = dongHo.tuaToi(toChucId, ngay);
-        try {
-            dongHoRepo.luu(toChucId, moi);
-        } catch (RuntimeException ex) {
-            if (cu > 0) dongHo.nap(toChucId, cu);
-            else dongHo.khoiPhuc(toChucId);
-            throw ex;
-        }
+        // Cùng khoá với khôi phục: tua song song / tua lúc khôi phục không làm DB lệch bộ nhớ.
+        int moi = tx.execute(status -> {
+            jdbc.queryForObject("SELECT pg_advisory_xact_lock(" + KHOA_DIEU_KHIEN + ")", Object.class);
+            int cu = dongHo.soNgayLech(toChucId);
+            int ngayMoi = dongHo.tuaToi(toChucId, ngay);
+            try {
+                dongHoRepo.luu(toChucId, ngayMoi);
+            } catch (RuntimeException ex) {
+                if (cu > 0) dongHo.nap(toChucId, cu);
+                else dongHo.khoiPhuc(toChucId);
+                throw ex;
+            }
+            return ngayMoi;
+        });
         return new HopCat(cfg.ma(), cfg.ten(), toChucId, dongHo.homNay(toChucId), moi, cfg.tienToSdt());
     }
 
@@ -144,7 +150,7 @@ public class HopCatService {
         kiemTraMatKhau();
         String hash = hasher.hash(matKhau);
         Long moiId = tx.execute(status -> {
-            jdbc.queryForObject("SELECT pg_advisory_xact_lock(72620261212)", Object.class);
+            jdbc.queryForObject("SELECT pg_advisory_xact_lock(" + KHOA_DIEU_KHIEN + ")", Object.class);
             Long cuId = timToChucId(cfg.ma());
             int cuLech = cuId == null ? 0 : dongHo.soNgayLech(cuId);
             if (cuId != null) {
