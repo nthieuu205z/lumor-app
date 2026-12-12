@@ -4,7 +4,7 @@ Mọi lệnh chạy trên VM sau khi vào được máy (mục 5.1). Lệnh lấ
 
 ## 5.1 Vào VM và lệnh viết tắt
 
-- Máy: GCP `miniapart`, vùng asia-southeast1 (Singapore), e2-small, Ubuntu, IP tĩnh `34.87.183.201`.
+- Máy: GCP `miniapart`, vùng asia-southeast1 (Singapore), **e2-medium (2 vCPU, 4 GB)** từ 12/12/2026 (trước đó e2-small), Ubuntu, IP tĩnh `34.87.183.201`. Chi phí khoảng $30/tháng (giá tham khảo, xác nhận trên GCP Billing).
 - Cách vào: `ssh root@miniapart` (OpenSSH bằng khoá, đi qua mạng Tailscale tới `100.70.215.75`; Tailscale SSH đã tắt 11/12/2026 bằng `tailscale set --ssh=false` nên không còn bị hỏi xác nhận 12 giờ/lần). Khoá được phép nằm ở `/root/.ssh/authorized_keys`. Hoặc Google Cloud Console → Compute Engine → VM instances → nút **SSH** (dùng khi Tailscale lỗi).
 - Code ở `/opt/miniapart`.
 
@@ -222,7 +222,7 @@ gcloud compute instances list                  # lấy <vm> và <zone>
 gcloud compute instances stop <vm> --zone <zone> && gcloud compute instances set-machine-type <vm> --zone <zone> --machine-type e2-medium && gcloud compute instances start <vm> --zone <zone>
 ```
 
-Sau khi lên: SSH lại, `docker compose ls`, kiểm như 5.2 bước 5, đo RAM lại. Khi đã 4 GB có thể nới `-Xmx` và `mem_limit` trong `docker-compose.production.yml` / `docker-compose.server.yml`. Chi phí nâng máy: *(cần xác nhận trên bảng giá GCP)*.
+Sau khi lên: SSH lại, `docker compose ls`, kiểm như 5.2 bước 5, đo RAM lại. Khi đã 4 GB có thể nới `-Xmx` và `mem_limit` trong `docker-compose.production.yml` / `docker-compose.server.yml`. **Đã nâng e2-medium ngày 12/12/2026** (Chủ tịch đổi trên Console: Stop → Edit → Machine type → Save → Start). Hạ về e2-small làm ngược lại. Giá tham khảo vùng Singapore: e2-small ≈ $15/tháng, e2-medium ≈ $30/tháng.
 
 ## 5.10 DNS
 

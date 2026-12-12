@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Trạng thái: **chờ Chủ tịch duyệt** (viết 12/12/2026 trên `main` = `1662c63`).
+Trạng thái: **Đã duyệt — Chủ tịch 12/12/2026**, giao Đức thi công (xem [handoff](2026-12-12-demo-dieu-khien-handoff.md)). Viết trên `main` = `1662c63`.
 
 **Goal:** Bản demo `demo.lumor.id.vn` có 5 hộp cát (mỗi hộp = một tổ chức mẫu), mỗi hộp có đồng hồ nghiệp vụ tua tới được và nút khôi phục riêng; trang điều khiển + Postgres chỉ mở trong tailnet; prod không đổi.
 
@@ -444,7 +444,7 @@ Chạy trên `miniapart` (chỉ đọc):
 ssh root@miniapart 'free -m; swapon --show; docker stats --no-stream --format "table {{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}"; docker compose ls'
 ```
 
-Quyết định (con số em đặt): demo xin tối đa 160 + 520 + 32 = **712 MiB** `mem_limit`. Đi tiếp khi `available` (cột của `free -m`) ≥ **900 MiB** và swap đang dùng < 100 MiB. Thiếu → **DỪNG**, báo Chủ tịch con số tách từng phần (prod đang dùng bao nhiêu, demo cần bao nhiêu và vì sao) kèm hai đường: nâng `e2-medium` (tốn tiền/tháng, giá chưa tra — tra trang giá GCP lúc báo) hoặc giảm 5 → 2 hộp cát và `-Xmx256m`. Ghi số đo vào ledger.
+VM đã nâng lên **e2-medium (4 GB)** ngày 12/12/2026 (đo ngay sau khi bật lại: total 3908 MiB, available 3156 MiB). Demo xin tối đa 160 + 520 + 32 = **712 MiB** `mem_limit`. Đi tiếp khi `available` ≥ **900 MiB** và swap đang dùng < 100 MiB; thiếu thì DỪNG, báo Chủ tịch (không tự nâng máy — tốn tiền). Ghi số đo vào ledger.
 
 ### Task 5.3: Bật demo trên VM
 
@@ -534,7 +534,7 @@ Sau khi bạn Accept, em kiểm từ máy của bạn (hoặc nhờ bạn chạy
 
 ## Rủi ro
 
-- **RAM e2-small 2 GB**: tổng `mem_limit` prod + edge + demo ≈ 1720 MiB, sát ngưỡng 1740 MiB của README §3.6. Task 5.2 là cổng dừng; thiếu thì cần Chủ tịch duyệt chi nâng máy.
+- **RAM**: đã giải bằng nâng VM lên e2-medium 4 GB (12/12/2026); tổng `mem_limit` prod + edge + demo ≈ 1720 MiB, còn dư. Task 5.2 vẫn đo lại trước khi bật.
 - **Trùng số migration** với nhóm (Đức đang đẩy code lên `main`): V69/V70 có thể bị chiếm trước khi merge → đổi số lúc rebase, test lại.
 - **Bỏ sót chỗ lấy giờ ngoài 3 bộ quét**: SQL trong file `.sql` của `scripts/`, giá trị DEFAULT ở migration mới, thư viện bên thứ ba. Test quét chỉ khoá Java bytecode, SQL trong `.java` và frontend `src/`.
 - **Seeder chạy service thật** (`contracts.tao`, `payments`…) nên mọi đổi ở Lô 2 (truyền ngày tường minh) có thể làm `PresentationDemoSeederIntegrationTest`/`NapToChucMauIntegrationTest` đổi số — chạy cả hai sau mỗi task Lô 2.
