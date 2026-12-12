@@ -32,7 +32,7 @@ public class DemoGuard implements ApplicationRunner {
             throw new IllegalStateException("Không được bật lumor.demo.bat trong profile prod/production.");
         }
         Long soToChucThat = jdbc.queryForObject(
-                "SELECT count(*) FROM TO_CHUC WHERE ma <> 'demo' AND ma NOT LIKE 'hop-cat-%'",
+                "SELECT count(*) FROM TO_CHUC WHERE ma <> 'demo' AND ma !~ '^hop-cat-[1-9]$'",
                 Long.class
         );
         if (soToChucThat != null && soToChucThat > 0) {

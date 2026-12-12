@@ -97,7 +97,7 @@ public class HopCatService {
 
     public List<HopCat> danhSach() {
         Map<String, Long> toChucIds = new HashMap<>();
-        jdbc.query("SELECT id, ma FROM TO_CHUC WHERE ma LIKE 'hop-cat-%'", rs -> {
+        jdbc.query("SELECT id, ma FROM TO_CHUC WHERE ma ~ '^hop-cat-[1-9]$'", rs -> {
             toChucIds.put(rs.getString("ma"), rs.getLong("id"));
         });
         List<HopCat> kq = new ArrayList<>(danhSachCauHinh.size());

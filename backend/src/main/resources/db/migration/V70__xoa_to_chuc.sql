@@ -23,7 +23,7 @@ BEGIN
     IF v_ma IS NULL THEN
         RAISE EXCEPTION 'To chuc % khong ton tai', p_to_chuc_id;
     END IF;
-    IF v_ma <> 'mau-lumor' AND v_ma NOT LIKE 'hop-cat-%' THEN
+    IF v_ma <> 'mau-lumor' AND v_ma !~ '^hop-cat-[1-9]$' THEN
         RAISE EXCEPTION 'Tu choi xoa to chuc % (%)', p_to_chuc_id, v_ma;
     END IF;
 
