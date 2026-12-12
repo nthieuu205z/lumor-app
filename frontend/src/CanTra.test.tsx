@@ -124,4 +124,27 @@ describe('CanTra (khách thuê)', () => {
     expect(container.querySelector('[data-tra-khong-co-tk]')?.textContent).toContain('Hỏi quản lý')
     expect(container.querySelector('img[data-qr], [data-so-tai-khoan]')).toBeNull()
   })
+
+  it('payosBat=true: gọi POST payOS của tháng cũ nhất, vẽ QR payOS, không còn VietQR tĩnh hay nút "Tôi đã chuyển khoản"', async () => {
+    const yc = { id: 5, trangThai: 'CHO', soTien: '1895000.00', qrCode: '000201010212', checkoutUrl: 'https://pay.payos.vn/x', hetHanLuc: new Date(Date.now() + 1_800_000).toISOString(), tenTkNhan: 'NGUYEN VAN A', cuoi4TkNhan: '8888' }
+    const f = gia({ 'GET /api/cong/thanh-toan': { ...TT, payosBat: true }, 'POST /api/cong/hoa-don/1/payos': yc, 'GET /api/payos/yeu-cau/5': { trangThai: 'CHO' } })
+    await veTra('tat-ca', f)
+    expect(f.mock.calls.filter(([, i]) => i?.method === 'POST').map(([u]) => u)).toEqual(['/api/cong/hoa-don/1/payos'])
+    expect(container.querySelector('[data-tra-payos] img[data-qr]')?.getAttribute('src')).toMatch(/^data:image\/svg\+xml/)
+    expect(container.querySelector('[data-tra-so-tien]')?.textContent).toBe('1.895.000 ₫')
+    expect(container.querySelector('[data-tra-payos-tung-thang]')).not.toBeNull()
+    expect(container.querySelector('[data-tra-chuyen-khoan], [data-toi-da-chuyen], [data-so-tai-khoan]')).toBeNull()
+  })
+
+  it('payosBat=false hoặc thiếu → vẫn VietQR tĩnh + "Tôi đã chuyển khoản", không gọi payOS', async () => {
+    for (const tt of [{ ...TT, payosBat: false }, TT]) {
+      const f = gia({ 'GET /api/cong/thanh-toan': tt })
+      await veTra('tat-ca', f)
+      expect(container.querySelector('img[data-qr]')?.getAttribute('src')).toMatch(/^data:image\/svg\+xml/)
+      expect(container.querySelector('[data-toi-da-chuyen]')?.textContent).toBe('Tôi đã chuyển khoản')
+      expect(container.querySelector('[data-tra-payos]')).toBeNull()
+      expect(f.mock.calls.some(([u]) => String(u).includes('/payos'))).toBe(false)
+      await act(async () => root.unmount()); container.innerHTML = ''
+    }
+  })
 })

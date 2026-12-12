@@ -39,7 +39,7 @@ const MENU_BY_ROLE: Array<{
       vaiTro: 'CHU',
       tenVaiTro: 'Chủ nhà',
     },
-    menuLabels: ['Hôm nay', 'Tiền', 'Toà & phòng', 'Người thuê', 'Hợp đồng', 'Sự cố', 'Báo cáo', 'Giá dịch vụ & cài đặt', 'Thành viên', 'Lịch xem phòng', 'An toàn PCCC', 'Nhật ký'],
+    menuLabels: ['Hôm nay', 'Tiền', 'Toà & phòng', 'Người thuê', 'Hợp đồng', 'Sự cố', 'Báo cáo', 'Giá dịch vụ & cài đặt', 'Thành viên', 'Thanh toán tự động', 'Lịch xem phòng', 'An toàn PCCC', 'Nhật ký'],
   },
   {
     nguoiDung: {

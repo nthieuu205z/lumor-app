@@ -61,3 +61,8 @@ a.nt-dong:hover { text-decoration: none; background: var(--ma-paper-1); }
 .ma-app-shell[data-bottom-nav] .nt-day { bottom: calc(var(--ma-bottom-nav-height) + env(safe-area-inset-bottom, 0px)); }
 @media (min-width: 768px) { .nt-day { margin: 0; padding: 12px 0; border-top: 0; background: var(--ma-bg-page); } }
 .nt-trangthai { margin: 0; padding: 14px 16px; border-radius: 12px; background: var(--ma-paper-1); font: var(--ma-text-task-name); text-align: center; }
+
+/* payOS: QR + đếm ngược; QR hết hạn mờ đi để không ai quét nhầm. */
+.nt-qrpayos { display: grid; gap: 10px; justify-items: center; text-align: center; }
+.nt-qr-het { opacity: 0.25; }
+.nt-qrpayos a[data-qr-payos-mo] { text-decoration: underline; padding: 12px; }

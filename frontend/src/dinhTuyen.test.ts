@@ -106,4 +106,10 @@ describe('nhóm tab', () => {
     expect(nhomTabCua('QUAN_LY', '/cu-tru')).toBe('nguoi-thue')
     expect(nhomTabCua('CHU', '/thu-tien')).toBeNull() // màn Tiền tự có tab trong thẻ
   })
+  it('/thanh-toan-tu-dong chỉ Chủ mở được; QL, Thợ, Khách, QTHT không', () => {
+    expect(timTuyen('CHU', '/thanh-toan-tu-dong')).toMatchObject({ loai: 'trang', khoa: 'thanh-toan-tu-dong' })
+    expect(timTuyen('QUAN_LY', '/thanh-toan-tu-dong')).toEqual({ loai: 'khong-co-quyen', vaiTroSoHuu: ['CHU'] })
+    for (const v of ['QTHT', 'NGUOI_THUE']) expect(timTuyen(v, '/thanh-toan-tu-dong').loai).toBe('khong-co-quyen')
+    expect(timTuyen('THO', '/thanh-toan-tu-dong').loai).toBe('chuyen')
+  })
 })
