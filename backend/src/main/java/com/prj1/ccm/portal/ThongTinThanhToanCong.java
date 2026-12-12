@@ -8,6 +8,12 @@ public record ThongTinThanhToanCong(
         String tenNganHang,
         String soTaiKhoan,
         String chuTaiKhoan,
-        String noiDungMau
+        String noiDungMau,
+        /** true = tổ chức đã bật payOS (có khoá + máy chủ có khoá chủ); false = chỉ VietQR tĩnh + "Báo đã chuyển". */
+        boolean payosBat
 ) {
+    public ThongTinThanhToanCong(Long toaNhaId, String tenToaNha, String maNganHang, String tenNganHang, String soTaiKhoan,
+                                 String chuTaiKhoan, String noiDungMau) {
+        this(toaNhaId, tenToaNha, maNganHang, tenNganHang, soTaiKhoan, chuTaiKhoan, noiDungMau, false);
+    }
 }

@@ -11,7 +11,7 @@ export type KhoaTrang =
   | 'hop-dong' | 'tao-hop-dong' | 'ho-so-hop-dong'
   | 'lich-hen' | 'su-co' | 'an-toan' | 'dich-vu' | 'thong-bao'
   | 'tong-quan' | 'bao-cao' | 'bao-cao-tieu-thu' | 'bao-cao-chi-phi' | 'nhat-ky'
-  | 'thanh-vien'
+  | 'thanh-vien' | 'thanh-toan-tu-dong'
   | 'nen-tang'
   | 'viec-tho' | 'tien-cong'
   | 'can-tra' | 'lich-su-hoa-don' | 'bao-hong' | 'hop-dong-cua-toi' | 'tieu-thu-cua-toi'
@@ -57,6 +57,7 @@ const TUYEN: Tuyen[] = [
   { mau: '/bao-cao/chi-phi-bao-tri', vaiTro: ['CHU'], khoa: 'bao-cao-chi-phi' },
   { mau: '/nhat-ky-thao-tac', vaiTro: ['QTHT', 'CHU'], khoa: 'nhat-ky' },
   { mau: '/thanh-vien', vaiTro: ['CHU'], khoa: 'thanh-vien' },
+  { mau: '/thanh-toan-tu-dong', vaiTro: ['CHU'], khoa: 'thanh-toan-tu-dong' },
   { mau: '/nen-tang', vaiTro: ['QTHT'], khoa: 'nen-tang' },
   { mau: '/viec-cua-toi', vaiTro: ['THO'], khoa: 'viec-tho' },
   { mau: '/tho/chi-phi', vaiTro: ['THO'], khoa: 'tien-cong' },

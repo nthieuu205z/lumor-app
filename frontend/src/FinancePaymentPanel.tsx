@@ -1,4 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { ApiError } from './api'
+import { fetchYeuCauPayos, type YeuCauPayos } from './managementApi'
+import QrPayos from './QrPayos'
 import { Button } from './design/core/Button'
 import { Icon } from './design/core/Icon'
 import { dinhDangTien } from './design/core/format'
@@ -38,6 +41,9 @@ export default function FinancePaymentPanel({ token, hoaDonId, maHoaDon, conLai 
   const [qr, setQr] = useState<string | null>(null)
   const [copied, setCopied] = useState('')
   const [reload, setReload] = useState(0)
+  const [payosTien, setPayosTien] = useState(() => conLai.replace(/\.0+$/, ''))
+  const [payosMo, setPayosMo] = useState<string | null>(null)
+  const [payosXong, setPayosXong] = useState<string | null>(null)
   useEffect(() => {
     let active = true
     setLedger(null)
@@ -62,6 +68,17 @@ export default function FinancePaymentPanel({ token, hoaDonId, maHoaDon, conLai 
     task.then(() => setCopied(`Đã chép ${label}.`), () => undefined)
   }
 
+  const kyId = ledger?.kyId ?? null
+  const toaNhaId = ledger?.toaNhaId
+  const taoPayos = useCallback(async () => {
+    try {
+      return await financeRequest<YeuCauPayos>(token, `${invoiceUrl({ toaNhaId: toaNhaId!, kyId: kyId!, hoaDonId })}/payos`, 'POST', { soTien: payosMo })
+    } catch (cause) {
+      if (cause instanceof ApiError && (cause.ma ?? cause.message) === 'PAYOS_CHUA_CAU_HINH') throw new Error('Tổ chức chưa bật payOS. Dùng mã QR chuyển khoản ở trên.')
+      throw cause
+    }
+  }, [token, toaNhaId, kyId, hoaDonId, payosMo])
+  const hoiPayos = useCallback((id: number) => fetchYeuCauPayos(token, id), [token])
   const lap = { display: 'grid', gap: 12 } as const
   const canCollect = trangThai !== 'NHAP' && trangThai !== 'DA_HUY'
   const coCauHinhTk = taiKhoanNhan !== undefined
@@ -112,6 +129,18 @@ export default function FinancePaymentPanel({ token, hoaDonId, maHoaDon, conLai 
         const link = await financeRequest<{ url: string }>(token, `${invoiceUrl({ toaNhaId: ledger.toaNhaId, kyId: ledger.kyId!, hoaDonId })}/ma-qr-chuyen-khoan`)
         setQr(link.url)
       })}>Tạo mã QR chuyển khoản</Button> : null}
+
+      {kyId !== null && canCollect ? <div className="card-sunken" data-payos style={{ display: 'grid', gap: 10 }}>
+        <strong style={{ fontSize: 14 }}>QR payOS · tự ghi thu khi tiền về</strong>
+        {payosMo === null ? <>
+          <label className="field"><span className="label">Số tiền trên QR (đồng)</span><input className="input" aria-label="Số tiền QR payOS" inputMode="numeric" value={payosTien} onChange={(event) => setPayosTien(event.target.value)} style={{ fontVariantNumeric: 'tabular-nums' }} /></label>
+          <Button variant="secondary" blocked={busy || !/^[1-9]\d{0,12}$/.test(payosTien)} blockedReason={busy ? 'Đang xử lý giao dịch.' : 'Nhập số đồng nguyên lớn hơn 0, tối đa bằng số còn nợ.'} onClick={() => { setPayosXong(null); setPayosMo(payosTien) }}>QR payOS</Button>
+        </> : <>
+          <QrPayos taoYeuCau={taoPayos} layTinhTrang={hoiPayos} onDaNhan={(t) => { setPayosMo(null); setPayosXong(`payOS: đã nhận ${dinhDangTien(t.daNhan)} đ · Còn nợ ${dinhDangTien(t.conNo)} đ.`); setReload((v) => v + 1); onChanged?.() }} />
+          <Button variant="text" size="sm" onClick={() => setPayosMo(null)}>Đóng mã QR</Button>
+        </>}
+      </div> : null}
+      {payosXong ? <div role="status" className="alert alert-success" data-payos-xong><Icon name="check-circle" /> {payosXong}</div> : null}
 
       {qr ? <figure className="card-sunken" style={{ margin: 0, textAlign: 'center' }}>
         <img src={qr} alt="Mã QR chuyển khoản cho hoá đơn đang chọn" style={{ maxWidth: '100%', width: 280, height: 'auto', background: 'var(--ma-bg-card)', border: '1px solid var(--ma-border-default)' }} />

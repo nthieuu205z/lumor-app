@@ -186,6 +186,12 @@ class XoaToChucIntegrationTest {
 
         jdbc.update("INSERT INTO MA_THAM_GIA(to_chuc_id, ma_hash, ma_cuoi, vai_tro, tao_boi_id, can_duyet, so_lan_toi_da, het_han, email_rang_buoc) VALUES (?, ?, 'ABCD', 'THO', ?, FALSE, 1, now() + interval '1 day', ?)",
                 toChuc, ("mtg" + ma + "x".repeat(64)).substring(0, 64), ql, "tho-" + ma + "@example.com");
+        // payOS (V69): cấu hình + yêu cầu + giao dịch webhook trỏ tới hoá đơn/thanh toán của tổ chức
+        jdbc.update("INSERT INTO CAU_HINH_PAYOS(to_chuc_id, client_id_mh, api_key_mh, checksum_key_mh, client_id_bam, cuoi4_client, cuoi4_api, cuoi4_checksum, ma_webhook, cap_nhat_boi) VALUES (?, decode('01','hex'), decode('02','hex'), decode('03','hex'), ?, 'cccc', 'aaaa', 'kkkk', ?, ?)",
+                toChuc, ("b" + ma + "0".repeat(64)).substring(0, 64), ("w" + ma + "0".repeat(43)).substring(0, 43), ql);
+        long yeuCauPayos = jdbc.queryForObject("INSERT INTO YEU_CAU_THANH_TOAN_PAYOS(order_code, to_chuc_id, hoa_don_id, so_tien, payment_link_id, chuoi_emv, checkout_url, het_han_luc, nguoi_tao_id) VALUES (nextval('seq_payos_order_code'), ?, ?, 1000, 'pl', 'emv', 'https://x', now() + interval '1 hour', ?) RETURNING id", Long.class, toChuc, hoaDon, ql);
+        long thanhToanId = jdbc.queryForObject("SELECT id FROM THANH_TOAN WHERE hoa_don_id = ? LIMIT 1", Long.class, hoaDon);
+        jdbc.update("INSERT INTO PAYOS_GIAO_DICH(to_chuc_id, ma_giao_dich, yeu_cau_id, nguon, ket_qua, thanh_toan_id, du_lieu) VALUES (?, ?, ?, 'WEBHOOK', 'DA_GHI', ?, '{}'::jsonb)", toChuc, "gd-" + ma, yeuCauPayos, thanhToanId);
         jdbc.update("INSERT INTO DONG_HO_TO_CHUC(to_chuc_id, so_ngay_lech) VALUES (?, 5)", toChuc);
         jdbc.update("INSERT INTO NHAT_KY_THAO_TAC(to_chuc_id, nguoi_dung_id, toa_nha_id, phong_id, dich_vu_id, hanh_dong, doi_tuong) VALUES (?, ?, ?, ?, ?, 'TEST', 'PHONG')",
                 toChuc, ql, toa, phong, dv);

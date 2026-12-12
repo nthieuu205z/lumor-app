@@ -91,6 +91,12 @@ public class ThongBaoRepository {
         return updated == 0 ? Optional.empty() : findByMaThamChieu(maThamChieu);
     }
 
+    public List<Long> findChuIdTheoToChuc(Long toChucId) {
+        return jdbcTemplate.queryForList(
+                "SELECT id FROM NGUOI_DUNG WHERE to_chuc_id = ? AND vai_tro = 'CHU' AND trang_thai = 'HOAT_DONG' ORDER BY id",
+                Long.class, toChucId);
+    }
+
     public List<Long> findNguoiQuanLyIdTheoToa(Long toaNhaId) {
         return jdbcTemplate.queryForList(
                 """

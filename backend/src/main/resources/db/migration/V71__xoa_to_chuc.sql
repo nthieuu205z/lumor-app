@@ -65,6 +65,9 @@ BEGIN
        OR (doi_tuong_loai = 'THONG_BAO_CHUNG' AND doi_tuong_id = ANY(v_tbc_ids));
 
     -- Nhắc tiền, chuyển khoản, thanh toán, hoá đơn
+    -- payOS (V69): giao dịch tham chiếu yêu cầu + thanh toán, yêu cầu tham chiếu hoá đơn
+    DELETE FROM PAYOS_GIAO_DICH WHERE to_chuc_id = p_to_chuc_id;
+    DELETE FROM YEU_CAU_THANH_TOAN_PAYOS WHERE to_chuc_id = p_to_chuc_id;
     DELETE FROM NHAT_KY_NHAC_TIEN WHERE hoa_don_id = ANY(v_hoa_don_ids);
     DELETE FROM NHAC_TIEN_MOC WHERE hoa_don_id = ANY(v_hoa_don_ids);
     DELETE FROM BAO_DA_CHUYEN WHERE hoa_don_id = ANY(v_hoa_don_ids);
@@ -141,6 +144,7 @@ BEGIN
     DELETE FROM THEO_DOI_DANG_NHAP WHERE so_dien_thoai_key = ANY(v_login_keys);
 
     UPDATE NGUOI_DUNG SET moi_boi_id = NULL WHERE moi_boi_id = ANY(v_nguoi_dung_ids) OR to_chuc_id = p_to_chuc_id;
+    DELETE FROM CAU_HINH_PAYOS WHERE to_chuc_id = p_to_chuc_id;
     DELETE FROM NGUOI_DUNG WHERE to_chuc_id = p_to_chuc_id;
     DELETE FROM NGUOI_THUE WHERE to_chuc_id = p_to_chuc_id;
     DELETE FROM TAI_KHOAN WHERE id = ANY(v_tai_khoan_ids);
@@ -150,5 +154,5 @@ BEGIN
 END;
 $$;
 
--- Quyền EXECUTE chỉ cấp ở DB demo qua deploy/demo/user-chi-doc.sql (không cấp ở đây vì V70 cũng chạy trên prod).
+-- Quyền EXECUTE chỉ cấp ở DB demo qua deploy/demo/user-chi-doc.sql (không cấp ở đây vì V71 cũng chạy trên prod).
 REVOKE ALL ON FUNCTION xoa_to_chuc(BIGINT) FROM PUBLIC;
