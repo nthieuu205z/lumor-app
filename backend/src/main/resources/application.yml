@@ -34,3 +34,7 @@ app:
     secret: ${ARDO_TURNSTILE_SECRET:}
   toa-nha:
     canh-bao-tieu-thu-nguong: ${METER_ANOMALY_WARNING_THRESHOLD:1.50}
+
+lumor:
+  demo:
+    bat: ${LUMOR_DEMO_BAT:false}
