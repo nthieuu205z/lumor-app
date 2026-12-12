@@ -25,6 +25,7 @@ public class AuthWebConfig implements WebMvcConfigurer {
                         "/api/auth/quen-mat-khau",
                         "/api/auth/dat-lai-mat-khau",
                         "/api/public/**",
+                        "/api/payos/webhook/*",
                         "/api/toa-nha/*/ky-thanh-toan/*/hoa-don/*/ma-qr-chuyen-khoan/xem",
                         "/error"
                 );

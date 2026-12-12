@@ -1,0 +1,150 @@
+package com.prj1.ccm.payos;
+
+import com.prj1.ccm.billing.ThanhToanService;
+import com.prj1.ccm.thongbao.ThongBaoService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.text.NumberFormat;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.HexFormat;
+import java.util.Locale;
+
+/**
+ * Lõi ghi nhận tiền payOS về, dùng chung cho webhook và đối soát bù. Tiền luôn đi qua {@link ThanhToanService#ghiNhanTuPayos}
+ * (không có đường ghi thứ hai). Mỗi giao dịch xử lý trong một transaction, xếp hàng theo dòng yêu cầu (FOR UPDATE).
+ */
+@Service
+public class PayosXuLyService {
+    private static final Logger LOG = LoggerFactory.getLogger(PayosXuLyService.class);
+
+    /** Một giao dịch tiền về, đã qua chữ ký (webhook) hoặc lấy thẳng từ payOS (đối soát). */
+    record GiaoDich(long orderCode, String paymentLinkId, BigDecimal amount, String reference, String thoiDiem, JsonNode duLieu) {
+    }
+
+    private final PayosRepository repo;
+    private final PayosMaHoaKhoa maHoa;
+    private final CauHinhPayosService cauHinh;
+    private final ThanhToanService thanhToanService;
+    private final ThongBaoService thongBaoService;
+    private final ObjectMapper json;
+    private final Clock clock;
+
+    PayosXuLyService(PayosRepository repo, PayosMaHoaKhoa maHoa, CauHinhPayosService cauHinh, ThanhToanService thanhToanService,
+                     ThongBaoService thongBaoService, ObjectMapper json, Clock clock) {
+        this.repo = repo;
+        this.maHoa = maHoa;
+        this.cauHinh = cauHinh;
+        this.thanhToanService = thanhToanService;
+        this.thongBaoService = thongBaoService;
+        this.json = json;
+        this.clock = clock;
+    }
+
+    /** @return mã HTTP trả payOS: 200 đã nhận, 401 chữ ký sai (không nói lý do), 404 mã webhook lạ, 503 máy chủ thiếu khoá chủ. */
+    @Transactional
+    public int nhanWebhook(String maWebhook, String than, String ip) {
+        if (maWebhook == null || maWebhook.length() > 43) return 404;
+        var ch = repo.timTheoMaWebhook(maWebhook);
+        if (ch.isEmpty()) return 404;
+        if (!maHoa.sanSang()) return 503;
+        JsonNode goc;
+        try {
+            goc = json.readTree(than == null ? "" : than);
+        } catch (RuntimeException e) {
+            goc = null;
+        }
+        JsonNode data = goc == null ? null : goc.path("data");
+        String chuKy = goc == null ? null : goc.path("signature").asString(null);
+        if (!PayosChuKy.webhookHopLe(cauHinh.khoa(ch.get()).checksumKey(), data, chuKy)) {
+            LOG.warn("payOS webhook chu ky sai to_chuc={} ip={}", ch.get().toChucId(), ip);
+            return 401;
+        }
+        long toChuc = ch.get().toChucId();
+        repo.datWebhookXacNhan(toChuc); // chữ ký đúng = payOS tới được Lumor và checksum key đúng
+        BigDecimal amount = data.path("amount").decimalValue();
+        String reference = data.path("reference").asString("");
+        long orderCode = data.path("orderCode").asLong(-1);
+        String thoiDiem = data.path("transactionDateTime").asString(null);
+        if (!"00".equals(data.path("code").asString("")) || amount.signum() <= 0) {
+            ghiBoQua(toChuc, new GiaoDich(orderCode, null, amount, reference, thoiDiem, data), "WEBHOOK");
+            return 200;
+        }
+        ghi(toChuc, new GiaoDich(orderCode, data.path("paymentLinkId").asString(null), amount, reference, thoiDiem, data), "WEBHOOK");
+        return 200;
+    }
+
+    /** Một giao dịch lấy từ payOS lúc đối soát. */
+    @Transactional
+    public void ghiTuDoiSoat(long toChucId, GiaoDich g) {
+        ghi(toChucId, g, "DOI_SOAT");
+    }
+
+    /** payOS báo đã thu tiền nhưng không tách được giao dịch: không im lặng, chuyển CẦN XỬ LÝ và báo Chủ/QL. */
+    @Transactional
+    public void canXuLyKhongTachDuoc(long yeuCauId, BigDecimal amountPaid) {
+        var yc = repo.timYeuCau(yeuCauId).orElse(null);
+        if (yc == null || !"CHO".equals(yc.trangThai())) return;
+        repo.datTrangThai(yc.id(), "CAN_XU_LY");
+        var hd = repo.timHoaDon(yc.hoaDonId()).orElseThrow();
+        thongBaoService.taoKhiPayosCanXuLy(hd.id(), hd.toaNhaId(), hd.toChucId(),
+                "payOS báo đã nhận %s đ cho hoá đơn %s (phòng %s) nhưng Lumor không tách được giao dịch — xử lý tay."
+                        .formatted(tien(amountPaid), hd.maHoaDon(), hd.soPhong()));
+    }
+
+    private void ghi(long toChucId, GiaoDich g, String nguon) {
+        String ma = g.reference() == null || g.reference().isBlank() ? bam(g.orderCode() + "|" + g.amount().toPlainString() + "|" + g.thoiDiem()) : g.reference();
+        var yc = repo.khoaYeuCau(toChucId, g.orderCode()).filter(y -> y.paymentLinkId().equals(g.paymentLinkId()));
+        if (repo.daCoGiaoDich(toChucId, ma)) return; // idempotent: payOS gửi lặp / webhook và đối soát cùng giao dịch
+        if (yc.isEmpty()) { // webhook mẫu của confirm-webhook, hoặc orderCode của tổ chức khác
+            repo.themGiaoDich(toChucId, ma, null, g.orderCode(), g.amount(), g.thoiDiem(), nguon, "BO_QUA", null, g.duLieu().toString());
+            return;
+        }
+        var y = yc.get();
+        var hd = repo.timHoaDon(y.hoaDonId()).orElseThrow();
+        var ket = thanhToanService.ghiNhanTuPayos(y.hoaDonId(), g.amount(), LocalDate.now(clock), y.nguoiTaoId());
+        if (ket.tuChoi() != null) {
+            repo.themGiaoDich(toChucId, ma, y.id(), g.orderCode(), g.amount(), g.thoiDiem(), nguon, "CAN_XU_LY", null, g.duLieu().toString());
+            repo.datTrangThai(y.id(), "CAN_XU_LY");
+            String lyDo = ThanhToanService.KetQuaGhiNhanPayos.HOA_DON_DA_HUY.equals(ket.tuChoi()) ? "đã huỷ" : "đã quyết toán";
+            thongBaoService.taoKhiPayosCanXuLy(hd.id(), hd.toaNhaId(), hd.toChucId(),
+                    "Tiền đã về nhưng hoá đơn %s (phòng %s) %s: %s đ đang chờ — xử lý tay (mã giao dịch %s)."
+                            .formatted(hd.maHoaDon(), hd.soPhong(), lyDo, tien(g.amount()), ma));
+            return;
+        }
+        var tt = ket.thanhToan();
+        repo.themGiaoDich(toChucId, ma, y.id(), g.orderCode(), g.amount(), g.thoiDiem(), nguon, "DA_GHI", tt.thanhToanId(), g.duLieu().toString());
+        repo.datTrangThai(y.id(), repo.daNhan(y.id()).compareTo(y.soTien()) >= 0 ? "DA_NHAN" : "DA_NHAN_MOT_PHAN");
+        BigDecimal daThuSau = new BigDecimal(tt.daThu()), tong = new BigDecimal(tt.tongTien());
+        BigDecimal thua = daThuSau.subtract(tong).max(BigDecimal.ZERO).subtract(daThuSau.subtract(g.amount()).subtract(tong).max(BigDecimal.ZERO));
+        String noiDung = "Phòng %s đã trả %s đ cho hoá đơn %s qua payOS".formatted(hd.soPhong(), tien(g.amount()), hd.maHoaDon())
+                + (thua.signum() > 0 ? " (thừa %s đ, đã thành số dư)".formatted(tien(thua)) : "");
+        thongBaoService.taoKhiPayosDaNhan(hd.id(), hd.toaNhaId(), hd.toChucId(), noiDung);
+    }
+
+    private void ghiBoQua(long toChucId, GiaoDich g, String nguon) {
+        String ma = g.reference() == null || g.reference().isBlank() ? bam(g.orderCode() + "|" + g.amount().toPlainString() + "|" + g.thoiDiem()) : g.reference();
+        repo.themGiaoDich(toChucId, ma, null, g.orderCode(), g.amount(), g.thoiDiem(), nguon, "BO_QUA", null, g.duLieu().toString());
+    }
+
+    private static String tien(BigDecimal v) {
+        return NumberFormat.getIntegerInstance(Locale.of("vi", "VN")).format(v);
+    }
+
+    private static String bam(String s) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

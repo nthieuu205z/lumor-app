@@ -87,6 +87,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
         dangKyNhom("dat-lich-hen", "POST", "/api/public/dat-lich-hen", true, Luat.moi(Khoa.IP, 10, gio)); // spec §9; S5 chưa có filter nên để S3 đăng ký
         dangKyNhom("tham-gia", "POST", "/api/tham-gia/**", Luat.moi(Khoa.IP, 30, gio));
         dangKyNhom("thanh-vien-moi", "POST", "/api/thanh-vien/moi", Luat.moi(Khoa.TO_CHUC, 30, gio));
+        dangKyNhom("payos-webhook", "POST", "/api/payos/webhook/**", Luat.moi(Khoa.IP, 120, phut));
+        dangKyNhom("payos-kiem-tra", "POST", "/api/payos/cau-hinh/kiem-tra", Luat.moi(Khoa.TO_CHUC, 10, gio));
+        dangKyNhom("payos-tao-qr-khach", "POST", "/api/cong/hoa-don/*/payos", Luat.moi(Khoa.TAI_KHOAN, 20, gio));
+        dangKyNhom("payos-tao-qr-nhan-vien", "POST", "/api/toa-nha/*/ky-thanh-toan/*/hoa-don/*/payos", Luat.moi(Khoa.TAI_KHOAN, 20, gio));
     }
 
     public void dangKyNhom(String ten, String method, String mauDuongDan, Luat... luat) {
@@ -176,7 +180,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     /** X-Forwarded-For chỉ được tin khi request tới từ proxy nội bộ (Caddy/nginx); lấy địa chỉ công cộng bên phải nhất. */
-    static String diaChiIp(HttpServletRequest request) {
+    public static String diaChiIp(HttpServletRequest request) {
         String remote = request.getRemoteAddr();
         String xff = request.getHeader("X-Forwarded-For");
         if (xff == null || xff.isBlank() || !noiBo(remote)) return remote;

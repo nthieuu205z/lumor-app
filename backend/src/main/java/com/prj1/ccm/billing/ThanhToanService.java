@@ -70,6 +70,43 @@ public class ThanhToanService {
         ThanhToanRepository.HoaDonThanhToan hoaDon = thanhToanRepository
                 .timHoaDon(toaNhaId, kyId, hoaDonId, true)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return ghiNhanTrenHoaDon(hoaDon, hopLe, nguoiDung.id(), nguoiDung.id(), "GHI_NHAN_THANH_TOAN");
+    }
+
+    /** Kết quả ghi thu payOS: {@code tuChoi} khác null = không ghi (hoá đơn không còn nhận tiền), giao dịch chờ xử lý tay. */
+    public record KetQuaGhiNhanPayos(ThongTinThanhToan thanhToan, String tuChoi) {
+        public static final String HOA_DON_DA_HUY = "HOA_DON_DA_HUY";
+        public static final String HOA_DON_DA_QUYET_TOAN = "HOA_DON_DA_QUYET_TOAN";
+    }
+
+    /**
+     * Ghi thu cho tiền payOS đã về: cùng sổ THANH_TOAN, cùng luật trạng thái và số dư với {@link #ghiNhan}, nhưng không có người thu
+     * (nguoi_thu_id NULL) và trả {@code tuChoi} thay vì ném lỗi khi hoá đơn đã huỷ để không làm hỏng transaction của webhook.
+     * Chạy trong transaction của người gọi.
+     */
+    @Transactional
+    public KetQuaGhiNhanPayos ghiNhanTuPayos(Long hoaDonId, BigDecimal soTien, LocalDate ngayThu, Long nguoiTaoYeuCauId) {
+        YeuCauThanhToan hopLe = chuanHoa(new YeuCauThanhToan(soTien, HinhThucThanhToan.CHUYEN_KHOAN, ngayThu, true));
+        ThanhToanRepository.HoaDonThanhToan hoaDon = thanhToanRepository.timHoaDonTheoId(hoaDonId, true)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        TrangThaiHoaDon truoc = tinhTrangThai(hoaDon, tongDaiSo(hoaDonId));
+        if (truoc == TrangThaiHoaDon.NHAP || truoc == TrangThaiHoaDon.DA_HUY) {
+            return new KetQuaGhiNhanPayos(null, KetQuaGhiNhanPayos.HOA_DON_DA_HUY);
+        }
+        if (truoc == TrangThaiHoaDon.DA_THANH_TOAN && thanhToanRepository.coThanhToanQuyetToan(hoaDonId)) {
+            return new KetQuaGhiNhanPayos(null, KetQuaGhiNhanPayos.HOA_DON_DA_QUYET_TOAN);
+        }
+        return new KetQuaGhiNhanPayos(ghiNhanTrenHoaDon(hoaDon, hopLe, null, nguoiTaoYeuCauId, "GHI_NHAN_THANH_TOAN_PAYOS"), null);
+    }
+
+    /** Phần chung sau khi đã kiểm quyền và khoá hoá đơn; ném CONFLICT khi hoá đơn không nhận được tiền. */
+    private ThongTinThanhToan ghiNhanTrenHoaDon(
+            ThanhToanRepository.HoaDonThanhToan hoaDon,
+            YeuCauThanhToan hopLe,
+            Long nguoiThuId,
+            Long nguoiNhatKyId,
+            String hanhDong
+    ) {
         BigDecimal daThuTruoc = tongDaiSo(hoaDon.hoaDonId());
         TrangThaiHoaDon trangThaiTruoc = tinhTrangThai(hoaDon, daThuTruoc);
         if (trangThaiTruoc == TrangThaiHoaDon.NHAP) {
@@ -90,7 +127,7 @@ public class ThanhToanService {
                         hopLe.soTien(),
                         hopLe.hinhThuc(),
                         hopLe.ngayThu(),
-                        nguoiDung.id()
+                        nguoiThuId
                 )
         );
         BigDecimal daThu = tongDaiSo(hoaDon.hoaDonId());
@@ -112,8 +149,8 @@ public class ThanhToanService {
             );
         }
         nhatKyThaoTacRepository.ghi(
-                nguoiDung.id(),
-                "GHI_NHAN_THANH_TOAN",
+                nguoiNhatKyId,
+                hanhDong,
                 "HOA_DON:" + hoaDon.hoaDonId(),
                 trangThaiTruoc.name() + ":" + daThuTruoc.toPlainString(),
                 trangThaiMoi.name() + ":" + daThu.toPlainString(),
