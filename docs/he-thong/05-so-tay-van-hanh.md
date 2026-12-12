@@ -373,3 +373,35 @@ docker exec ardo-prod-postgres-1 psql -U miniapart -d miniapart -tAc "select (se
 ```
 
 Quay lại demo cũ (nếu cần): `$DEMO up -d` (volume còn), rồi đổi lại khối `demo.{$SITE_ADDRESS}` trong `deploy/Caddyfile` thành `import chung` + `import web demo-web`.
+
+## 5.15 Bản demo điều khiển thời gian (`demo.lumor.id.vn`, từ 13/12/2026)
+
+Spec: [`docs/specs/2026-12-12-demo-dieu-khien.md`](../specs/2026-12-12-demo-dieu-khien.md). Bản demo là project riêng `lumor-demo` (DB `lumor_demo`, volume `lumor-demo_*`), có **5 hộp cát** (`hop-cat-1`…`5` = Hiếu, Đức, Bạn 3, Bạn 4, Thuyết trình). Mỗi hộp là một tổ chức mẫu có đồng hồ nghiệp vụ riêng, tua tới và khôi phục độc lập. Đăng nhập/OTP/rate limit luôn theo giờ thật. Prod không đổi (cờ `LUMOR_DEMO_BAT` chỉ bật ở project demo; bật trên prod thì backend từ chối khởi động).
+
+| Gì | Ở đâu | Ai vào được |
+|---|---|---|
+| App demo | `https://demo.lumor.id.vn` | công khai |
+| Trang điều khiển | `http://miniapart:8081/dieu-khien` (phải dùng **tên máy**, gõ IP thì `tailscale serve` trả 404) | chỉ tailnet / máy được Share |
+| DB demo chỉ đọc | `100.70.215.75:5433`, db `lumor_demo`, user `lumor_doc` (không đọc được cột mật khẩu/hash; xem bảng có cột ẩn qua schema `xem`) | chỉ tailnet / máy được Share |
+| Tài khoản + mật khẩu | `/root/lumor-demo-tai-khoan.txt` trên VM (`chmod 600`). SĐT hộp k: nhân viên `098k00xxxx`, người thuê `098k1xxxxx` | — |
+
+Từ internet: `https://demo.lumor.id.vn/dieu-khien*` → 404 (Caddy), cổng 8081/18081/5433/15432 bị chặn. API điều khiển cần header `X-Dieu-Khien: 1` (thiếu → 403).
+
+```sh
+cd /opt/miniapart
+DEMO2="docker compose -p lumor-demo --env-file .env.demo -f docker-compose.yml -f docker-compose.demo-dieu-khien.yml"
+$DEMO2 ps                          # 3 container healthy
+$DEMO2 up -d --build               # sau git pull có code mới
+docker exec -i lumor-demo-postgres-1 psql -q -U miniapart -d lumor_demo -v ON_ERROR_STOP=1 < deploy/demo/user-chi-doc.sql   # BẮT BUỘC chạy lại sau deploy có migration (bảng mới mới hiện cho lumor_doc; cấp quyền gọi xoa_to_chuc cho nút Khôi phục)
+tailscale serve status             # 8081 -> 127.0.0.1:18081, tcp 5433 -> 127.0.0.1:15432
+```
+
+- **Thêm/bớt/đổi tên hộp cát:** sửa `LUMOR_DEMO_TEN_HOP_CAT` trong `.env.demo` (tối đa 9 tên, cách nhau dấu phẩy) rồi `$DEMO2 up -d backend`. Hộp chưa có thì được nạp lúc khởi động.
+- **Khôi phục hộp:** nút trên trang điều khiển. Xoá dữ liệu hộp đó rồi nạp lại mẫu + đưa ngày về thật; ai đang đăng nhập hộp đó bị văng (401). File ảnh do người dùng tải lên hộp cũ vẫn nằm trên volume.
+- **Đổi mật khẩu chung:** sửa `LUMOR_DEMO_MAT_KHAU` trong `.env.demo` rồi khôi phục từng hộp (mật khẩu chỉ áp khi nạp).
+- **Caddyfile là bind-mount một file:** sau `git pull` có đổi `deploy/Caddyfile` thì `caddy reload` KHÔNG đủ, phải `$EDGE up -d --force-recreate` (prod gián đoạn vài giây).
+- **Tắt demo:** `$DEMO2 down` (giữ volume) + `tailscale serve reset`; muốn `demo.` chuyển về trang chính thì đổi lại khối `demo.{$SITE_ADDRESS}` trong Caddyfile thành `redir`.
+- **Share cho bạn trong nhóm:** https://login.tailscale.com/admin/machines → máy `miniapart` → `…` → **Share…** → email Tailscale của bạn. Người được Share nhìn thấy MỌI cổng tailnet của `miniapart` — kể cả cổng DB prod nếu đang mở (`ardo-db-tailnet`, 5432); xử lý cổng đó trước khi Share.
+
+Nghiệm thu lần bật 13/12/2026: tua `hop-cat-1` tới 25/12 → hộp 2 vẫn 13/12; tua lùi → 400; QL hộp 1 đăng nhập, `/api/auth/me` trả `soNgayLech=12`; chạy định kỳ 22 thành công/0 lỗi; khôi phục → về 13/12, token cũ 401. `lumor_doc` đọc được `to_chuc` (5), `hoa_don` (1230); đọc `tai_khoan.mat_khau_hash` / `DELETE` → permission denied; db `miniapart` không tồn tại trên cổng 5433. RAM sau khi bật: còn ~2,5 GB.
+

@@ -3,7 +3,7 @@
 | Tên | Project compose | DB | Env | Vào từ |
 |---|---|---|---|---|
 | **prod** `lumor.id.vn` | `ardo-prod` (`docker-compose.yml` + `docker-compose.production.yml`) | `miniapart` (volume riêng + ảnh riêng) | `.env.prod` | Caddy → `prod-web` |
-| **demo** `demo.lumor.id.vn` | `miniapart-prj1demo` (giữ tên cũ để giữ DB `miniapart_demo_prj1` + ảnh) (`docker-compose.demo.yml` + `docker-compose.server.yml`) | `miniapart_demo_prj1` | `.env.server` | Caddy → `demo-web` |
+| **demo** `demo.lumor.id.vn` (từ 13/12/2026) | `lumor-demo` (`docker-compose.yml` + `docker-compose.demo-dieu-khien.yml`) — 5 hộp cát tua thời gian, xem sổ tay 5.15. Project cũ `miniapart-prj1demo` đã tắt, giữ volume | `lumor_demo` | `.env.demo` | Caddy → `lumor-demo-web`; `/dieu-khien*` 404 |
 | **Caddy** (một container) | `ardo-edge` (`deploy/docker-compose.edge.yml`) | — | `.env.server` (chỉ lấy `SITE_ADDRESS`) | `www.lumor.id.vn` → 301 `lumor.id.vn` |
 
 Ba project nối với nhau bằng mạng ngoài `ardo_edge`. Secret của prod và demo là hai bộ khác nhau (`.env.prod`, `.env.server`, `chmod 600`, không commit; mẫu: `.env.server.example`).
