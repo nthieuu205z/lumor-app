@@ -324,4 +324,30 @@ describe('ThuTien', () => {
     expect(container.querySelector('.ma-chandinh .btn-primary')!.textContent).toBe('Ghi thu tiền')
     expect(container.querySelectorAll('.btn-primary')).toHaveLength(1)
   })
+
+  it('chuyển sang hình thức Chuyển khoản trong ngăn Ghi thu hiện tài khoản nhận và mã QR động của toà', async () => {
+    const gocFetch = globalThis.fetch
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === '/api/toa-nha') return json([{ id: 3, ten: 'An Nhiên', maNganHang: '970422', tkNganHang: '000000000101' }])
+      return gocFetch(input, init)
+    }))
+    await mount()
+    await bam(nutTheoNhan('Ghi thu Nguyễn Quang Huy'))
+    const select = ngan()!.querySelectorAll('select')[1] as HTMLSelectElement
+    await act(async () => { select.value = 'CHUYEN_KHOAN'; select.dispatchEvent(new Event('change', { bubbles: true })) })
+    const box = ngan()!.querySelector('[data-thu-chuyen-khoan]')!
+    expect(box.textContent).toContain('MB Bank · BIN 970422 · STK 000000000101')
+    expect(box.textContent).toContain('HD-1 HD-2 HD-6')
+    await vi.waitFor(() => expect(ngan()!.querySelector('img[data-thu-qr]')?.getAttribute('src')).toMatch(/^data:image\/svg\+xml/))
+  })
+
+  it('chọn Chuyển khoản khi toà chưa cấu hình đủ BIN/STK sẽ dẫn tới hồ sơ toà', async () => {
+    await mount()
+    await bam(nutTheoNhan('Ghi thu Nguyễn Quang Huy'))
+    const selects = ngan()!.querySelectorAll('select')
+    const select = selects[selects.length - 1] as HTMLSelectElement
+    await act(async () => { select.value = 'CHUYEN_KHOAN'; select.dispatchEvent(new Event('change', { bubbles: true })) })
+    const link = ngan()!.querySelector('[data-thu-chuyen-khoan] a')
+    expect(link?.getAttribute('href')).toBe('/toa-nha/3')
+  })
 })

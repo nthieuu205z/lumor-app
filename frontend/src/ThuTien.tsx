@@ -1,7 +1,8 @@
+import QRCode from 'qrcode'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import './ThuTien.css'
-import { fetchChiSoDichVu, fetchCongNoBaoCao, fetchHoaDonCongNoChiTiet, fetchHoaDonQuanLy, fetchHopDongQuanLy, fetchKyThanhToan, type ThongTinGhiChiSo, type ThongTinHoaDonQuanLy, type ThongTinHopDong, type ThongTinKyThanhToan } from './api'
+import { fetchChiSoDichVu, fetchCongNoBaoCao, fetchHoaDonCongNoChiTiet, fetchHoaDonQuanLy, fetchHopDongQuanLy, fetchKyThanhToan, type ThongTinGhiChiSo, type ThongTinHoaDonQuanLy, type ThongTinHopDong, type ThongTinKyThanhToan, type ThongTinToaNha } from './api'
 import { Button } from './design/core/Button'
 import { dinhDangNgayIso, dinhDangTien } from './design/core/format'
 import { Icon } from './design/core/Icon'
@@ -24,6 +25,8 @@ import { today, useBuildings } from './ManagementShared'
 import { demBoLoc, hangTong, locNo, nhomNo, tuCongNo, tuHoaDonQuanLy, type BoLocNo, type DongNo, type NhomNo } from './nhomNoTheoNguoi'
 import { chuanSdt, docSoTien, ghiThuLanLuot, nhanThang, phanBoThu } from './tienTheoNguoi'
 import { ngoaiProvider, useToaDangChon } from './toaDangChon'
+import { taiKhoanNhanHopLe, timNganHangTheoBin } from './nganHangVn'
+import { taoChuoiVietQr } from './vietQr'
 
 type Props = { token: string; mobile?: boolean; vaiTro?: string }
 type Tab = 'can-thu' | 'da-thu' | 'hoa-don' | 'coc'
@@ -255,9 +258,9 @@ export default function ThuTien({ token, mobile = false, vaiTro }: Props) {
           </>}
     </section>
     {mobile && tab === 'can-thu' ? <ChanDinh>{nutGhiThu}</ChanDinh> : null}
-    {nhomNgan ? <GhiThuNgan key={nhomNgan.khoa} token={token} nhom={nhomNgan} dsNguoi={nhom} doiNguoi={setNganThu} onDong={dongNgan} taiLai={taiLai}
+    {nhomNgan ? <GhiThuNgan key={nhomNgan.khoa} token={token} nhom={nhomNgan} buildings={buildings} dsNguoi={nhom} doiNguoi={setNganThu} onDong={dongNgan} taiLai={taiLai}
       onXong={(tinNhan) => { dongNgan(); taiLai(); setThongBao(tinNhan) }} /> : null}
-    {hoaDonRieng !== null ? <NganGhiNhan token={token} laChu={laChu} tho={du?.hd ?? []} hoaDonId={hoaDonRieng} onDong={dongNgan} onDaGhi={() => { dongNgan(); taiLai(); setThongBao('Đã ghi nhận giao dịch thu tiền.') }} /> : null}
+    {hoaDonRieng !== null ? <NganGhiNhan token={token} laChu={laChu} tho={du?.hd ?? []} toa={buildings.find((b) => b.id === (du?.dong.find((d) => d.hoaDonId === hoaDonRieng)?.toaNhaId ?? du?.hd.find((h) => h.hoaDonId === hoaDonRieng)?.toaNhaId ?? toaId)) ?? toa} hoaDonId={hoaDonRieng} onDong={dongNgan} onDaGhi={() => { dongNgan(); taiLai(); setThongBao('Đã ghi nhận giao dịch thu tiền.') }} /> : null}
     {hangNhac[0] ? <NganNhacNo key={hangNhac[0].khoa} nhom={hangNhac[0]} sdt={sdtCua(hangNhac[0])} hanTra={hanTra} onDong={() => setHangNhac((h) => h.slice(1))} /> : null}
     {thongBao ? <Toast style={{ position: 'fixed', zIndex: 90, left: 16, right: 16, bottom: 16, maxWidth: 420, margin: '0 auto' }}>{thongBao}</Toast> : null}
   </section>
@@ -290,7 +293,7 @@ function HangNguoi({ g, hienToa, sdt, chon, doiChon, mo, doiMo, nhac, ghiThu }: 
 }
 
 /** Ngăn "Ghi thu" một lần cho một người: số tiền tự chia từ tháng cũ nhất, ghi lần lượt từng hoá đơn bằng API thu tiền sẵn có. */
-function GhiThuNgan({ token, nhom, dsNguoi, doiNguoi, onDong, onXong, taiLai }: { token: string; nhom: NhomNo; dsNguoi: NhomNo[]; doiNguoi: (khoa: string) => void; onDong: () => void; onXong: (tinNhan: string) => void; taiLai: () => void }) {
+function GhiThuNgan({ token, nhom, buildings, dsNguoi, doiNguoi, onDong, onXong, taiLai }: { token: string; nhom: NhomNo; buildings: ThongTinToaNha[]; dsNguoi: NhomNo[]; doiNguoi: (khoa: string) => void; onDong: () => void; onXong: (tinNhan: string) => void; taiLai: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   useDialogTrap({ open: true, dialogRef: ref, onClose: onDong })
   const [soTien, setSoTien] = useState(() => dinhDangTien(nhom.conLai))
@@ -298,10 +301,27 @@ function GhiThuNgan({ token, nhom, dsNguoi, doiNguoi, onDong, onXong, taiLai }: 
   const [ngayThu, setNgayThu] = useState(localDate)
   const [busy, setBusy] = useState(false)
   const [loiGhi, setLoiGhi] = useState<string | null>(null)
+  const [qrCk, setQrCk] = useState<string | null>(null)
+  const [daChep, setDaChep] = useState('')
   useEffect(() => { setSoTien(dinhDangTien(nhom.conLai)) }, [nhom.conLai])
   const n = docSoTien(soTien)
   const { phanBo, loi } = n === null ? { phanBo: [], loi: 'Nhập số tiền, ví dụ 1.895.000' } : phanBoThu(nhom.hoaDon, n)
   const thangCuaHd = (id: number) => nhanThang(nhom.hoaDon.find((h) => h.hoaDonId === id)!)
+  const toaNhan = buildings.find((b) => b.id === nhom.hoaDon[0]?.toaNhaId) ?? null
+  const coTkNhan = taiKhoanNhanHopLe(toaNhan?.maNganHang, toaNhan?.tkNganHang)
+  const noiDungCk = (phanBo.length ? phanBo.map((p) => nhom.hoaDon.find((h) => h.hoaDonId === p.hoaDonId)?.maHoaDon) : nhom.hoaDon.map((h) => h.maHoaDon)).filter(Boolean).join(' ')
+  useEffect(() => {
+    if (hinhThuc !== 'CHUYEN_KHOAN' || !coTkNhan || !toaNhan || n === null || n <= 0) { setQrCk(null); return }
+    let song = true
+    const chuoi = taoChuoiVietQr({ maNganHang: toaNhan.maNganHang.trim(), soTaiKhoan: toaNhan.tkNganHang.trim(), soTien: n, noiDung: noiDungCk })
+    QRCode.toString(chuoi, { type: 'svg', margin: 1 }).then((svg) => song && setQrCk(`data:image/svg+xml;utf8,${encodeURIComponent(svg)}`), () => song && setQrCk(null))
+    return () => { song = false }
+  }, [hinhThuc, coTkNhan, toaNhan, n, noiDungCk])
+  const chep = (val: string, nhan: string) => {
+    const task = navigator.clipboard?.writeText(val)
+    if (!task) return
+    task.then(() => setDaChep(`Đã chép ${nhan}.`), () => undefined)
+  }
   async function ghi() {
     if (loi || busy) return
     setBusy(true); setLoiGhi(null)
@@ -322,6 +342,34 @@ function GhiThuNgan({ token, nhom, dsNguoi, doiNguoi, onDong, onXong, taiLai }: 
         {dsNguoi.length > 1 ? <Field label="Người nộp"><Select value={nhom.khoa} onChange={(e) => doiNguoi(e.target.value)}>{dsNguoi.map((g) => <option key={g.khoa} value={g.khoa}>{g.hoTen} · phòng {g.soPhong} · {tien(g.conLai)}</option>)}</Select></Field> : null}
         <Field label="Số tiền thu" error={loi ?? undefined}><Input inputMode="numeric" value={soTien} onChange={(e) => setSoTien(e.target.value)} /></Field>
         <Field label="Hình thức"><Select value={hinhThuc} onChange={(e) => setHinhThuc(e.target.value as typeof hinhThuc)}><option value="TIEN_MAT">Tiền mặt</option><option value="CHUYEN_KHOAN">Chuyển khoản</option></Select></Field>
+        {hinhThuc === 'CHUYEN_KHOAN' ? (
+          <div className="card-sunken" data-thu-chuyen-khoan style={{ display: 'grid', gap: 8 }}>
+            <strong style={{ fontSize: 14 }}>Tài khoản nhận chuyển khoản</strong>
+            {coTkNhan && toaNhan ? (
+              <>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <span className="t-sm" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                    {timNganHangTheoBin(toaNhan.maNganHang)?.tenNgan ?? `Ngân hàng (BIN ${toaNhan.maNganHang})`} · BIN {toaNhan.maNganHang} · STK <strong>{toaNhan.tkNganHang}</strong>
+                  </span>
+                  <Button type="button" size="sm" variant="secondary" data-chep-stk-thu onClick={() => chep(toaNhan.tkNganHang, 'số tài khoản')}>Chép STK</Button>
+                </div>
+                {noiDungCk ? (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <span className="t-sm">Nội dung CK: <strong data-thu-noi-dung>{noiDungCk}</strong></span>
+                    <Button type="button" size="sm" variant="secondary" onClick={() => chep(noiDungCk, 'nội dung chuyển khoản')}>Chép nội dung</Button>
+                  </div>
+                ) : null}
+                {qrCk ? <img data-thu-qr src={qrCk} alt={`Mã QR chuyển khoản ${n ? tien(n) : ''}`} width={180} height={180} style={{ justifySelf: 'center', background: 'var(--ma-bg-card)', padding: 8, borderRadius: 8, border: '1px solid var(--ma-line-200)' }} /> : null}
+                {daChep ? <span role="status" className="t-meta">{daChep}</span> : null}
+              </>
+            ) : (
+              <p className="t-sm" style={{ margin: 0 }}>
+                Toà nhà chưa cấu hình đủ BIN ngân hàng (6 số) và số tài khoản nhận tiền.
+                {toaNhan?.id ?? nhom.hoaDon[0]?.toaNhaId ? <> <a href={`/toa-nha/${toaNhan?.id ?? nhom.hoaDon[0]?.toaNhaId}`}>Cấu hình ở hồ sơ toà</a></> : null}
+              </p>
+            )}
+          </div>
+        ) : null}
         <Field label="Ngày thu"><Input type="date" value={ngayThu} onChange={(e) => setNgayThu(e.target.value)} /></Field>
         {phanBo.length ? <div className="tt-xem-truoc"><h3 className="h3">Sẽ trừ vào</h3>{phanBo.map((p) => <p key={p.hoaDonId}>Tháng {thangCuaHd(p.hoaDonId)} — {tien(p.soTien)}</p>)}</div> : null}
         {loiGhi ? <p role="alert" className="alert alert-danger">{loiGhi}</p> : null}
@@ -332,7 +380,7 @@ function GhiThuNgan({ token, nhom, dsNguoi, doiNguoi, onDong, onXong, taiLai }: 
 }
 
 /** Ngăn cho MỘT hoá đơn (?hoaDonId=): giữ FinancePaymentPanel đúng props cũ cho y5/y6. */
-function NganGhiNhan({ token, laChu, tho, hoaDonId, onDong, onDaGhi }: { token: string; laChu: boolean; tho: ThongTinHoaDonQuanLy[]; hoaDonId: number; onDong: () => void; onDaGhi: () => void }) {
+function NganGhiNhan({ token, laChu, tho, toa, hoaDonId, onDong, onDaGhi }: { token: string; laChu: boolean; tho: ThongTinHoaDonQuanLy[]; toa?: ThongTinToaNha | null; hoaDonId: number; onDong: () => void; onDaGhi: () => void }) {
   const ref = useRef<HTMLElement>(null)
   useDialogTrap({ open: true, dialogRef: ref, onClose: onDong })
   const [hd, setHd] = useState<{ hoaDonId: number; maHoaDon: string; conLai: string; trangThai: string; soPhong: string; nguoiThue: string } | null>(null)
@@ -357,7 +405,7 @@ function NganGhiNhan({ token, laChu, tho, hoaDonId, onDong, onDaGhi }: { token: 
       <div className="drawer-b">
         {loi ? <EmptyState kind="error" title={loi} body="Dữ liệu chưa bị thay đổi." actionLabel="Đóng" onAction={onDong} />
           : !hd ? <EmptyState kind="loading" title="Đang tải hoá đơn…" />
-            : <FinancePaymentPanel key={hd.hoaDonId} token={token} hoaDonId={hd.hoaDonId} maHoaDon={hd.maHoaDon} conLai={hd.conLai} trangThai={hd.trangThai} onChanged={onDaGhi} />}
+            : <FinancePaymentPanel key={hd.hoaDonId} token={token} hoaDonId={hd.hoaDonId} maHoaDon={hd.maHoaDon} conLai={hd.conLai} trangThai={hd.trangThai} taiKhoanNhan={toa ? { toaNhaId: toa.id, tenToa: toa.ten, maNganHang: toa.maNganHang, tkNganHang: toa.tkNganHang } : undefined} onChanged={onDaGhi} />}
       </div>
     </aside>
   </div>, document.body)

@@ -7,6 +7,7 @@ import { dinhDangNgayIso, dinhDangTien } from './design/core/format'
 import { Icon } from './design/core/Icon'
 import { baoDaChuyenKhoan, fetchThanhToanCong, type ThongTinThanhToanCong } from './managementApi'
 import { taoChuoiVietQr } from './vietQr'
+import { NGAN_HANG_VN, taiKhoanNhanHopLe, timNganHangTheoBin } from './nganHangVn'
 import { nhanThang } from './tienTheoNguoi'
 import { EmptyState } from './design/feedback/EmptyState'
 
@@ -155,13 +156,22 @@ function TraTien({ token, ds }: { token?: string; ds: ThongTinHoaDonLichSu[] }) 
   }, [token])
 
   const co = tt && tt !== 'loi' ? tt : null
+  const coTkHopLe = Boolean(co && taiKhoanNhanHopLe(co.maNganHang, co.soTaiKhoan))
   useEffect(() => {
-    if (!co) return
+    if (!co || !coTkHopLe || Number(soTien) <= 0) { setQr(null); return }
     let song = true
-    const chuoi = taoChuoiVietQr({ maNganHang: co.maNganHang, soTaiKhoan: co.soTaiKhoan, soTien: Number(soTien), noiDung })
+    const chuoi = taoChuoiVietQr({ maNganHang: co.maNganHang.trim(), soTaiKhoan: co.soTaiKhoan.trim(), soTien: Number(soTien), noiDung })
     QRCode.toString(chuoi, { type: 'svg', margin: 1 }).then((svg) => song && setQr(`data:image/svg+xml;utf8,${encodeURIComponent(svg)}`), () => song && setQr(null))
     return () => { song = false }
-  }, [co, soTien, noiDung])
+  }, [co, coTkHopLe, soTien, noiDung])
+
+  const nhanNganHangCong = (item: ThongTinThanhToanCong): string => {
+    const nh = timNganHangTheoBin(item.maNganHang)
+    if (!item.tenNganHang) return `Ngân hàng (mã ${item.maNganHang})`
+    const bankKhac = NGAN_HANG_VN.some((b) => b.bin !== item.maNganHang && item.tenNganHang!.toLowerCase().includes(b.tenNgan.toLowerCase()))
+    if (nh && bankKhac) return `${nh.tenNgan} (mã ${item.maNganHang})`
+    return item.tenNganHang
+  }
 
   const daBaoHet = ds.every((h) => daBao.has(h.hoaDonId))
   const bao = async () => {
@@ -182,15 +192,15 @@ function TraTien({ token, ds }: { token?: string; ds: ThongTinHoaDonLichSu[] }) 
       </section>
       <section className="nt-khoi" aria-labelledby="can-tra-ck" data-tra-chuyen-khoan>
         <h2 className="nt-h2" id="can-tra-ck">Chuyển khoản tới</h2>
-        {co ? (
+        {co && coTkHopLe ? (
           <>
             <div className="nt-dong">
-              <span className="nt-dong-trai"><span className="nt-phu">{co.tenNganHang ?? `Ngân hàng (mã ${co.maNganHang})`}{co.chuTaiKhoan ? ` · ${co.chuTaiKhoan}` : ''}</span><span className="nt-ten" data-so-tai-khoan>{co.soTaiKhoan}</span></span>
+              <span className="nt-dong-trai"><span className="nt-phu">{nhanNganHangCong(co)}{co.chuTaiKhoan ? ` · ${co.chuTaiKhoan}` : ''}</span><span className="nt-ten" data-so-tai-khoan>{co.soTaiKhoan}</span></span>
               <Button variant="secondary" data-chep-so-tai-khoan onClick={() => chep(co.soTaiKhoan, 'số tài khoản')}>Chép</Button>
             </div>
             {qr ? <img className="nt-qr" data-qr src={qr} alt={`Mã QR chuyển khoản ${dinhDangTien(soTien)} ₫`} width={220} height={220} /> : null}
           </>
-        ) : tt === 'loi' ? <p className="nt-phu" data-tra-khong-co-tk>Chưa lấy được số tài khoản trong app. Hỏi quản lý số tài khoản của toà.</p>
+        ) : tt === 'loi' || (co && !coTkHopLe) ? <p className="nt-phu" data-tra-khong-co-tk>Chưa lấy được số tài khoản hợp lệ trong app. Hỏi quản lý số tài khoản của toà.</p>
           : <p className="nt-phu" aria-busy="true">Đang tải số tài khoản…</p>}
         <div className="nt-dong">
           <span className="nt-dong-trai"><span className="nt-phu">Nội dung chuyển khoản</span><span className="nt-noidung" data-noi-dung-ck>{ds.map((h, i) => <span key={h.hoaDonId} className="nt-ma">{i > 0 ? ' ' : ''}{h.maHoaDon}</span>)}</span></span>

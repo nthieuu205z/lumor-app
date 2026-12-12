@@ -70,6 +70,17 @@ describe('DanhMucToaNha', () => {
     expect(container.textContent).toContain('Đã khai báo toà nhà mới.')
   })
 
+  it('chọn ngân hàng từ danh sách sẽ tự điền mã BIN 6 số vào maNganHang', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse([toaA])))
+    await renderScreen('CHU')
+    await vi.waitFor(() => expect(container.textContent).toContain('Toà A'))
+    await act(async () => clickButton('Khai báo toà mới'))
+    const sel = document.querySelector('select[name="chonNganHang"]') as HTMLSelectElement
+    const bin = document.querySelector('input[name="maNganHang"]') as HTMLInputElement
+    await act(async () => { sel.value = '970436'; sel.dispatchEvent(new Event('change', { bubbles: true })) })
+    expect(bin.value).toBe('970436')
+  })
+
   it('NFR-USA-01 renders the dedicated mobile building layout', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse([toaA, toaB])))
 
