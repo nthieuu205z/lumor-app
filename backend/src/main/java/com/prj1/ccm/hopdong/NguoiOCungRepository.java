@@ -11,6 +11,7 @@ import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 @Repository
@@ -24,7 +25,7 @@ public class NguoiOCungRepository {
     public Long insert(NguoiOCung nguoiOCung) {
         String vaiTro = nguoiOCung.vaiTro() != null ? nguoiOCung.vaiTro() : "NGUOI_O";
         String trangThai = nguoiOCung.trangThai() != null ? nguoiOCung.trangThai() : "DA_DUYET";
-        LocalDateTime deNghiLuc = nguoiOCung.thoiDiemDeNghi() != null ? nguoiOCung.thoiDiemDeNghi() : LocalDateTime.now();
+        LocalDateTime deNghiLuc = Objects.requireNonNull(nguoiOCung.thoiDiemDeNghi(), "thoiDiemDeNghi");
 
         return jdbcTemplate.queryForObject(
                 """

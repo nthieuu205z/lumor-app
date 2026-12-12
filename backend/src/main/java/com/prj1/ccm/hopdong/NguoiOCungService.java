@@ -19,6 +19,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 @Service
@@ -34,16 +35,6 @@ public class NguoiOCungService {
     private final NhatKyThaoTacRepository nhatKy;
     private final Clock clock;
 
-    public NguoiOCungService(
-            NguoiOCungRepository nguoiOCungRepository,
-            HopDongRepository hopDongRepository,
-            NguoiThueRepository nguoiThueRepository,
-            PhongRepository phongRepository,
-            PhanQuyenToaService phanQuyenToaService
-    ) {
-        this(nguoiOCungRepository, hopDongRepository, nguoiThueRepository, phongRepository, phanQuyenToaService, null, null, Clock.systemDefaultZone());
-    }
-
     @Autowired
     public NguoiOCungService(
             NguoiOCungRepository nguoiOCungRepository,
@@ -53,7 +44,7 @@ public class NguoiOCungService {
             PhanQuyenToaService phanQuyenToaService,
             @Autowired(required = false) HopDongHoSoRepository hopDongHoSoRepository,
             @Autowired(required = false) NhatKyThaoTacRepository nhatKy,
-            @Autowired(required = false) Clock clock
+            Clock clock
     ) {
         this.nguoiOCungRepository = nguoiOCungRepository;
         this.hopDongRepository = hopDongRepository;
@@ -62,7 +53,7 @@ public class NguoiOCungService {
         this.phanQuyenToaService = phanQuyenToaService;
         this.hopDongHoSoRepository = hopDongHoSoRepository;
         this.nhatKy = nhatKy;
-        this.clock = clock != null ? clock : Clock.systemDefaultZone();
+        this.clock = Objects.requireNonNull(clock, "clock");
     }
 
     /** FR-TNT-02 lists the temporal occupants of one rental contract within scope. */

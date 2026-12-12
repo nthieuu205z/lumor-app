@@ -16,6 +16,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.text.NumberFormat;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -28,16 +29,19 @@ public class HopDongPdfService {
     private final HopDongService hopDongService;
     private final String title;
     private final String clauses;
+    private final Clock clock;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public HopDongPdfService(
             HopDongService hopDongService,
             @Value("${app.hop-dong.pdf-tieu-de:HỢP ĐỒNG THUÊ PHÒNG}") String title,
-            @Value("${app.hop-dong.pdf-dieu-khoan:Bên thuê thanh toán tiền thuê và dịch vụ theo các điều khoản đã thoả thuận. Hai bên có trách nhiệm giữ gìn tài sản, bảo đảm an toàn và thông báo trước khi chấm dứt hợp đồng.}") String clauses
+            @Value("${app.hop-dong.pdf-dieu-khoan:Bên thuê thanh toán tiền thuê và dịch vụ theo các điều khoản đã thoả thuận. Hai bên có trách nhiệm giữ gìn tài sản, bảo đảm an toàn và thông báo trước khi chấm dứt hợp đồng.}") String clauses,
+            Clock clock
     ) {
         this.hopDongService = hopDongService;
         this.title = title;
         this.clauses = clauses;
+        this.clock = clock;
     }
 
     public byte[] xuat(Long id, NguoiDung user) {
@@ -119,7 +123,7 @@ public class HopDongPdfService {
             subHeading.setSpacingAfter(12);
             document.add(subHeading);
 
-            LocalDate ngayLap = hoSo != null && hoSo.ngayLap() != null ? hoSo.ngayLap() : LocalDate.now();
+            LocalDate ngayLap = hoSo != null && hoSo.ngayLap() != null ? hoSo.ngayLap() : LocalDate.now(clock);
             String diaDiem = hoSo != null && hoSo.diaDiemLap() != null ? hoSo.diaDiemLap() : "Hà Nội";
             Paragraph intro = new Paragraph(
                     String.format("Hôm nay, ngày %02d tháng %02d năm %d, tại %s, chúng tôi gồm có:",

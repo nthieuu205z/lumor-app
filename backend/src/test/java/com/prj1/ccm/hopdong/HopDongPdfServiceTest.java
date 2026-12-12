@@ -14,8 +14,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -37,7 +40,8 @@ public class HopDongPdfServiceTest {
         pdfService = new HopDongPdfService(
                 hopDongService,
                 "HỢP ĐỒNG THUÊ PHÒNG",
-                "Điều khoản mẫu mặc định của toà nhà."
+                "Điều khoản mẫu mặc định của toà nhà.",
+                Clock.fixed(Instant.parse("2026-11-01T00:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh"))
         );
         quanLy = new NguoiDung(3L, "Quản lý tòa nhà", "0900000003", "hash", VaiTro.QUAN_LY, TrangThaiNguoiDung.HOAT_DONG, 0, null);
     }

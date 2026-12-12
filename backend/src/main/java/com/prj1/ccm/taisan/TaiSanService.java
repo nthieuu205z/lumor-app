@@ -9,6 +9,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -16,10 +18,12 @@ import java.util.stream.Collectors;
 public class TaiSanService {
     private final TaiSanRepository taiSanRepository;
     private final PhanQuyenToaService phanQuyenToaService;
+    private final Clock clock;
 
-    public TaiSanService(TaiSanRepository taiSanRepository, PhanQuyenToaService phanQuyenToaService) {
+    public TaiSanService(TaiSanRepository taiSanRepository, PhanQuyenToaService phanQuyenToaService, Clock clock) {
         this.taiSanRepository = taiSanRepository;
         this.phanQuyenToaService = phanQuyenToaService;
+        this.clock = Objects.requireNonNull(clock, "clock");
     }
 
     public List<TaiSanPhongDto> layDanhSachTaiSan(Long phongId, NguoiDung nguoiDung) {
@@ -179,7 +183,7 @@ public class TaiSanService {
 
         YeuCauLapBienBan yeuCauChuanHoa = new YeuCauLapBienBan(
                 yeuCau.loaiBienBan(),
-                yeuCau.ngayThucHien(),
+                yeuCau.ngayThucHien() != null ? yeuCau.ngayThucHien() : LocalDate.now(clock),
                 yeuCau.ghiChuChung(),
                 chiTietDaXacThuc
         );

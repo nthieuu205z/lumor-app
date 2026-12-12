@@ -11,6 +11,7 @@ import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 @Repository
@@ -221,7 +222,7 @@ public class TaiSanRepository {
             ps.setLong(1, hopDongId);
             ps.setLong(2, phongId);
             ps.setString(3, yeuCau.loaiBienBan());
-            ps.setDate(4, Date.valueOf(yeuCau.ngayThucHien() != null ? yeuCau.ngayThucHien() : LocalDate.now()));
+            ps.setDate(4, Date.valueOf(Objects.requireNonNull(yeuCau.ngayThucHien(), "ngayThucHien")));
             ps.setLong(5, nguoiLapId);
             ps.setString(6, yeuCau.ghiChuChung());
             ps.setBigDecimal(7, finalTongKhauTru);

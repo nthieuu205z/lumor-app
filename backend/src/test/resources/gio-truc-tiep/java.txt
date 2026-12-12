@@ -1,19 +1,6 @@
 # Chỗ Java tự lấy giờ không qua đồng hồ nghiệp vụ, đếm trên main 1662c63 (12/12/2026). Mỗi dòng = một chỗ gọi.
 # Danh sách chỉ được co lại (QuetLayGioTrucTiepTest). Lô 2 xoá các dòng [NGHIỆP VỤ]; dòng còn lại phải có lý do.
 com.prj1.ccm.dongho.DongHoConfig java.time.Clock.system                         # [GIỮ] nguồn giờ thật duy nhất (bean gioThat)
-com.prj1.ccm.hopdong.HopDongHoSoDto java.time.LocalDate.now                      # [NGHIỆP VỤ] ngày lập mặc định hồ sơ HĐ
-com.prj1.ccm.hopdong.HopDongHoSoRepository java.time.LocalDate.now               # [NGHIỆP VỤ] ngày lập mặc định (insert)
-com.prj1.ccm.hopdong.HopDongHoSoRepository java.time.LocalDate.now               # [NGHIỆP VỤ] ngày lập mặc định (update)
-com.prj1.ccm.hopdong.HopDongHoSoRepository java.time.LocalDate.now               # [NGHIỆP VỤ] ngày lập mặc định (chốt)
-com.prj1.ccm.hopdong.HopDongPdfService java.time.LocalDate.now                   # [NGHIỆP VỤ] ngày lập in trên PDF
-com.prj1.ccm.hopdong.HopDongPhuLucRepository java.time.LocalDate.now             # [NGHIỆP VỤ] ngày lập phụ lục
-com.prj1.ccm.hopdong.HopDongPhuLucRepository java.time.LocalDate.now             # [NGHIỆP VỤ] ngày hiệu lực phụ lục
-com.prj1.ccm.hopdong.NguoiOCung java.time.LocalDateTime.now                      # [NGHIỆP VỤ] thời điểm đề nghị mặc định
-com.prj1.ccm.hopdong.NguoiOCungRepository java.time.LocalDateTime.now            # [NGHIỆP VỤ] thời điểm đề nghị mặc định
-com.prj1.ccm.hopdong.NguoiOCungService java.time.Clock.systemDefaultZone         # [NGHIỆP VỤ] constructor phụ không có Clock
-com.prj1.ccm.hopdong.NguoiOCungService java.time.Clock.systemDefaultZone         # [NGHIỆP VỤ] fallback clock null
-com.prj1.ccm.taisan.TaiSanRepository java.time.LocalDate.now                     # [NGHIỆP VỤ] ngày thực hiện biên bản mặc định
-com.prj1.ccm.toanha.KyThanhToanService java.time.Instant.now                     # [NGHIỆP VỤ] mốc chốt nhân khẩu kỳ
 com.prj1.ccm.suachua.BaoGiaSuaChuaRepository java.lang.System.currentTimeMillis  # [GIỮ] chỉ là số dự phòng khi sequence null, không phải ngày
 com.prj1.ccm.suachua.ThanhToanThoRepository java.lang.System.currentTimeMillis   # [GIỮ] như trên
 com.prj1.ccm.suachua.ThoBatchDemoSeeder java.time.Instant.now                    # [GIỮ] seeder demo cũ (profile presentation-demo), không chạy ở hộp cát

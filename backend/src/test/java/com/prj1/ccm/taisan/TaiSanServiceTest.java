@@ -10,7 +10,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
@@ -43,7 +46,8 @@ class TaiSanServiceTest {
     void setUp() {
         taiSanRepository = mock(TaiSanRepository.class);
         phanQuyenToaService = mock(PhanQuyenToaService.class);
-        taiSanService = new TaiSanService(taiSanRepository, phanQuyenToaService);
+        taiSanService = new TaiSanService(taiSanRepository, phanQuyenToaService,
+                Clock.fixed(Instant.parse("2026-11-01T00:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh")));
     }
 
     @Test
