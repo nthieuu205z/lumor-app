@@ -89,7 +89,7 @@ class NgayNghiepVuIntegrationTest {
                 .andExpect(status().isCreated());
 
         Map<String, Object> row = jdbc.queryForMap(
-                "SELECT ma_bien_lai, thoi_diem_tao::date AS ngay_tao FROM THANH_TOAN WHERE hoa_don_id = ? ORDER BY id DESC LIMIT 1",
+                "SELECT ma_bien_lai, ((thoi_diem_tao AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS ngay_tao FROM THANH_TOAN WHERE hoa_don_id = ? ORDER BY id DESC LIMIT 1",
                 fx.a.hoaDonId());
         assertThat((String) row.get("ma_bien_lai")).startsWith("TT-" + ymdA + "-");
         assertThat(((java.sql.Date) row.get("ngay_tao")).toLocalDate()).isEqualTo(ngayA);
@@ -227,7 +227,7 @@ class NgayNghiepVuIntegrationTest {
                         ))))
                 .andExpect(status().isCreated());
         Map<String, Object> ttB = jdbc.queryForMap(
-                "SELECT ma_bien_lai, thoi_diem_tao::date AS ngay_tao FROM THANH_TOAN WHERE hoa_don_id = ? ORDER BY id DESC LIMIT 1",
+                "SELECT ma_bien_lai, ((thoi_diem_tao AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS ngay_tao FROM THANH_TOAN WHERE hoa_don_id = ? ORDER BY id DESC LIMIT 1",
                 fx.b.hoaDonId());
         assertThat((String) ttB.get("ma_bien_lai")).startsWith("TT-" + ymdB + "-");
         assertThat(((java.sql.Date) ttB.get("ngay_tao")).toLocalDate()).isEqualTo(ngayB);
