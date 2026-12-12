@@ -8,6 +8,8 @@ Spring Boot · PostgreSQL · React · Docker Compose
 
 ## Chạy toàn bộ hệ thống
 
+> **Thành viên nhóm muốn tự test / sửa DB thoải mái trên máy mình:** xem [docs/huong-dan-chay-local.md](docs/huong-dan-chay-local.md) (có hộp cát tua thời gian + DB toàn quyền).
+
 Cần **Docker** đang chạy. Từ gốc repo, chạy đúng ba bước:
 
 ```bash

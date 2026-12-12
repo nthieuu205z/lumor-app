@@ -1,4 +1,4 @@
-param([switch]$ForProduction)
+﻿param([switch]$ForProduction)
 $ErrorActionPreference = 'Stop'
 $taskProject = Split-Path -Parent $PSScriptRoot
 $taskEnvPath = Join-Path $taskProject '.env'

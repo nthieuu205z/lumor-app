@@ -1,0 +1,19 @@
+# Bản chạy trên máy của mình (local): app + hộp cát tua thời gian + DB TOÀN QUYỀN.
+# Dùng kèm docker-compose.yml — hướng dẫn: docs/huong-dan-chay-local.md
+#   docker compose -p lumor-local -f docker-compose.yml -f docker-compose.tu-test.yml up -d --build
+# Mọi cổng chỉ mở 127.0.0.1 (máy khác trong mạng không vào được).
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:${DB_PORT:-15432}:5432"   # DBeaver: localhost:15432, db miniapart, user miniapart
+
+  backend:
+    environment:
+      SPRING_PROFILES_ACTIVE: demo
+      LUMOR_DEMO_BAT: "true"
+      LUMOR_DEMO_CONG_DIEU_KHIEN: "8081"
+      LUMOR_DEMO_TEN_HOP_CAT: ${LUMOR_DEMO_TEN_HOP_CAT:-Hộp 1,Hộp 2}
+      # Mật khẩu chung của tài khoản mẫu — chỉ dùng trên máy mình.
+      LUMOR_DEMO_MAT_KHAU: ${LUMOR_DEMO_MAT_KHAU:-lumor-local-123}
+    ports:
+      - "127.0.0.1:${DIEU_KHIEN_PORT:-18081}:8081"   # trang điều khiển: http://localhost:18081/dieu-khien
