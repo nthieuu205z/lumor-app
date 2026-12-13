@@ -51,7 +51,7 @@ function ThietLap({ token, mobile, dieuHuong, onClick }: Props) {
       ) : null}
       {toa ? (
         <section aria-label={BUOC[1]} hidden={buoc !== 1}>
-          <p style={row}><Button variant="secondary" onClick={() => setBuoc(0)}>Quay lại</Button></p>
+          <p style={{ ...row, marginBottom: 16 }}><Button variant="secondary" onClick={() => setBuoc(0)}>Quay lại</Button></p>
           <DanhMucPhong token={token} mobile={mobile} toaCoDinhId={toa.id} trongThietLap />
           <p style={row}><Button onClick={() => setBuoc(2)}>Tiếp tục: mời thành viên</Button><Button variant="text" onClick={vaoApp}>Bỏ qua, vào ứng dụng</Button></p>
         </section>
