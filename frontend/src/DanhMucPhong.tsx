@@ -32,6 +32,9 @@ type Props = {
   token: string
   mobile?: boolean
   dieuHuong?: (href: string) => void
+  toaCoDinhId?: number
+  focusForm?: boolean
+  trongThietLap?: boolean
 }
 
 const TRANG_THAI_PHONG_HIEN_THI: Record<string, { nhan: string; lopCss: string }> = {
@@ -96,12 +99,12 @@ const DAY_PHONG_GOI_Y = [
   { nhan: 'Dãy T4 (6 phòng)', tang: '4', soBatDau: '401', soKetThuc: '406' },
 ] as const
 
-export default function DanhMucPhong({ token, mobile = false, dieuHuong = dieuHuongMacDinh }: Props) {
-  // Toà lấy từ bối cảnh khung (Quản lý một toà → ô chọn toà ẩn); ngoài khung (test riêng lẻ) tự tải như cũ.
-  const { buildings: danhSachToa, buildingId, setBuildingId, error: loiToa } = useBuildings(token, true)
-  const toaDangChonId = buildingId ?? danhSachToa[0]?.id ?? null // Chủ đang "Tất cả toà" thì xem toà đầu, ô chọn toà tại chỗ để đổi
+export default function DanhMucPhong({ token, mobile = false, dieuHuong = dieuHuongMacDinh, toaCoDinhId, focusForm, trongThietLap }: Props) {
+  const coDinh = toaCoDinhId !== undefined
+  const { buildings: danhSachToa, buildingId, setBuildingId, error: loiToa, dangTai } = useBuildings(token, !coDinh, coDinh)
+  const toaDangChonId = coDinh ? danhSachToa.find((t) => t.id === toaCoDinhId)?.id ?? null : buildingId ?? danhSachToa[0]?.id ?? null
   const chung = useToaDangChon()
-  const hienChonToa = ngoaiProvider(chung) || (chung.toaNhaId === null && !chung.coDinh)
+  const hienChonToa = !coDinh && (ngoaiProvider(chung) || (chung.toaNhaId === null && !chung.coDinh))
   const [tangLoc, setTangLoc] = useState('')
   const [danhSachPhong, setDanhSachPhong] = useState<ThongTinPhong[]>([])
   const [dangTaiPhong, setDangTaiPhong] = useState(false)
@@ -129,7 +132,6 @@ export default function DanhMucPhong({ token, mobile = false, dieuHuong = dieuHu
 
   const toaDangChon = danhSachToa.find((item) => item.id === toaDangChonId) ?? null
   const nhomPhongTheoTang = taoNhomPhongTheoTang(danhSachPhong)
-  const dangTai = danhSachToa.length === 0 && !loiToa
   const hrefPhong = (item: ThongTinPhong) => `/phong/${item.id}?toaNhaId=${item.toaNhaId}`
   const moHoSo = (item: ThongTinPhong) => dieuHuong(hrefPhong(item))
   // Bấm chỗ trống của hàng cũng mở hồ sơ; liên kết/nút tự xử lý, khỏi điều hướng hai lần.
@@ -155,7 +157,7 @@ export default function DanhMucPhong({ token, mobile = false, dieuHuong = dieuHu
   }))
 
   useEffect(() => {
-    if (!toaDangChonId) {
+    if (!toaDangChonId || focusForm) {
       setDanhSachPhong([])
       return
     }
@@ -179,7 +181,7 @@ export default function DanhMucPhong({ token, mobile = false, dieuHuong = dieuHu
     return () => {
       mounted = false
     }
-  }, [token, toaDangChonId, tangLoc])
+  }, [token, toaDangChonId, tangLoc, focusForm])
 
   async function handleTaoPhong(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -285,6 +287,14 @@ export default function DanhMucPhong({ token, mobile = false, dieuHuong = dieuHu
     </Field>
   ))
 
+  useEffect(() => {
+    if (focusForm && toaDangChonId) formPhongRef.current?.querySelector<HTMLInputElement>('input[name="soPhong"]')?.focus()
+  }, [focusForm, toaDangChonId])
+
+  if (coDinh && !toaDangChon) return dangTai
+    ? <EmptyState kind="loading" title="Đang tải toà nhà…" />
+    : <EmptyState kind="error" title={loiToa ? 'Không tải được danh sách toà' : 'Không tìm thấy toà nhà trong phạm vi của bạn'} />
+
   return (
     <section
       className={`building-management room-management room-management--${mobile ? 'mobile' : 'desktop'}`}
@@ -295,9 +305,11 @@ export default function DanhMucPhong({ token, mobile = false, dieuHuong = dieuHu
     >
       <style>{CSS_BANG_QUAN_TRI + CSS_PHONG}</style>
       <DauTrang
-        tieuDe={<span id="room-management-title">Phòng</span>}
-        phu={tabXem === 'PHONG' ? `${danhSachPhong.length} phòng${toaDangChon ? ` · ${toaDangChon.ten}` : ''} · ${demTrong} trống · ${demDangThue} đang thuê · ${demDangSua} đang sửa` : 'Lịch xem phòng của khách'}
-        hanhDong={tabXem === 'PHONG' ? (
+        capTieuDe={trongThietLap ? 2 : undefined}
+        vet={focusForm && toaDangChon ? [{ nhan: toaDangChon.ten, href: `/toa-nha/${toaDangChon.id}` }] : undefined}
+        tieuDe={<span id="room-management-title">{focusForm ? 'Thêm phòng' : 'Phòng'}</span>}
+        phu={focusForm ? toaDangChon?.ten : tabXem === 'PHONG' ? `${danhSachPhong.length} phòng${toaDangChon ? ` · ${toaDangChon.ten}` : ''} · ${demTrong} trống · ${demDangThue} đang thuê · ${demDangSua} đang sửa` : 'Lịch xem phòng của khách'}
+        hanhDong={!focusForm && tabXem === 'PHONG' ? (
           <>
             <Button type="button" variant="secondary" onClick={() => setHienBieuMauHangLoat((current) => !current)}>Xem trước dãy phòng</Button>
             <Button type="button" onClick={lenFormKhaiBao}><Icon name="plus" />Khai báo phòng mới</Button>
@@ -305,9 +317,9 @@ export default function DanhMucPhong({ token, mobile = false, dieuHuong = dieuHu
         ) : undefined}
       />
 
-      <div className="row-wrap">
-        <button type="button" className="chip" aria-pressed={tabXem === 'PHONG'} onClick={() => setTabXem('PHONG')}><Icon name="door" />Sơ đồ phòng</button>
-        <button type="button" className="chip" aria-pressed={tabXem === 'LICH_HEN'} onClick={() => setTabXem('LICH_HEN')} data-testid="tab-lich-hen-xem-phong"><Icon name="calendar" />Lịch xem phòng</button>
+      {!focusForm && (!coDinh || !mobile) ? <div className="row-wrap">
+        {!coDinh ? <button type="button" className="chip" aria-pressed={tabXem === 'PHONG'} onClick={() => setTabXem('PHONG')}><Icon name="door" />Sơ đồ phòng</button> : null}
+        {!coDinh ? <button type="button" className="chip" aria-pressed={tabXem === 'LICH_HEN'} onClick={() => setTabXem('LICH_HEN')} data-testid="tab-lich-hen-xem-phong"><Icon name="calendar" />Lịch xem phòng</button> : null}
         {tabXem === 'PHONG' && !mobile && (
           <>
             <span className="push" style={{ flex: 1 }} />
@@ -315,7 +327,7 @@ export default function DanhMucPhong({ token, mobile = false, dieuHuong = dieuHu
             <button type="button" className="chip" aria-pressed={kieuXem === 'so-do'} onClick={() => setKieuXem('so-do')}>Sơ đồ tầng</button>
           </>
         )}
-      </div>
+      </div> : null}
 
       {tabXem === 'LICH_HEN' ? (
         <QuanLyLichHen token={token} mobile={mobile} />
@@ -324,7 +336,7 @@ export default function DanhMucPhong({ token, mobile = false, dieuHuong = dieuHu
           {loi || loiToa ? <p className="alert alert-danger" role="alert"><Icon name="alert" />{loi ?? loiToa}</p> : null}
           {thongBao ? <p className="alert alert-success" role="status"><Icon name="check-circle" />{thongBao}</p> : null}
 
-          <div className="dp-hang-loc">
+          {!focusForm && <div className="dp-hang-loc">
             {hienChonToa ? <Field label="Toà nhà">
               <select
                 className="select"
@@ -355,11 +367,11 @@ export default function DanhMucPhong({ token, mobile = false, dieuHuong = dieuHu
               </select>
             </Field>
             {tangLoc ? <FilterChip active onRemove={() => setTangLoc('')}>Tầng {tangLoc}</FilterChip> : null}
-          </div>
+          </div>}
           <p className="t-sm" style={{ margin: 0 }}>Trạng thái phòng do hệ thống tự ghi. Bạn chỉ khai báo số phòng, tầng, diện tích, sức chứa, giá thuê mặc định và loại phòng.</p>
 
           <div className="building-layout" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 30rem), 1fr))', gap: 'var(--ma-space-6)', minWidth: 0 }}>
-            <div className="building-list" style={{ display: 'grid', gap: 'var(--ma-space-5)', minWidth: 0, alignContent: 'start' }}>
+            {!focusForm && <div className="building-list" style={{ display: 'grid', gap: 'var(--ma-space-5)', minWidth: 0, alignContent: 'start' }}>
               {dangTai || dangTaiPhong ? (
                 <EmptyState kind="loading" title="Đang tải danh sách phòng…" />
               ) : danhSachPhong.length === 0 ? (
@@ -429,7 +441,7 @@ export default function DanhMucPhong({ token, mobile = false, dieuHuong = dieuHu
                   <BuildingSection label={`Mặt cắt ${toaDangChon?.ten ?? ''} · ${danhSachPhong.length} phòng`} columns={3} floors={floors} />
                 </section>
               )}
-            </div>
+            </div>}
 
             <div className="building-detail" style={{ display: 'grid', gap: 'var(--ma-space-5)', minWidth: 0, alignContent: 'start' }}>
               <form ref={formPhongRef} className="building-form card" data-testid="room-form" onSubmit={handleTaoPhong} style={{ display: 'grid', gap: 'var(--ma-space-4)' }}>

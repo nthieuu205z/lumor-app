@@ -6,7 +6,7 @@ import { tenToaDangChon, useToaDangChon } from '../../toaDangChon'
  * Ô chọn toà ở đầu sidebar. Chủ (nhiều toà): nút mở danh sách "Tất cả N toà" + từng toà.
  * Quản lý (một toà được phân công): ô tĩnh, không bấm.
  */
-export function ChonToa({ collapsed = false }: { collapsed?: boolean }) {
+export function ChonToa({ collapsed = false, vaiTro }: { collapsed?: boolean; vaiTro: string }) {
   const toa = useToaDangChon()
   const [mo, setMo] = useState(false)
   const [chi, setChi] = useState(0)
@@ -32,7 +32,7 @@ export function ChonToa({ collapsed = false }: { collapsed?: boolean }) {
     return (
       <div className="sb-toa static" title={collapsed ? ten : undefined}>
         <Icon name="building" />
-        <span className="grow"><span className="t1">{ten}</span><span className="t2">được phân công</span></span>
+        <span className="grow"><span className="t1">{ten}</span><span className="t2">{vaiTro === 'CHU' ? 'Chủ nhà' : 'được phân công'}</span></span>
       </div>
     )
   }

@@ -38,6 +38,7 @@ const TUYEN: Tuyen[] = [
   { mau: '/hoa-don', vaiTro: ['QTHT', 'CHU', 'QUAN_LY'], khoa: 'hoa-don' }, // QTHT: giữ đúng hành vi cũ của App (nhánh hienThiHoaDon)
   { mau: '/toa-nha', vaiTro: ['QTHT', 'CHU', 'QUAN_LY'], khoa: 'toa-nha' },
   { mau: '/toa-nha/:id', vaiTro: ['QTHT', 'CHU', 'QUAN_LY'], khoa: 'ho-so-toa' },
+  { mau: '/toa-nha/:toaNhaId/phong/moi', vaiTro: CHU_QL, khoa: 'phong' },
   { mau: '/phong', vaiTro: ['QUAN_LY'], khoa: 'phong' },
   { mau: '/phong/:id', vaiTro: CHU_QL, khoa: 'ho-so-phong' }, // Chủ vào hồ sơ phòng từ Toà & phòng; /phong (danh sách) vẫn chỉ của QL
   { mau: '/nguoi-thue', vaiTro: CHU_QL, khoa: 'nguoi-thue' },

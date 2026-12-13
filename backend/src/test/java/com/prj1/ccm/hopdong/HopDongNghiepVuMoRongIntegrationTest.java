@@ -441,6 +441,11 @@ class HopDongNghiepVuMoRongIntegrationTest {
                                 """))
                 .andExpect(status().isOk());
 
+        byte[] draftPdf = mockMvc.perform(get("/api/hop-dong/" + hopDongId + "/xuat-pdf")
+                        .header("Authorization", "Bearer " + managerToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        assertThat(trichXuatVanBanPdf(draftPdf)).contains("Bạn Đã Duyệt").doesNotContain("Bạn Chờ Duyệt");
+
         // 3. Chốt hồ sơ (DA_CHOT)
         mockMvc.perform(post("/api/hop-dong/" + hopDongId + "/ho-so/chot")
                         .header("Authorization", "Bearer " + managerToken)
@@ -494,6 +499,33 @@ class HopDongNghiepVuMoRongIntegrationTest {
         assertThat(pdfText).doesNotContain("Bạn Chờ Duyệt");
         assertThat(pdfText).doesNotContain("Bạn Bị Từ Chối");
         assertThat(pdfText).doesNotContain("Bạn Đã Rời Đi Trước HĐ");
+
+        // Duyệt sau khi ký: danh sách vận hành đổi, hồ sơ chốt và PDF tải lại không đổi.
+        Long nocChoDuyet = jdbcTemplate.queryForObject(
+                "SELECT id FROM NGUOI_O_CUNG WHERE hop_dong_id=? AND nguoi_thue_id=?", Long.class, hopDongId, nocChoDuyetId);
+        mockMvc.perform(put("/api/hop-dong/" + hopDongId + "/nguoi-o-cung/" + nocChoDuyet + "/duyet")
+                        .header("Authorization", "Bearer " + managerToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.trangThai").value("DA_DUYET"));
+        byte[] live = mockMvc.perform(get("/api/hop-dong/" + hopDongId + "/nguoi-o-cung")
+                        .header("Authorization", "Bearer " + managerToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        var liveRows = new tools.jackson.databind.ObjectMapper().readTree(live);
+        assertThat((Iterable<tools.jackson.databind.JsonNode>) liveRows).anySatisfy(row -> {
+            assertThat(row.path("id").asLong()).isEqualTo(nocChoDuyet);
+            assertThat(row.path("trangThai").asText()).isEqualTo("DA_DUYET");
+        });
+        byte[] sealed = mockMvc.perform(get("/api/hop-dong/" + hopDongId + "/ho-so")
+                        .header("Authorization", "Bearer " + managerToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        var sealedRows = new tools.jackson.databind.ObjectMapper().readTree(sealed).path("dsNguoiOCung");
+        assertThat(sealedRows.size()).isEqualTo(1);
+        assertThat(sealedRows.get(0).path("hoTenNguoiThue").asText()).isEqualTo("Bạn Đã Duyệt");
+        assertThat(jdbcTemplate.queryForObject("SELECT snapshot_nguoi_o_cung_json FROM HOP_DONG_HO_SO WHERE hop_dong_id=?", String.class, hopDongId))
+                .isEqualTo(snapshotJson);
+        byte[] signedAgain = mockMvc.perform(get("/api/hop-dong/" + hopDongId + "/xuat-pdf")
+                        .header("Authorization", "Bearer " + managerToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        assertThat(trichXuatVanBanPdf(signedAgain)).isEqualTo(pdfText);
 
         // 7. Bảo toàn snapshot: Hợp đồng đã ký không thể bị mở lại thành draft
         mockMvc.perform(post("/api/hop-dong/" + hopDongId + "/ho-so/mo-lai-draft")
