@@ -395,6 +395,8 @@ function KhungUngDung({ nguoiDung, token, viTri, ketQuaTuyen, laManHinhHep, laMa
   const chanSidebar = cauHinh.chanSidebar.map(taoMuc)
   const nutDangXuat = coThanhDuoi || !quanLy ? onLogout : undefined
   const tieuDeTrang = timMucTheoDuongDan(vaiTro, duongDan)?.nhan
+  const tieuDeTab = ketQuaTuyen.loai === 'khong-co-quyen' ? 'Không có quyền' : tieuDeTrang
+  useEffect(() => { document.title = tieuDeTab ? `${tieuDeTab} — Lumor` : 'Lumor' }, [tieuDeTab])
 
   const nguoi = { initials: layChuCaiDau(nguoiDung.hoTen), name: nguoiDung.hoTen, role: nguoiDung.tenVaiTro }
   const oChonToa = quanLy ? <ChonToa collapsed={laManHinhThuGon && !coNgan} /> : undefined

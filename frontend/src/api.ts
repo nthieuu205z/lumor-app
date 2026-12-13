@@ -527,6 +527,7 @@ export type ThongTinYeuCauSuaChua = {
   nguoiTiepNhanId: number | null
   tiepNhanLuc: string | null
   nguoiXuLyId: number | null
+  tenNguoiXuLy?: string
   phanCongLuc: string | null
   choXacNhanLuc: string | null
   lyDoHuy: string | null

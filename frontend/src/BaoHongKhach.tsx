@@ -133,6 +133,7 @@ export default function BaoHongKhach({ token, mobile: mobileProp }: { token: str
           <p className="nt-phu">Bạn chưa báo hỏng lần nào. Khi gửi, bạn sẽ thấy thợ nào nhận và bao giờ đến.</p>
         ) : rows.map((row) => {
           const t = TONE[row.trangThai] ?? { tone: 'neutral' as const }
+          const daKetThuc = KET_THUC.includes(row.trangThai)
           return (
             <article key={row.id} className="nt-dong nt-su-co">
               <div className="nt-spread">
@@ -140,7 +141,7 @@ export default function BaoHongKhach({ token, mobile: mobileProp }: { token: str
                 <span className="nt-phu">{row.maYeuCau ?? `#${row.id}`} · {ngayNgan(row.taoLuc)}</span>
               </div>
               <strong className="nt-ten">{row.hangMuc}</strong>
-              <div className="nt-phu">Phòng {row.soPhong} · {row.nguoiXuLyId != null ? 'đã có thợ nhận' : 'chưa giao thợ'}{row.mucDo === 'KHAN_CAP' ? ' · khẩn cấp' : ''}</div>
+              <div className="nt-phu">Phòng {row.soPhong}{!daKetThuc && <> · {row.nguoiXuLyId != null ? 'đã có thợ nhận' : 'chưa giao thợ'}{row.mucDo === 'KHAN_CAP' ? ' · khẩn cấp' : ''}</>}</div>
               <p className="nt-phu" style={{ overflowWrap: 'anywhere' }}>{row.moTa}</p>
               {row.anh?.length ? (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -150,7 +151,7 @@ export default function BaoHongKhach({ token, mobile: mobileProp }: { token: str
                 </div>
               ) : null}
               {row.trangThai === 'CHO_XAC_NHAN' ? <Button variant="secondary" blocked={action.busy} onClick={() => void command(row.id, 'xac-nhan-dong')}>Xác nhận sửa xong và đóng yêu cầu</Button> : null}
-              {!KET_THUC.includes(row.trangThai) ? (
+              {!daKetThuc ? (
                 dangHuy === row.id ? (
                   <form style={{ display: 'grid', gap: 8 }} onSubmit={(e) => { e.preventDefault(); void command(row.id, 'huy', { lyDo: cancelReasons[row.id] }) }}>
                     <Field label="Lý do huỷ yêu cầu"><input className="input" required value={cancelReasons[row.id] ?? ''} onChange={(e) => setCancelReasons({ ...cancelReasons, [row.id]: e.target.value })} /></Field>

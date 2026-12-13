@@ -1,5 +1,6 @@
 package com.prj1.ccm.suachua;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -20,6 +21,7 @@ public record ThongTinYeuCauSuaChua(
         Long nguoiTiepNhanId,
         Instant tiepNhanLuc,
         Long nguoiXuLyId,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String tenNguoiXuLy,
         Instant phanCongLuc,
         Instant choXacNhanLuc,
         String lyDoHuy,
@@ -31,13 +33,14 @@ public record ThongTinYeuCauSuaChua(
 ) {
     static ThongTinYeuCauSuaChua tu(YeuCauSuaChuaRepository.YeuCauSuaChuaView view, List<Long> anhIds) {
         YeuCauSuaChua yeuCau = view.yeuCau();
-        return tu(view, anhIds, yeuCau.trangThai());
+        return tu(view, anhIds, yeuCau.trangThai(), false);
     }
 
     static ThongTinYeuCauSuaChua tu(
             YeuCauSuaChuaRepository.YeuCauSuaChuaView view,
             List<Long> anhIds,
-            TrangThaiYeuCau trangThaiHienThi
+            TrangThaiYeuCau trangThaiHienThi,
+            boolean xemThongTinTho
     ) {
         YeuCauSuaChua yeuCau = view.yeuCau();
         return new ThongTinYeuCauSuaChua(
@@ -56,6 +59,7 @@ public record ThongTinYeuCauSuaChua(
                 yeuCau.nguoiTiepNhanId(),
                 yeuCau.tiepNhanLuc(),
                 yeuCau.nguoiXuLyId(),
+                xemThongTinTho ? view.tenNguoiXuLy() : null,
                 yeuCau.phanCongLuc(),
                 yeuCau.choXacNhanLuc(),
                 yeuCau.lyDoHuy(),
