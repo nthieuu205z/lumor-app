@@ -432,14 +432,15 @@ class CongNguoiThueAuthorizationIntegrationTest {
     // ---- y10 ----
 
     @Test
-    void y10_thanhToanTraBankCuaToaHopDongDangHieuLucVaKhongLoBenA() throws Exception {
+    void y10_thanhToanTraToaHopDongDangHieuLucKhongLoSoTaiKhoanVaBenA() throws Exception {
         String tenant = login(5L, "0900000006");
         mockMvc.perform(get("/api/cong/thanh-toan").header("Authorization", "Bearer " + tenant))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.toaNhaId").value(1))
-                .andExpect(jsonPath("$.maNganHang").value("970405"))
-                .andExpect(jsonPath("$.soTaiKhoan").value("000000000101"))
-                .andExpect(jsonPath("$.noiDungMau", containsString("101")))
+                .andExpect(jsonPath("$.payosBat").value(false))
+                .andExpect(jsonPath("$.maNganHang").doesNotExist())
+                .andExpect(jsonPath("$.soTaiKhoan").doesNotExist())
+                .andExpect(jsonPath("$.noiDungMau").doesNotExist())
                 .andExpect(jsonPath("$.maSoDinhDanh").doesNotExist())
                 .andExpect(jsonPath("$.soDienThoai").doesNotExist());
 
@@ -451,41 +452,14 @@ class CongNguoiThueAuthorizationIntegrationTest {
     }
 
     @Test
-    void y10_baoDaChuyenIdempotentTaoMotThongBaoChoQlVaHienTrangThaiChoNguoiThue() throws Exception {
-        jdbcTemplate.update("INSERT INTO PHAN_QUYEN_TOA(nguoi_dung_id, toa_nha_id) VALUES (3, 1)");
+    void y10_khongConTaoBaoDaChuyenMoi_baoCuVanHienChoNguoiThue() throws Exception {
         String tenant = login(5L, "0900000006");
-        String url = "/api/cong/hoa-don/" + latestInvoiceId + "/bao-da-chuyen";
-
-        mockMvc.perform(post(url).header("Authorization", "Bearer " + tenant))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.daBaoTruoc").value(false));
-        mockMvc.perform(post(url).header("Authorization", "Bearer " + tenant))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.daBaoTruoc").value(true));
-
-        Integer soThongBao = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM THONG_BAO WHERE nguoi_nhan_id = 3 AND tieu_de = 'Người thuê báo đã chuyển' AND doi_tuong_id = ?",
-                Integer.class, latestInvoiceId);
-        org.assertj.core.api.Assertions.assertThat(soThongBao).isEqualTo(1);
-
+        jdbcTemplate.update("INSERT INTO BAO_DA_CHUYEN(hoa_don_id, nguoi_thue_id, bao_luc) SELECT hd.id, h.nguoi_thue_id, now() FROM HOA_DON hd JOIN HOP_DONG h ON h.id = hd.hop_dong_id WHERE hd.id = ?", latestInvoiceId);
+        mockMvc.perform(post("/api/cong/hoa-don/" + latestInvoiceId + "/bao-da-chuyen").header("Authorization", "Bearer " + tenant))
+                .andExpect(status().is4xxClientError());
         mockMvc.perform(get("/api/cong/hoa-don").header("Authorization", "Bearer " + tenant))
                 .andExpect(jsonPath("$[?(@.hoaDonId == %d)].baoDaChuyenLuc".formatted(latestInvoiceId)).value(hasItem(org.hamcrest.Matchers.notNullValue())))
                 .andExpect(jsonPath("$[?(@.hoaDonId == %d)].baoDaChuyenLuc".formatted(settlementInvoiceId)).value(hasItem(nullValue())));
-        mockMvc.perform(get("/api/thong-bao").header("Authorization", "Bearer " + login(3L, "0900000003")))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.thongBao[0].tieuDe").value("Người thuê báo đã chuyển"));
-    }
-
-    @Test
-    void y10_baoDaChuyenChiChoNguoiThueCuaHoaDonVaChoHoaDonConNo() throws Exception {
-        String tenant = login(5L, "0900000006");
-        mockMvc.perform(post("/api/cong/hoa-don/" + otherInvoiceId + "/bao-da-chuyen").header("Authorization", "Bearer " + tenant))
-                .andExpect(status().isNotFound());
-        mockMvc.perform(post("/api/cong/hoa-don/" + latestInvoiceId + "/bao-da-chuyen").header("Authorization", "Bearer " + login(3L, "0900000003")))
-                .andExpect(status().isForbidden());
-        jdbcTemplate.update("UPDATE HOA_DON SET da_thu = tong_tien WHERE id = ?", latestInvoiceId);
-        mockMvc.perform(post("/api/cong/hoa-don/" + latestInvoiceId + "/bao-da-chuyen").header("Authorization", "Bearer " + tenant))
-                .andExpect(status().isConflict());
-        org.assertj.core.api.Assertions.assertThat(
-                jdbcTemplate.queryForObject("SELECT COUNT(*) FROM BAO_DA_CHUYEN", Integer.class)).isZero();
     }
 
     @Test

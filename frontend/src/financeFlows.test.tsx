@@ -15,8 +15,8 @@ const response = (value: unknown, status = 200) => new Response(value === undefi
 const ledger = { hoaDonId: 10, hopDongId: 11, toaNhaId: 1, kyId: 8, giaoDich: [{ id: 41, maBienLai: 'BL-41', soTien: '200000.00', loai: 'THANH_TOAN', hinhThuc: 'TIEN_MAT', ngayThu: '2026-11-04', lyDo: null, dieuChinhChoId: null }] }
 const payment = { thanhToanId: 42, hoaDonId: 10, maBienLai: 'BL-42', soTien: '100000.25', hinhThuc: 'TIEN_MAT', loai: 'THANH_TOAN', ngayThu: '2026-11-04', tongTien: '500000.00', daThu: '300000.25', conLai: '199999.75', soTienThanhSoDu: '0.00', trangThai: 'DA_THU_MOT_PHAN' }
 
-it('hiển thị tài khoản nhận đã cấu hình của toà và sinh QR VietQR động từ backend', async () => {
-  const fetchMock = vi.fn(async (url: string) => url.endsWith('/ma-qr-chuyen-khoan') ? response({ url: '/api/signed-invoice-qr' }) : response(ledger))
+it('không còn VietQR hay số TK thủ công; chuyển khoản ghi tay bắt buộc lý do ≥ 10 ký tự', async () => {
+  const fetchMock = vi.fn(async (url: string, options?: RequestInit) => url.endsWith('/thanh-toan') && options?.method === 'POST' ? response(payment) : response(ledger))
   vi.stubGlobal('fetch', fetchMock)
   await act(async () => root.render(
     <FinancePaymentPanel
@@ -25,33 +25,27 @@ it('hiển thị tài khoản nhận đã cấu hình của toà và sinh QR Vie
       maHoaDon="HD-10"
       conLai="300000.00"
       trangThai="DA_PHAT_HANH"
-      taiKhoanNhan={{ toaNhaId: 1, tenToa: 'Toà A', maNganHang: '970422', tkNganHang: '000000000101' }}
+      payosBat={false}
+      laChu
     />
   ))
-  expect(container.querySelector('[data-tai-khoan-nhan]')?.textContent).toContain('MB Bank · BIN 970422 · STK 000000000101')
-  expect(container.textContent).toContain('Nội dung chuyển khoản gợi ý: HD-10')
-  await act(async () => Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Tạo mã QR chuyển khoản')!.click())
-  expect(fetchMock).toHaveBeenCalledWith('/api/toa-nha/1/ky-thanh-toan/8/hoa-don/10/ma-qr-chuyen-khoan', expect.anything())
-  expect(container.querySelector('figure img')?.getAttribute('src')).toBe('/api/signed-invoice-qr')
-  expect(container.textContent).toContain('15 phút')
-})
-
-it('chặn tạo QR và gắn link cấu hình khi toà nhà chưa có đủ BIN/số tài khoản nhận', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => response(ledger)))
-  await act(async () => root.render(
-    <FinancePaymentPanel
-      token="token"
-      hoaDonId={10}
-      maHoaDon="HD-10"
-      conLai="300000.00"
-      trangThai="DA_PHAT_HANH"
-      taiKhoanNhan={{ toaNhaId: 1, maNganHang: '', tkNganHang: '' }}
-    />
-  ))
-  const link = container.querySelector('[data-tai-khoan-nhan] a')
-  expect(link?.getAttribute('href')).toBe('/toa-nha/1')
-  const qrBtn = Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Tạo mã QR chuyển khoản')!
-  expect(qrBtn.getAttribute('aria-disabled')).toBe('true')
+  expect(container.querySelector('[data-tai-khoan-nhan]')).toBeNull()
+  expect(Array.from(container.querySelectorAll('button')).some((b) => b.textContent === 'Tạo mã QR chuyển khoản')).toBe(false)
+  expect(container.querySelector('[data-payos-chua-bat] a')?.getAttribute('href')).toBe('/thanh-toan-tu-dong')
+  const select = container.querySelector('select') as HTMLSelectElement
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, 'CHUYEN_KHOAN')
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  const getSubmitBtn = () => Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Ghi nhận thu tiền')!
+  expect(getSubmitBtn().getAttribute('aria-disabled')).toBe('true')
+  await act(async () => setText('[aria-label="Lý do ghi tay chuyển khoản"]', 'ngan'))
+  expect(getSubmitBtn().getAttribute('aria-disabled')).toBe('true')
+  await act(async () => setText('[aria-label="Lý do ghi tay chuyển khoản"]', 'Khách chuyển thẳng cho chủ nhà'))
+  expect(getSubmitBtn().getAttribute('aria-disabled')).toBeNull()
+  await act(async () => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+  const submission = fetchMock.mock.calls.find(([, options]) => options?.method === 'POST')
+  expect(JSON.parse(String(submission?.[1]?.body))).toMatchObject({ hinhThuc: 'CHUYEN_KHOAN', lyDo: 'Khách chuyển thẳng cho chủ nhà' })
 })
 function setText(selector: string, value: string) {
   const element = container.querySelector(selector) as HTMLInputElement | HTMLTextAreaElement

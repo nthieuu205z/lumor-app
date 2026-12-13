@@ -325,29 +325,52 @@ describe('ThuTien', () => {
     expect(container.querySelectorAll('.btn-primary')).toHaveLength(1)
   })
 
-  it('chuyển sang hình thức Chuyển khoản trong ngăn Ghi thu hiện tài khoản nhận và mã QR động của toà', async () => {
+  it('payosBat=true: ngăn Ghi thu mặc định ở tab QR payOS, chọn nhiều hoá đơn tạo một QR gộp', async () => {
     const gocFetch = globalThis.fetch
+    const payosCalls: Array<{ url: string; body?: string }> = []
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      if (String(input) === '/api/toa-nha') return json([{ id: 3, ten: 'An Nhiên', maNganHang: '970422', tkNganHang: '000000000101' }])
+      const url = String(input)
+      if (url === '/api/toa-nha') return json([{ id: 3, ten: 'An Nhiên', maNganHang: '970422', tkNganHang: '000000000101', payosBat: true }])
+      if (url === '/api/toa-nha/3/payos/gop') {
+        payosCalls.push({ url, body: init?.body as string | undefined })
+        return json({ id: 77, trangThai: 'CHO', soTien: '3790000.00', qrCode: '000201010212', checkoutUrl: 'https://pay.payos.vn/77', hetHanLuc: new Date(Date.now() + 1_800_000).toISOString(), tenTkNhan: 'NGUYEN VAN A', cuoi4TkNhan: '8888', soHoaDon: 2 })
+      }
+      if (url === '/api/payos/yeu-cau/77') return json({ trangThai: 'CHO' })
       return gocFetch(input, init)
     }))
-    await mount()
+    await mount('CHU')
     await bam(nutTheoNhan('Ghi thu Nguyễn Quang Huy'))
-    const select = ngan()!.querySelectorAll('select')[1] as HTMLSelectElement
-    await act(async () => { select.value = 'CHUYEN_KHOAN'; select.dispatchEvent(new Event('change', { bubbles: true })) })
-    const box = ngan()!.querySelector('[data-thu-chuyen-khoan]')!
-    expect(box.textContent).toContain('MB Bank · BIN 970422 · STK 000000000101')
-    expect(box.textContent).toContain('HD-1 HD-2 HD-6')
-    await vi.waitFor(() => expect(ngan()!.querySelector('img[data-thu-qr]')?.getAttribute('src')).toMatch(/^data:image\/svg\+xml/))
+    expect(ngan()!.querySelector('[data-thu-payos-gop]')).not.toBeNull()
+    expect(ngan()!.querySelector('[data-thu-chuyen-khoan]')).toBeNull()
+    const checkboxes = Array.from(ngan()!.querySelectorAll<HTMLInputElement>('[data-thu-payos-gop] input[type="checkbox"]'))
+    expect(checkboxes).toHaveLength(3)
+    await bam(checkboxes[2]) // bỏ chọn tháng thứ 3 → còn 2 hoá đơn
+    await bam(ngan()!.querySelector('[data-tao-qr-payos-gop]'))
+    await vi.waitFor(() => expect(ngan()!.querySelector('[data-qr-payos] img[data-qr]')?.getAttribute('src')).toMatch(/^data:image\/svg\+xml/))
+    expect(payosCalls).toHaveLength(1)
+    expect(JSON.parse(payosCalls[0].body!).hoaDonIds).toEqual([1, 2])
   })
 
-  it('chọn Chuyển khoản khi toà chưa cấu hình đủ BIN/STK sẽ dẫn tới hồ sơ toà', async () => {
-    await mount()
+  it('payosBat=false: Chủ thấy banner Bật thanh toán tự động; chuyển khoản ghi tay bắt lý do ≥ 10 ký tự và không còn VietQR/STK', async () => {
+    const gocFetch = globalThis.fetch
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === '/api/toa-nha') return json([{ id: 3, ten: 'An Nhiên', maNganHang: '970422', tkNganHang: '000000000101', payosBat: false }])
+      return gocFetch(input, init)
+    }))
+    await mount('CHU')
+    const banner = container.querySelector('[data-banner-bat-payos] a')
+    expect(banner?.textContent).toBe('Bật thanh toán tự động')
+    expect(banner?.getAttribute('href')).toBe('/thanh-toan-tu-dong')
     await bam(nutTheoNhan('Ghi thu Nguyễn Quang Huy'))
     const selects = ngan()!.querySelectorAll('select')
     const select = selects[selects.length - 1] as HTMLSelectElement
     await act(async () => { select.value = 'CHUYEN_KHOAN'; select.dispatchEvent(new Event('change', { bubbles: true })) })
-    const link = ngan()!.querySelector('[data-thu-chuyen-khoan] a')
-    expect(link?.getAttribute('href')).toBe('/toa-nha/3')
+    expect(ngan()!.querySelector('[data-thu-chuyen-khoan], img[data-thu-qr]')).toBeNull()
+    expect(nutNgan('Ghi thu 5.685.000 ₫').getAttribute('aria-disabled')).toBe('true')
+    const lyDoInput = ngan()!.querySelector<HTMLInputElement>('input[aria-label="Lý do ghi tay chuyển khoản"]')!
+    await nhap(lyDoInput, 'ngan')
+    expect(nutNgan('Ghi thu 5.685.000 ₫').getAttribute('aria-disabled')).toBe('true')
+    await nhap(lyDoInput, 'Khách chuyển thẳng cho chủ nhà')
+    expect(nutNgan('Ghi thu 5.685.000 ₫').getAttribute('aria-disabled')).toBeNull()
   })
 })

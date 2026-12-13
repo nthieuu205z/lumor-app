@@ -2,6 +2,7 @@ package com.prj1.ccm.toanha;
 
 import com.prj1.ccm.auth.AuthInterceptor;
 import com.prj1.ccm.nguoidung.NguoiDung;
+import com.prj1.ccm.payos.YeuCauThanhToanPayosService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -28,6 +29,7 @@ public class ToaNhaController {
     private final DanhMucDichVuService danhMucDichVuService;
     private final KyThanhToanService kyThanhToanService;
     private final ChiSoDichVuService chiSoDichVuService;
+    private final YeuCauThanhToanPayosService payosService;
 
     public ToaNhaController(
             PhanQuyenToaService phanQuyenToaService,
@@ -35,7 +37,8 @@ public class ToaNhaController {
             DanhMucPhongService danhMucPhongService,
             DanhMucDichVuService danhMucDichVuService,
             KyThanhToanService kyThanhToanService,
-            ChiSoDichVuService chiSoDichVuService
+            ChiSoDichVuService chiSoDichVuService,
+            YeuCauThanhToanPayosService payosService
     ) {
         this.phanQuyenToaService = phanQuyenToaService;
         this.danhMucToaNhaService = danhMucToaNhaService;
@@ -43,6 +46,7 @@ public class ToaNhaController {
         this.danhMucDichVuService = danhMucDichVuService;
         this.kyThanhToanService = kyThanhToanService;
         this.chiSoDichVuService = chiSoDichVuService;
+        this.payosService = payosService;
     }
 
     /**
@@ -55,9 +59,10 @@ public class ToaNhaController {
     @GetMapping
     public List<ThongTinToaNha> danhSachToaNha(HttpServletRequest request) {
         NguoiDung nguoiDung = (NguoiDung) request.getAttribute(AuthInterceptor.CURRENT_USER_ATTRIBUTE);
+        boolean payosBat = payosService.bat(nguoiDung.toChucId());
         return phanQuyenToaService.danhSachToaNhaNguoiDungDuocXem(nguoiDung)
                 .stream()
-                .map(ThongTinToaNha::tuToaNha)
+                .map(t -> ThongTinToaNha.tuToaNha(t, payosBat))
                 .toList();
     }
 
@@ -72,7 +77,7 @@ public class ToaNhaController {
     public ThongTinToaNha chiTietToaNha(@PathVariable Long toaNhaId, HttpServletRequest request) {
         NguoiDung nguoiDung = (NguoiDung) request.getAttribute(AuthInterceptor.CURRENT_USER_ATTRIBUTE);
         return ThongTinToaNha.tuToaNha(
-                phanQuyenToaService.layToaNhaNeuNguoiDungDuocXem(nguoiDung, toaNhaId)
+                phanQuyenToaService.layToaNhaNeuNguoiDungDuocXem(nguoiDung, toaNhaId), payosService.bat(nguoiDung.toChucId())
         );
     }
 

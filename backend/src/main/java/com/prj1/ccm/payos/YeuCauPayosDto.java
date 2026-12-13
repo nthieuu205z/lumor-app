@@ -11,6 +11,8 @@ public record YeuCauPayosDto(
         String checkoutUrl,
         Instant hetHanLuc,
         String tenTkNhan,
-        String cuoi4TkNhan
+        String cuoi4TkNhan,
+        /** Số hoá đơn (tháng) QR này trả; 1 = QR một hoá đơn như cũ. */
+        int soHoaDon
 ) {
 }

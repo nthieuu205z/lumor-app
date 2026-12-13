@@ -41,9 +41,9 @@ describe('Thu tiền: QR payOS của QL/Chủ', () => {
     expect(container.querySelector('[data-payos] img[data-qr]')!.getAttribute('src')).toMatch(/^data:image\/svg\+xml/)
   })
 
-  it('tổ chức chưa bật payOS (409 PAYOS_CHUA_CAU_HINH) → báo dùng VietQR, không vỡ màn', async () => {
+  it('tổ chức chưa bật payOS (409 PAYOS_CHUA_CAU_HINH) → báo dùng ghi thu tiền mặt, không vỡ màn', async () => {
     taoPayos = () => json({ thongBao: 'PAYOS_CHUA_CAU_HINH' }, 409) // đúng dạng backend trả (ResponseStatusException)
     await mo(); await bam()
-    expect(container.querySelector('[data-qr-payos-loi]')!.textContent).toContain('Tổ chức chưa bật payOS')
+    expect(container.querySelector('[data-qr-payos-loi]')!.textContent).toContain('Tổ chức chưa bật thanh toán tự động (payOS)')
   })
 })

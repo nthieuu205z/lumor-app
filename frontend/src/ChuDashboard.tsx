@@ -386,6 +386,13 @@ export function ChuDashboard({ token, mobile = false }: Props): React.ReactEleme
         </div>
       </header>
 
+      {toaNhaList.length > 0 && toaNhaList.every((b) => b.payosBat === false) ? (
+        <div className="alert" data-banner-bat-payos role="note" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, background: 'var(--ma-waiting-bg)', color: 'var(--ma-text-primary)', marginBottom: 14 }}>
+          <span>Chưa bật thanh toán tự động (payOS) — khách chưa quét QR tự xác nhận được.</span>
+          <a className="btn btn-primary btn-sm" href="/thanh-toan-tu-dong">Bật thanh toán tự động</a>
+        </div>
+      ) : null}
+
       {kyNhanh === 'tuy_chon' ? (
         <BoLocThangNam
           tuNgay={tuNgay}

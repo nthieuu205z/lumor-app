@@ -1,15 +1,11 @@
-import QRCode from 'qrcode'
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import './CanTra.css'
 import type { ThongTinHoaDonChiTiet, ThongTinHoaDonLichSu } from './api'
 import { bayGio } from './dongHo'
-import { Button } from './design/core/Button'
 import { dinhDangNgayIso, dinhDangTien } from './design/core/format'
 import { Icon } from './design/core/Icon'
-import { baoDaChuyenKhoan, fetchThanhToanCong, fetchYeuCauPayos, taoYeuCauPayosCong, type ThongTinThanhToanCong } from './managementApi'
+import { fetchThanhToanCong, fetchYeuCauPayos, taoYeuCauPayosCong, taoYeuCauPayosGopCong, type ThongTinThanhToanCong } from './managementApi'
 import QrPayos from './QrPayos'
-import { taoChuoiVietQr } from './vietQr'
-import { NGAN_HANG_VN, taiKhoanNhanHopLe, timNganHangTheoBin } from './nganHangVn'
 import { nhanThang } from './tienTheoNguoi'
 import { EmptyState } from './design/feedback/EmptyState'
 
@@ -75,7 +71,7 @@ function TongQuan({ hoaDon, chuaTra, moi }: { hoaDon: ThongTinHoaDonChiTiet; chu
             <p className="nt-phu">
               {chuaTra.length} tháng chưa trả đủ. Tháng cũ nhất {quaHan ? 'quá hạn từ' : 'hạn'} <b>{dinhDangNgayIso(cuNhat.hanThanhToan)}</b>.
             </p>
-            <a className="btn btn-primary btn-touch btn-block" data-tra-tat-ca href="/hoa-don-cua-toi?tra=tat-ca">Trả {dinhDangTien(tong)} ₫</a>
+            <a className="btn btn-primary btn-touch btn-block" data-tra-tat-ca href="/hoa-don-cua-toi?tra=tat-ca">{chuaTra.length > 1 ? `Trả tất cả (${chuaTra.length} tháng) — ${dinhDangTien(tong)} ₫` : `Trả ${dinhDangTien(tong)} ₫`}</a>
             {chuaTra.length > 1 ? (
               <a className="btn btn-ghost btn-block" data-tra-mot-ky href={`/hoa-don-cua-toi?tra=${cuNhat.hoaDonId}`}>Chỉ trả tháng {cuNhat.thang ?? kyCua(cuNhat)} trước · {dinhDangTien(cuNhat.conLai)} ₫</a>
             ) : null}
@@ -135,29 +131,18 @@ function TongQuan({ hoaDon, chuaTra, moi }: { hoaDon: ThongTinHoaDonChiTiet; chu
   )
 }
 
-const KHONG_CHEP = 'Không chép được, hãy chọn nội dung rồi chép thủ công.'
-
-function TraTien({ token, ds: dsTatCa, onDaNhan }: { token?: string; ds: ThongTinHoaDonLichSu[]; onDaNhan: (t: { daNhan: string }) => void }) {
-  const [daChep, setDaChep] = useState<string | null>(null)
+function TraTien({ token, ds, onDaNhan }: { token?: string; ds: ThongTinHoaDonLichSu[]; onDaNhan: (t: { daNhan: string }) => void }) {
   const [tt, setTt] = useState<ThongTinThanhToanCong | null | 'loi'>(null)
-  const [qr, setQr] = useState<string | null>(null)
   const co = tt && tt !== 'loi' ? tt : null
   const payos = Boolean(co?.payosBat) && Boolean(token)
-  // payOS: mỗi QR đúng một hoá đơn → trả lần lượt từ tháng cũ nhất.
-  const cuNhat = useMemo(() => [...dsTatCa].sort((a, b) => a.hanThanhToan.localeCompare(b.hanThanhToan))[0], [dsTatCa])
-  const ds = payos && cuNhat ? [cuNhat] : dsTatCa
-  const taoYeuCau = useCallback(() => taoYeuCauPayosCong(token!, cuNhat.hoaDonId), [token, cuNhat.hoaDonId])
+  const ids = useMemo(() => [...ds].sort((a, b) => a.hanThanhToan.localeCompare(b.hanThanhToan)).map((h) => h.hoaDonId), [ds])
+  const idsKey = ids.join(',')
+  const taoYeuCau = useCallback(() => {
+    const dsId = idsKey.split(',').map(Number)
+    return dsId.length > 1 ? taoYeuCauPayosGopCong(token!, dsId) : taoYeuCauPayosCong(token!, dsId[0])
+  }, [token, idsKey])
   const layTinhTrang = useCallback((id: number) => fetchYeuCauPayos(token!, id), [token])
-  const [daBao, setDaBao] = useState<Set<number>>(() => new Set(dsTatCa.filter((h) => h.baoDaChuyenLuc).map((h) => h.hoaDonId)))
-  const [dangBao, setDangBao] = useState(false)
-  const [loiBao, setLoiBao] = useState<string | null>(null)
-  const noiDung = ds.map((h) => h.maHoaDon).join(' ')
   const soTien = tongTien(ds)
-  const chep = (chu: string, nhan: string) => {
-    const ghi = navigator.clipboard?.writeText(chu)
-    if (!ghi) return setDaChep(KHONG_CHEP)
-    ghi.then(() => setDaChep(`Đã chép ${nhan}.`), () => setDaChep(KHONG_CHEP))
-  }
 
   useEffect(() => {
     if (!token) return
@@ -165,33 +150,6 @@ function TraTien({ token, ds: dsTatCa, onDaNhan }: { token?: string; ds: ThongTi
     fetchThanhToanCong(token).then((d) => song && setTt(d), () => song && setTt('loi'))
     return () => { song = false }
   }, [token])
-
-  const coTkHopLe = Boolean(co && taiKhoanNhanHopLe(co.maNganHang, co.soTaiKhoan))
-  useEffect(() => {
-    if (payos || !co || !coTkHopLe || Number(soTien) <= 0) { setQr(null); return }
-    let song = true
-    const chuoi = taoChuoiVietQr({ maNganHang: co.maNganHang.trim(), soTaiKhoan: co.soTaiKhoan.trim(), soTien: Number(soTien), noiDung })
-    QRCode.toString(chuoi, { type: 'svg', margin: 1 }).then((svg) => song && setQr(`data:image/svg+xml;utf8,${encodeURIComponent(svg)}`), () => song && setQr(null))
-    return () => { song = false }
-  }, [payos, co, coTkHopLe, soTien, noiDung])
-
-  const nhanNganHangCong = (item: ThongTinThanhToanCong): string => {
-    const nh = timNganHangTheoBin(item.maNganHang)
-    if (!item.tenNganHang) return `Ngân hàng (mã ${item.maNganHang})`
-    const bankKhac = NGAN_HANG_VN.some((b) => b.bin !== item.maNganHang && item.tenNganHang!.toLowerCase().includes(b.tenNgan.toLowerCase()))
-    if (nh && bankKhac) return `${nh.tenNgan} (mã ${item.maNganHang})`
-    return item.tenNganHang
-  }
-
-  const daBaoHet = ds.every((h) => daBao.has(h.hoaDonId))
-  const bao = async () => {
-    if (!token) return
-    setDangBao(true); setLoiBao(null)
-    try {
-      for (const h of ds) if (!daBao.has(h.hoaDonId)) await baoDaChuyenKhoan(token, h.hoaDonId)
-      setDaBao(new Set(ds.map((h) => h.hoaDonId)))
-    } catch (e) { setLoiBao(e instanceof Error ? e.message : 'Chưa báo được. Thử lại hoặc gọi quản lý.') } finally { setDangBao(false) }
-  }
 
   return (
     <>
@@ -203,35 +161,20 @@ function TraTien({ token, ds: dsTatCa, onDaNhan }: { token?: string; ds: ThongTi
       {payos ? (
         <section className="nt-khoi" aria-labelledby="can-tra-ck" data-tra-payos>
           <h2 className="nt-h2" id="can-tra-ck">Quét mã để trả</h2>
-          {dsTatCa.length > 1 ? <p className="nt-phu" data-tra-payos-tung-thang>Mỗi mã QR trả một tháng. Trả xong tháng này, quay lại Tiền nhà để trả tháng kế tiếp.</p> : null}
+          {ds.length > 1 ? <p className="nt-phu" data-tra-payos-gop>Một mã QR trả gộp {ds.length} tháng; tiền về tự chia từ tháng cũ nhất.</p> : null}
           <QrPayos taoYeuCau={taoYeuCau} layTinhTrang={layTinhTrang} onDaNhan={onDaNhan} />
         </section>
-      ) : null}
-      {payos ? null : <section className="nt-khoi" aria-labelledby="can-tra-ck" data-tra-chuyen-khoan>
-        <h2 className="nt-h2" id="can-tra-ck">Chuyển khoản tới</h2>
-        {co && coTkHopLe ? (
-          <>
-            <div className="nt-dong">
-              <span className="nt-dong-trai"><span className="nt-phu">{nhanNganHangCong(co)}{co.chuTaiKhoan ? ` · ${co.chuTaiKhoan}` : ''}</span><span className="nt-ten" data-so-tai-khoan>{co.soTaiKhoan}</span></span>
-              <Button variant="secondary" data-chep-so-tai-khoan onClick={() => chep(co.soTaiKhoan, 'số tài khoản')}>Chép</Button>
-            </div>
-            {qr ? <img className="nt-qr" data-qr src={qr} alt={`Mã QR chuyển khoản ${dinhDangTien(soTien)} ₫`} width={220} height={220} /> : null}
-          </>
-        ) : tt === 'loi' || (co && !coTkHopLe) ? <p className="nt-phu" data-tra-khong-co-tk>Chưa lấy được số tài khoản hợp lệ trong app. Hỏi quản lý số tài khoản của toà.</p>
-          : <p className="nt-phu" aria-busy="true">Đang tải số tài khoản…</p>}
-        <div className="nt-dong">
-          <span className="nt-dong-trai"><span className="nt-phu">Nội dung chuyển khoản</span><span className="nt-noidung" data-noi-dung-ck>{ds.map((h, i) => <span key={h.hoaDonId} className="nt-ma">{i > 0 ? ' ' : ''}{h.maHoaDon}</span>)}</span></span>
-          <Button variant="secondary" data-chep-noi-dung onClick={() => chep(noiDung, 'nội dung chuyển khoản')}>Chép</Button>
-        </div>
-        <p className="nt-phu" role="status" data-da-chep>{daChep}</p>
-      </section>}
-      {token && !payos ? (
-        <div className="nt-day" data-bao-chuyen>
-          {daBaoHet ? <p className="nt-trangthai" role="status" data-da-bao>Đã báo chuyển, chờ quản lý xác nhận.</p>
-            : <Button variant="primary" className="btn-touch btn-block" data-toi-da-chuyen blocked={dangBao} blockedReason="Đang gửi báo chuyển…" onClick={() => void bao()}>Tôi đã chuyển khoản</Button>}
-          {loiBao ? <p className="nt-phu nt-tre" role="alert">{loiBao}</p> : null}
-        </div>
-      ) : null}
+      ) : token && tt === null ? (
+        <section className="nt-khoi" aria-labelledby="can-tra-ck" data-tra-dang-tai>
+          <h2 className="nt-h2" id="can-tra-ck">Thanh toán</h2>
+          <p className="nt-phu" aria-busy="true">Đang tải thông tin thanh toán…</p>
+        </section>
+      ) : (
+        <section className="nt-khoi" aria-labelledby="can-tra-ck" data-tra-chua-bat-payos>
+          <h2 className="nt-h2" id="can-tra-ck">Thanh toán</h2>
+          <p className="nt-phu" role="status">Chủ nhà chưa bật thanh toán online — vui lòng thanh toán trực tiếp cho quản lý.</p>
+        </section>
+      )}
     </>
   )
 }

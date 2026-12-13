@@ -29,6 +29,9 @@ public class ThanhToanService {
             "Hoá đơn đã thanh toán đủ; phần thu thêm sẽ thành số dư. Hãy xác nhận để tiếp tục.";
     private static final String THONG_BAO_HOA_DON_CHUA_PHAT_HANH = "Chỉ hoá đơn đã phát hành mới được ghi nhận thanh toán.";
     private static final String THONG_BAO_HOA_DON_DA_HUY = "Hoá đơn đã huỷ không được ghi nhận thanh toán.";
+    private static final int LY_DO_GHI_TAY_TOI_THIEU = 10;
+    private static final String THONG_BAO_GHI_TAY_CHUYEN_KHOAN_THIEU_LY_DO =
+            "Ghi tay chuyển khoản là ca ngoại lệ (khách chuyển thẳng cho chủ): nhập lý do ít nhất 10 ký tự.";
     private static final String THONG_BAO_CHUYEN_TRANG_THAI_KHONG_HOP_LE = "Không thể cập nhật trạng thái hoá đơn.";
     private static final String THONG_BAO_DOI_UNG_KHONG_HOP_LE = "Yêu cầu bút toán đối ứng không hợp lệ.";
     private static final String THONG_BAO_DOI_UNG_SO_TIEN_LON_HON_KHONG = "Số tiền đối ứng phải lớn hơn 0.";
@@ -66,11 +69,17 @@ public class ThanhToanService {
         kiemTraVaiTro(nguoiDung);
         phanQuyenToaService.layToaNhaNeuNhanVienDuocXem(nguoiDung, toaNhaId);
         YeuCauThanhToan hopLe = chuanHoa(yeuCau);
+        // Chuyển khoản thường đi qua payOS (ghiNhanTuPayos); ghi tay chuyển khoản là ca ngoại lệ nên bắt buộc có lý do, ghi vào nhật ký.
+        String lyDo = hopLe.lyDo() == null ? "" : hopLe.lyDo().trim();
+        if (hopLe.hinhThuc() == HinhThucThanhToan.CHUYEN_KHOAN && lyDo.length() < LY_DO_GHI_TAY_TOI_THIEU) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, THONG_BAO_GHI_TAY_CHUYEN_KHOAN_THIEU_LY_DO);
+        }
 
         ThanhToanRepository.HoaDonThanhToan hoaDon = thanhToanRepository
                 .timHoaDon(toaNhaId, kyId, hoaDonId, true)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        return ghiNhanTrenHoaDon(hoaDon, hopLe, nguoiDung.id(), nguoiDung.id(), "GHI_NHAN_THANH_TOAN");
+        return ghiNhanTrenHoaDon(hoaDon, hopLe, nguoiDung.id(), nguoiDung.id(), "GHI_NHAN_THANH_TOAN",
+                hopLe.hinhThuc() == HinhThucThanhToan.CHUYEN_KHOAN ? lyDo : null);
     }
 
     /** Kết quả ghi thu payOS: {@code tuChoi} khác null = không ghi (hoá đơn không còn nhận tiền), giao dịch chờ xử lý tay. */
@@ -96,7 +105,7 @@ public class ThanhToanService {
         if (truoc == TrangThaiHoaDon.DA_THANH_TOAN && thanhToanRepository.coThanhToanQuyetToan(hoaDonId)) {
             return new KetQuaGhiNhanPayos(null, KetQuaGhiNhanPayos.HOA_DON_DA_QUYET_TOAN);
         }
-        return new KetQuaGhiNhanPayos(ghiNhanTrenHoaDon(hoaDon, hopLe, null, nguoiTaoYeuCauId, "GHI_NHAN_THANH_TOAN_PAYOS"), null);
+        return new KetQuaGhiNhanPayos(ghiNhanTrenHoaDon(hoaDon, hopLe, null, nguoiTaoYeuCauId, "GHI_NHAN_THANH_TOAN_PAYOS", null), null);
     }
 
     /** Phần chung sau khi đã kiểm quyền và khoá hoá đơn; ném CONFLICT khi hoá đơn không nhận được tiền. */
@@ -105,7 +114,8 @@ public class ThanhToanService {
             YeuCauThanhToan hopLe,
             Long nguoiThuId,
             Long nguoiNhatKyId,
-            String hanhDong
+            String hanhDong,
+            String lyDoGhiTay
     ) {
         BigDecimal daThuTruoc = tongDaiSo(hoaDon.hoaDonId());
         TrangThaiHoaDon trangThaiTruoc = tinhTrangThai(hoaDon, daThuTruoc);
@@ -157,7 +167,7 @@ public class ThanhToanService {
                 trangThaiMoi.name() + ":" + daThu.toPlainString(),
                 null,
                 null,
-                null,
+                lyDoGhiTay,
                 null
         );
 
@@ -345,7 +355,7 @@ public class ThanhToanService {
                 || yeuCau.soTien().precision() - yeuCau.soTien().scale() > MONEY_PRECISION - MONEY_SCALE) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, THONG_BAO_YEU_CAU_KHONG_HOP_LE);
         }
-        return new YeuCauThanhToan(yeuCau.soTien().setScale(MONEY_SCALE), yeuCau.hinhThuc(), yeuCau.ngayThu(), yeuCau.xacNhanThuThem());
+        return new YeuCauThanhToan(yeuCau.soTien().setScale(MONEY_SCALE), yeuCau.hinhThuc(), yeuCau.ngayThu(), yeuCau.xacNhanThuThem(), yeuCau.lyDo());
     }
 
     private YeuCauDoiUng chuanHoaDoiUng(YeuCauDoiUng yeuCau) {

@@ -176,15 +176,6 @@ class NgayNghiepVuIntegrationTest {
                 LocalDate.class, fx.a.phu("diemDoId"), fx.a.kyId());
         assertThat(ngayGhiChung).isEqualTo(ngayA);
 
-        // 5. Báo đã chuyển -> bao_luc theo ngày A
-        mvc.perform(post("/api/cong/hoa-don/" + fx.a.hoaDonId() + "/bao-da-chuyen")
-                        .header("Authorization", "Bearer " + ntA))
-                .andExpect(status().isOk());
-        LocalDate ngayBao = jdbc.queryForObject(
-                "SELECT (bao_luc AT TIME ZONE 'Asia/Ho_Chi_Minh')::date FROM BAO_DA_CHUYEN WHERE hoa_don_id = ?",
-                LocalDate.class, fx.a.hoaDonId());
-        assertThat(ngayBao).isEqualTo(ngayA);
-
         // 6. Tạo toà nhà mới -> pccc_ngay_kiem_tra_tiep = ngày A
         String maToaMoi = "TM-" + UUID.randomUUID().toString().substring(0, 6);
         mvc.perform(post("/api/toa-nha")
@@ -245,14 +236,6 @@ class NgayNghiepVuIntegrationTest {
                 "SELECT ngay_lap FROM TAI_SAN_PHONG WHERE phong_id = ? ORDER BY id DESC LIMIT 1",
                 LocalDate.class, fx.b.phongId());
         assertThat(tsB).isEqualTo(ngayB);
-
-        mvc.perform(post("/api/cong/hoa-don/" + fx.b.hoaDonId() + "/bao-da-chuyen")
-                        .header("Authorization", "Bearer " + ntB))
-                .andExpect(status().isOk());
-        LocalDate baoB = jdbc.queryForObject(
-                "SELECT (bao_luc AT TIME ZONE 'Asia/Ho_Chi_Minh')::date FROM BAO_DA_CHUYEN WHERE hoa_don_id = ?",
-                LocalDate.class, fx.b.hoaDonId());
-        assertThat(baoB).isEqualTo(ngayB);
     }
 
     @Test

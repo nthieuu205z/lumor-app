@@ -6,6 +6,7 @@ import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -23,13 +24,18 @@ class PayosRepository {
     }
 
     record HoaDon(long id, long toChucId, long toaNhaId, String maHoaDon, String soPhong, String trangThai, BigDecimal tongTien,
-                  BigDecimal daThu) {
+                  BigDecimal daThu, long hopDongId, LocalDate hanThanhToan) {
+    }
+
+    /** Một dòng nối yêu cầu ↔ hoá đơn: phần server tính lúc tạo QR và phần tiền về đã chia cho hoá đơn đó. */
+    record LienKet(long hoaDonId, BigDecimal soTienPhanBo, BigDecimal daPhanBo) {
     }
 
     private static final String COT_YEU_CAU = "id, order_code, to_chuc_id, hoa_don_id, so_tien, payment_link_id, chuoi_emv, checkout_url, "
             + "ten_tk_nhan, cuoi4_tk_nhan, trang_thai, het_han_luc, nguoi_tao_id";
     private static final String TU_HOA_DON = """
-            SELECT hd.id, hd.to_chuc_id, p.toa_nha_id, hd.ma_hoa_don, p.so_phong, hd.trang_thai, hd.tong_tien, hd.da_thu
+            SELECT hd.id, hd.to_chuc_id, p.toa_nha_id, hd.ma_hoa_don, p.so_phong, hd.trang_thai, hd.tong_tien, hd.da_thu,
+                   hd.hop_dong_id, hd.han_thanh_toan
             FROM HOA_DON hd JOIN HOP_DONG h ON h.id = hd.hop_dong_id JOIN PHONG p ON p.id = h.phong_id
             """;
 
@@ -55,7 +61,8 @@ class PayosRepository {
             rs.getString("trang_thai"), luc(rs, "het_han_luc"), rs.getLong("nguoi_tao_id"));
 
     private static final RowMapper<HoaDon> HOA_DON = (rs, i) -> new HoaDon(rs.getLong(1), rs.getLong(2), rs.getLong(3),
-            rs.getString(4), rs.getString(5), rs.getString(6), rs.getBigDecimal(7), rs.getBigDecimal(8));
+            rs.getString(4), rs.getString(5), rs.getString(6), rs.getBigDecimal(7), rs.getBigDecimal(8), rs.getLong(9),
+            rs.getObject(10, LocalDate.class));
 
     // ---- cấu hình
     Optional<CauHinh> timCauHinh(long toChucId) {
@@ -103,16 +110,62 @@ class PayosRepository {
                 .stream().findFirst();
     }
 
+    private static String dauHoi(int n) {
+        return String.join(",", java.util.Collections.nCopies(n, "?"));
+    }
+
+    /** Hoá đơn của chính người thuê, cũ nhất trước (hạn rồi id). Thiếu hoá đơn nào thì danh sách ngắn hơn {@code ids}. */
+    List<HoaDon> timHoaDonCuaNguoiThue(List<Long> ids, long nguoiThueId) {
+        var tham = new java.util.ArrayList<Object>(ids);
+        tham.add(nguoiThueId);
+        return jdbc.query(TU_HOA_DON + " WHERE hd.id IN (" + dauHoi(ids.size()) + ") AND h.nguoi_thue_id = ? ORDER BY hd.han_thanh_toan, hd.id",
+                HOA_DON, tham.toArray());
+    }
+
+    List<HoaDon> timHoaDonTrongToa(long toaNhaId, List<Long> ids) {
+        var tham = new java.util.ArrayList<Object>(ids);
+        tham.add(toaNhaId);
+        return jdbc.query(TU_HOA_DON + " WHERE hd.id IN (" + dauHoi(ids.size()) + ") AND p.toa_nha_id = ? ORDER BY hd.han_thanh_toan, hd.id",
+                HOA_DON, tham.toArray());
+    }
+
+    /** Khoá các hoá đơn theo id tăng dần (mọi luồng cùng thứ tự → không deadlock) trước khi ghi thu. */
+    void khoaHoaDon(List<Long> ids) {
+        var sapXep = ids.stream().sorted().toList();
+        jdbc.queryForList("SELECT id FROM HOA_DON WHERE id IN (" + dauHoi(sapXep.size()) + ") ORDER BY id FOR UPDATE", Long.class, sapXep.toArray());
+    }
+
     Optional<HoaDon> timHoaDon(long hoaDonId) {
         return jdbc.query(TU_HOA_DON + " WHERE hd.id = ?", HOA_DON, hoaDonId).stream().findFirst();
     }
 
     // ---- yêu cầu thanh toán
-    Optional<YeuCau> timDungLai(long hoaDonId, long nguoiTaoId, BigDecimal soTien) {
+    /** Yêu cầu CHO còn hạn cùng người tạo, cùng số tiền và đúng cùng tập hoá đơn ({@code ids} đã sắp tăng dần). */
+    Optional<YeuCau> timDungLai(List<Long> ids, long nguoiTaoId, BigDecimal soTien) {
+        String tap = ids.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(",", "{", "}"));
         return jdbc.query("SELECT " + COT_YEU_CAU + """
-                 FROM YEU_CAU_THANH_TOAN_PAYOS WHERE hoa_don_id = ? AND nguoi_tao_id = ? AND trang_thai = 'CHO' AND so_tien = ?
-                   AND het_han_luc >= now() + interval '2 minutes' ORDER BY id DESC LIMIT 1
-                """, YEU_CAU, hoaDonId, nguoiTaoId, soTien).stream().findFirst();
+                 FROM YEU_CAU_THANH_TOAN_PAYOS y WHERE nguoi_tao_id = ? AND trang_thai = 'CHO' AND so_tien = ?
+                   AND het_han_luc >= now() + interval '2 minutes'
+                   AND (SELECT array_agg(l.hoa_don_id ORDER BY l.hoa_don_id) FROM YEU_CAU_PAYOS_HOA_DON l WHERE l.yeu_cau_id = y.id) = ?::bigint[]
+                 ORDER BY id DESC LIMIT 1
+                """, YEU_CAU, nguoiTaoId, soTien, tap).stream().findFirst();
+    }
+
+    void themLienKet(long yeuCauId, long toChucId, long hoaDonId, BigDecimal soTienPhanBo) {
+        jdbc.update("INSERT INTO YEU_CAU_PAYOS_HOA_DON(yeu_cau_id, to_chuc_id, hoa_don_id, so_tien_phan_bo) VALUES (?, ?, ?, ?)",
+                yeuCauId, toChucId, hoaDonId, soTienPhanBo);
+    }
+
+    /** Hoá đơn của yêu cầu, cũ nhất trước: thứ tự chia tiền khi tiền về. */
+    List<LienKet> lienKet(long yeuCauId) {
+        return jdbc.query("""
+                SELECT l.hoa_don_id, l.so_tien_phan_bo, l.da_phan_bo FROM YEU_CAU_PAYOS_HOA_DON l JOIN HOA_DON hd ON hd.id = l.hoa_don_id
+                WHERE l.yeu_cau_id = ? ORDER BY hd.han_thanh_toan, hd.id
+                """, (rs, i) -> new LienKet(rs.getLong(1), rs.getBigDecimal(2), rs.getBigDecimal(3)), yeuCauId);
+    }
+
+    void congDaPhanBo(long yeuCauId, long hoaDonId, BigDecimal them) {
+        jdbc.update("UPDATE YEU_CAU_PAYOS_HOA_DON SET da_phan_bo = da_phan_bo + ? WHERE yeu_cau_id = ? AND hoa_don_id = ?", them, yeuCauId, hoaDonId);
     }
 
     long layOrderCodeMoi() {
@@ -145,8 +198,8 @@ class PayosRepository {
 
     /** Chuyển yêu cầu CHO của hoá đơn sang HUY; trả (toChucId, orderCode) để gọi payOS huỷ sau commit. */
     List<long[]> huyChoCuaHoaDon(long hoaDonId) {
-        return jdbc.query("UPDATE YEU_CAU_THANH_TOAN_PAYOS SET trang_thai = 'HUY' WHERE hoa_don_id = ? AND trang_thai = 'CHO' "
-                + "RETURNING to_chuc_id, order_code", (rs, i) -> new long[]{rs.getLong(1), rs.getLong(2)}, hoaDonId);
+        return jdbc.query("UPDATE YEU_CAU_THANH_TOAN_PAYOS SET trang_thai = 'HUY' WHERE trang_thai = 'CHO' "
+                + "AND id IN (SELECT yeu_cau_id FROM YEU_CAU_PAYOS_HOA_DON WHERE hoa_don_id = ?) RETURNING to_chuc_id, order_code", (rs, i) -> new long[]{rs.getLong(1), rs.getLong(2)}, hoaDonId);
     }
 
     void huyChoCuaToChuc(long toChucId) {

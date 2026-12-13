@@ -6,7 +6,6 @@ DELETE /api/tai-san/{id} | -
 PATCH /api/lich-hen/{id}/trang-thai | {"trangThai":"DA_XAC_NHAN"}
 POST /api/canh-bao-tieu-thu/{id}/trang-thai | {"trangThai":"DANG_KIEM_TRA","ghiChu":"x"}
 POST /api/cong-to-dung-chung/ghi-chi-so | {"diemDoId":${diemDoId},"kyId":${kyId},"chiSoDau":0,"chiSoCuoi":10,"coThayCongTo":false,"ghiChu":"x"}
-POST /api/cong/hoa-don/{hoaDonId}/bao-da-chuyen | -
 POST /api/dich-vu/{dichVuId}/bac-thang | {"giaBanLeBinhQuan":3000,"ngayHieuLuc":"2040-03-01","cacBac":[{"bac":1,"tuSoLuong":0,"denSoLuong":50,"tyLe":1},{"bac":2,"tuSoLuong":50,"denSoLuong":null,"tyLe":1.2}]}
 POST /api/dich-vu/{dichVuId}/bang-gia | {"donGia":1000,"ngayHieuLuc":"2040-03-01"}
 POST /api/hop-dong | {"phongId":${phong2Id},"nguoiThueId":${nguoiThueId},"ngayBatDau":"2042-01-01","ngayKetThuc":"2043-01-01","giaThue":"3000000","tienCoc":"3000000","soNgayBaoTruoc":30,"dichVuApDung":[]}
@@ -103,3 +102,5 @@ DELETE /api/payos/cau-hinh | SELF
 POST /api/payos/cau-hinh/kiem-tra | SELF
 POST /api/cong/hoa-don/{hoaDonId}/payos | -
 POST /api/toa-nha/{toaNhaId}/ky-thanh-toan/{kyId}/hoa-don/{hoaDonId}/payos | {"soTien":1000}
+POST /api/cong/payos/gop | {"hoaDonIds":[${hoaDonId}]}
+POST /api/toa-nha/{toaNhaId}/payos/gop | {"hoaDonIds":[${hoaDonId}]}

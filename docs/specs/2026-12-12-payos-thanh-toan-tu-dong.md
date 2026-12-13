@@ -188,3 +188,22 @@ Test bắt buộc (vitest, fake timers): vẽ QR từ `qrCode` ra `data:image/sv
 1. **Trả thừa / trả trùng với tiền mặt**: tiền payOS về khi hoá đơn đã đủ → (a) tự ghi và thành **số dư** trừ vào hoá đơn sau, báo Chủ/QL — *đề xuất*, vì tiền đã nằm trong TK chủ nhà, từ chối cũng không trả lại được; (b) giữ ở "Cần xử lý" chờ Chủ duyệt.
 2. **Thời hạn QR payOS**: 30 phút, hết thì bấm tạo lại — *đề xuất* (giảm rủi ro trả vào QR cũ khi số nợ đã đổi); hay 24 giờ.
 3. **Bản demo `demo.lumor.id.vn`**: không bật payOS, chỉ VietQR; thanh toán thật chỉ ở tổ chức mẫu trên prod — *đề xuất* (một kênh payOS chỉ có một webhook, và người test không chuyển nhầm tiền thật); hay Chủ tịch tạo thêm kênh payOS riêng cho demo.
+
+## Bổ sung 13/12 (đã duyệt)
+
+Áp dụng ở nhánh `feat/payos-v2` (migration `V72__payos_tra_gop.sql`):
+
+1. **Bỏ QR thủ công — chuyển khoản chỉ đi qua payOS**:
+   - Gỡ VietQR tĩnh, số tài khoản, nội dung chuyển khoản và nút "Tôi đã chuyển khoản" ở màn khách (`CanTra`) và màn QL/Chủ (`ThuTien`, `FinancePaymentPanel`); xoá `MaQrChuyenKhoan*`, `VietQrPayloadBuilder`, `LienKetMaQrChuyenKhoan`, `ThongTinBaoDaChuyen`, `frontend/src/vietQr.ts`.
+   - Không xoá cột/bảng DB; số tài khoản của toà vẫn dùng cho hợp đồng và biên lai; màn QL xử lý báo đã chuyển cũ còn treo vẫn giữ nguyên.
+   - Tổ chức chưa bật payOS (`payosBat = false` ở `/api/cong/thanh-toan` và `ThongTinToaNha`):
+     - Khách thấy câu hướng dẫn: *"Chủ nhà chưa bật thanh toán online — vui lòng thanh toán trực tiếp cho quản lý."*
+     - Chủ thấy banner *"Bật thanh toán tự động"* dẫn tới `/thanh-toan-tu-dong`.
+2. **Ghi thu tay — ưu tiên QR payOS, tiền mặt là lựa chọn phụ**:
+   - Khi tổ chức bật payOS, ngăn thu tiền mặc định ở chế độ **QR payOS**; ghi tay là lựa chọn phụ (mặc định tiền mặt).
+   - Ghi tay phương thức `CHUYEN_KHOAN` là ca ngoại lệ, bắt buộc nhập lý do **≥ 10 ký tự** (kiểm tra ở cả frontend và `ThanhToanService.ghiNhan`, lưu vào `NHAT_KY_THAO_TAC.ly_do`). `ThanhToanService.ghiNhanTuPayos` không bị ảnh hưởng.
+3. **Trả gộp nhiều tháng — một QR payOS cho nhiều hoá đơn cùng hợp đồng**:
+   - Bảng nối `YEU_CAU_PAYOS_HOA_DON` (`yeu_cau_id`, `hoa_don_id`, `to_chuc_id`, `so_tien_phan_bo`, `da_phan_bo`); chuyển dữ liệu yêu cầu V69 cũ sang bảng nối; cập nhật `xoa_to_chuc` xoá bảng nối trước khi xoá yêu cầu.
+   - API mới: `POST /api/cong/payos/gop` (khách) và `POST /api/toa-nha/{toaNhaId}/payos/gop` (Chủ/QL), rate-limit 20/giờ theo tài khoản; số tiền luôn do server tính; `description` payOS ≤ 9 ký tự.
+   - Khi tiền về (webhook hoặc đối soát bù): khoá `HOA_DON FOR UPDATE` theo id tăng dần trong một transaction, phân bổ cho hoá đơn **hạn cũ nhất trước**; phần thừa thành số dư khả dụng; hoá đơn đã huỷ/đã quyết toán chuyển `CAN_XU_LY` + thông báo Chủ; webhook lặp vẫn idempotent theo `(to_chuc_id, ma_giao_dich)`.
+   - Frontend: màn khách (`CanTra`) có nút *"Trả tất cả (N tháng) — X ₫"*; ngăn thu tiền QL/Chủ (`ThuTien`) cho chọn nhiều hoá đơn của cùng một khách để tạo một mã QR payOS gộp.

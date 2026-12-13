@@ -344,13 +344,13 @@ public class PresentationDemoSeeder implements CommandLineRunner {
                 if(!unpaid) {
                     if(halfPaid) {
                         BigDecimal paid=total.divide(money(2),2,RoundingMode.HALF_UP);
-                        payments.ghiNhan(building,period,invoice,new YeuCauThanhToan(paid,HinhThucThanhToan.CHUYEN_KHOAN,payDate1,false),manager);
+                        payments.ghiNhan(building,period,invoice,new YeuCauThanhToan(paid,HinhThucThanhToan.CHUYEN_KHOAN,payDate1,false,"Dữ liệu demo: khách chuyển thẳng cho chủ"),manager);
                     } else if(r==3) {
                         BigDecimal paid=total.divide(money(2),2,RoundingMode.HALF_UP);
-                        payments.ghiNhan(building,period,invoice,new YeuCauThanhToan(paid,HinhThucThanhToan.CHUYEN_KHOAN,payDate1,false),manager);
+                        payments.ghiNhan(building,period,invoice,new YeuCauThanhToan(paid,HinhThucThanhToan.CHUYEN_KHOAN,payDate1,false,"Dữ liệu demo: khách chuyển thẳng cho chủ"),manager);
                         payments.ghiNhan(building,period,invoice,new YeuCauThanhToan(total.subtract(paid),HinhThucThanhToan.TIEN_MAT,payDate2,false),manager);
                     } else {
-                        payments.ghiNhan(building,period,invoice,new YeuCauThanhToan(total,HinhThucThanhToan.CHUYEN_KHOAN,payDate1,false),manager);
+                        payments.ghiNhan(building,period,invoice,new YeuCauThanhToan(total,HinhThucThanhToan.CHUYEN_KHOAN,payDate1,false,"Dữ liệu demo: khách chuyển thẳng cho chủ"),manager);
                     }
                 }
             }

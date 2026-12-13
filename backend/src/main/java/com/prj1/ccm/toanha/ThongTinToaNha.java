@@ -13,9 +13,15 @@ public record ThongTinToaNha(
         String maNganHang,
         String tkNganHang,
         String nguongThatThoat,
-        boolean batBuocAnhCongTo
+        boolean batBuocAnhCongTo,
+        /** Tổ chức đã bật payOS chưa: màn thu tiền biết trước, không phải bấm mới biết. */
+        boolean payosBat
 ) {
     public static ThongTinToaNha tuToaNha(ToaNha toaNha) {
+        return tuToaNha(toaNha, false);
+    }
+
+    public static ThongTinToaNha tuToaNha(ToaNha toaNha, boolean payosBat) {
         return new ThongTinToaNha(
                 toaNha.id(),
                 toaNha.maToa(),
@@ -27,7 +33,8 @@ public record ThongTinToaNha(
                 toaNha.maNganHang(),
                 toaNha.tkNganHang(),
                 toaNha.nguongThatThoat().setScale(2, RoundingMode.UNNECESSARY).toPlainString(),
-                toaNha.batBuocAnhCongTo()
+                toaNha.batBuocAnhCongTo(),
+                payosBat
         );
     }
 }

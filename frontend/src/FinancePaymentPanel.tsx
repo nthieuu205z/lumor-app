@@ -6,7 +6,6 @@ import { Button } from './design/core/Button'
 import { Icon } from './design/core/Icon'
 import { dinhDangTien } from './design/core/format'
 import { counterPayment, downloadFinanceFile, financeRequest, getLedger, invoiceUrl, localDate, recordPayment, validMoney, type Ledger, type Payment } from './financeApi'
-import { taiKhoanNhanHopLe, timNganHangTheoBin } from './nganHangVn'
 
 export type TaiKhoanNhanToa = {
   toaNhaId?: number
@@ -22,15 +21,20 @@ type Props = {
   conLai?: string
   trangThai?: string
   taiKhoanNhan?: TaiKhoanNhanToa
+  payosBat?: boolean
+  laChu?: boolean
   onChanged?: () => void
 }
 
-/** FR-INV-11/12/13/14 presents the immutable ledger, receipts and explicit counter entries. */
-export default function FinancePaymentPanel({ token, hoaDonId, maHoaDon, conLai = '', trangThai, taiKhoanNhan, onChanged }: Props) {
+const LY_DO_CK_TOI_THIEU = 10
+
+/** FR-INV-11/12/13/14 presents QR payOS (mặc định), manual recording (tiền mặt hoặc chuyển khoản có lý do), immutable ledger, receipts and explicit counter entries. */
+export default function FinancePaymentPanel({ token, hoaDonId, conLai = '', trangThai, payosBat, laChu, onChanged }: Props) {
   const [ledger, setLedger] = useState<Ledger | null>(null)
   const [amount, setAmount] = useState(conLai)
   const [date, setDate] = useState(localDate)
   const [method, setMethod] = useState<'TIEN_MAT' | 'CHUYEN_KHOAN'>('TIEN_MAT')
+  const [manualReason, setManualReason] = useState('')
   const [extra, setExtra] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -38,8 +42,6 @@ export default function FinancePaymentPanel({ token, hoaDonId, maHoaDon, conLai 
   const [counter, setCounter] = useState<number | null>(null)
   const [counterAmount, setCounterAmount] = useState('')
   const [reason, setReason] = useState('')
-  const [qr, setQr] = useState<string | null>(null)
-  const [copied, setCopied] = useState('')
   const [reload, setReload] = useState(0)
   const [payosTien, setPayosTien] = useState(() => conLai.replace(/\.0+$/, ''))
   const [payosMo, setPayosMo] = useState<string | null>(null)
@@ -47,8 +49,6 @@ export default function FinancePaymentPanel({ token, hoaDonId, maHoaDon, conLai 
   useEffect(() => {
     let active = true
     setLedger(null)
-    setQr(null)
-    setCopied('')
     getLedger(token, hoaDonId).then((value) => { if (active) setLedger(value) }).catch((cause: unknown) => { if (active) setError(message(cause)) })
     return () => { active = false }
   }, [token, hoaDonId, reload])
@@ -59,13 +59,8 @@ export default function FinancePaymentPanel({ token, hoaDonId, maHoaDon, conLai 
     try { await action() } catch (cause) { setError(message(cause)) } finally { setBusy(false) }
   }
   function accepted(payment: Payment) {
-    setReceipt(payment); setAmount(payment.conLai); setQr(null); setCounter(null); setReason(''); setExtra(false)
+    setReceipt(payment); setAmount(payment.conLai); setCounter(null); setReason(''); setManualReason(''); setExtra(false)
     setReload((value) => value + 1); onChanged?.()
-  }
-  function copyText(value: string, label: string) {
-    const task = navigator.clipboard?.writeText(value)
-    if (!task) return
-    task.then(() => setCopied(`Đã chép ${label}.`), () => undefined)
   }
 
   const kyId = ledger?.kyId ?? null
@@ -74,19 +69,16 @@ export default function FinancePaymentPanel({ token, hoaDonId, maHoaDon, conLai 
     try {
       return await financeRequest<YeuCauPayos>(token, `${invoiceUrl({ toaNhaId: toaNhaId!, kyId: kyId!, hoaDonId })}/payos`, 'POST', { soTien: payosMo })
     } catch (cause) {
-      if (cause instanceof ApiError && (cause.ma ?? cause.message) === 'PAYOS_CHUA_CAU_HINH') throw new Error('Tổ chức chưa bật payOS. Dùng mã QR chuyển khoản ở trên.')
+      if (cause instanceof ApiError && (cause.ma ?? cause.message) === 'PAYOS_CHUA_CAU_HINH') {
+        throw new Error('Tổ chức chưa bật thanh toán tự động (payOS). Dùng ghi thu tiền mặt bên dưới.')
+      }
       throw cause
     }
   }, [token, toaNhaId, kyId, hoaDonId, payosMo])
   const hoiPayos = useCallback((id: number) => fetchYeuCauPayos(token, id), [token])
   const lap = { display: 'grid', gap: 12 } as const
   const canCollect = trangThai !== 'NHAP' && trangThai !== 'DA_HUY'
-  const coCauHinhTk = taiKhoanNhan !== undefined
-  const binNhan = taiKhoanNhan?.maNganHang?.trim() ?? ''
-  const stkNhan = taiKhoanNhan?.tkNganHang?.trim() ?? ''
-  const tkSanSang = taiKhoanNhanHopLe(binNhan, stkNhan)
-  const tenNganHang = timNganHangTheoBin(binNhan)?.tenNgan ?? (binNhan ? `Ngân hàng (BIN ${binNhan})` : 'Ngân hàng')
-  const blockedQr = busy || (coCauHinhTk && !tkSanSang)
+  const thieuLyDoCk = method === 'CHUYEN_KHOAN' && manualReason.trim().length < LY_DO_CK_TOI_THIEU
 
   return <section className="ma-no-print" aria-label="Thanh toán hoá đơn" style={{ display: 'grid', gap: 14, minWidth: 0 }}>
     <h2 className="h3">Thu tiền và sổ giao dịch</h2>
@@ -94,60 +86,51 @@ export default function FinancePaymentPanel({ token, hoaDonId, maHoaDon, conLai 
       <p role="alert" className="alert alert-danger"><Icon name="alert" />{error}</p>
     ) : null}
     {!ledger ? <p className="t-sm" aria-busy="true">Đang tải sổ giao dịch…</p> : <>
-      {canCollect ? <form onSubmit={(event) => { event.preventDefault(); if (validMoney(amount)) void run(async () => accepted(await recordPayment(token, ledger, { soTien: amount, hinhThuc: method, ngayThu: date, xacNhanThuThem: extra }))) }} className="card-sunken" style={lap}>
-        <label className="field"><span className="label">Số tiền thu (đồng)</span><input className="input" aria-label="Số tiền thu" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} required pattern="[0-9]+([.][0-9]{1,2})?" style={{ fontVariantNumeric: 'tabular-nums' }} /></label>
-        <label className="field"><span className="label">Ngày thu</span><input className="input" type="date" value={date} onChange={(event) => setDate(event.target.value)} required /></label>
-        <label className="field"><span className="label">Hình thức</span><select className="select" value={method} onChange={(event) => setMethod(event.target.value as typeof method)}><option value="TIEN_MAT">Tiền mặt</option><option value="CHUYEN_KHOAN">Chuyển khoản</option></select></label>
-        <label className="check t-sm"><input type="checkbox" checked={extra} onChange={(event) => setExtra(event.target.checked)} /> Xác nhận thu thêm khi hoá đơn đã thanh toán đủ; phần thừa được lưu thành số dư.</label>
-        <Button type="submit" blocked={busy || !validMoney(amount)} blockedReason={busy ? 'Đang ghi nhận giao dịch.' : 'Nhập số tiền lớn hơn 0, tối đa 2 chữ số thập phân.'}>Ghi nhận thu tiền</Button>
-      </form> : <p className="t-sm">Gửi hoá đơn trước khi thu tiền. Hoá đơn đã huỷ chỉ có thể xem lịch sử.</p>}
-
-      {canCollect && coCauHinhTk ? (
-        <div className="card-sunken" data-tai-khoan-nhan style={{ display: 'grid', gap: 6 }}>
-          <strong style={{ fontSize: 14 }}>Tài khoản nhận chuyển khoản</strong>
-          {tkSanSang ? (
-            <>
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <span className="t-sm" style={{ fontVariantNumeric: 'tabular-nums' }}>
-                  {tenNganHang} · BIN {binNhan} · STK <strong>{stkNhan}</strong>
-                </span>
-                <Button type="button" size="sm" variant="secondary" onClick={() => copyText(stkNhan, 'số tài khoản')}>Chép STK</Button>
-              </div>
-              {maHoaDon ? <span className="t-sm">Nội dung chuyển khoản gợi ý: <strong>{maHoaDon}</strong></span> : null}
-              {copied ? <span role="status" className="t-meta">{copied}</span> : null}
-            </>
-          ) : (
+      {kyId !== null && canCollect ? (
+        payosBat === false ? (
+          <div className="card-sunken" data-payos-chua-bat style={{ display: 'grid', gap: 6 }}>
+            <strong style={{ fontSize: 14 }}>QR payOS · chưa bật</strong>
             <p className="t-sm" style={{ margin: 0 }}>
-              Toà nhà chưa cấu hình đủ BIN ngân hàng (6 số) và số tài khoản nhận tiền.{' '}
-              <a href={`/toa-nha/${taiKhoanNhan?.toaNhaId ?? ledger.toaNhaId}`}>Cấu hình tài khoản nhận</a>
+              Tổ chức chưa bật thanh toán tự động (payOS). Dùng ghi thu tay bên dưới.
+              {laChu ? <> <a href="/thanh-toan-tu-dong">Bật thanh toán tự động</a></> : null}
             </p>
-          )}
-        </div>
+          </div>
+        ) : (
+          <div className="card-sunken" data-payos style={{ display: 'grid', gap: 10 }}>
+            <strong style={{ fontSize: 14 }}>QR payOS · tự ghi thu khi tiền về</strong>
+            {payosMo === null ? <>
+              <label className="field"><span className="label">Số tiền trên QR (đồng)</span><input className="input" aria-label="Số tiền QR payOS" inputMode="numeric" value={payosTien} onChange={(event) => setPayosTien(event.target.value)} style={{ fontVariantNumeric: 'tabular-nums' }} /></label>
+              <Button variant="primary" blocked={busy || !/^[1-9]\d{0,12}$/.test(payosTien)} blockedReason={busy ? 'Đang xử lý giao dịch.' : 'Nhập số đồng nguyên lớn hơn 0, tối đa bằng số còn nợ.'} onClick={() => { setPayosXong(null); setPayosMo(payosTien) }}>QR payOS</Button>
+            </> : <>
+              <QrPayos taoYeuCau={taoPayos} layTinhTrang={hoiPayos} onDaNhan={(t) => { setPayosMo(null); setPayosXong(`payOS: đã nhận ${dinhDangTien(t.daNhan)} đ · Còn nợ ${dinhDangTien(t.conNo)} đ.`); setReload((v) => v + 1); onChanged?.() }} />
+              <Button variant="text" size="sm" onClick={() => setPayosMo(null)}>Đóng mã QR</Button>
+            </>}
+          </div>
+        )
       ) : null}
-
-      {ledger.kyId !== null && canCollect ? <Button variant="secondary" blocked={blockedQr} blockedReason={busy ? 'Đang xử lý giao dịch.' : 'Toà nhà chưa cấu hình đủ BIN ngân hàng (6 số) và số tài khoản nhận tiền.'} onClick={() => void run(async () => {
-        const link = await financeRequest<{ url: string }>(token, `${invoiceUrl({ toaNhaId: ledger.toaNhaId, kyId: ledger.kyId!, hoaDonId })}/ma-qr-chuyen-khoan`)
-        setQr(link.url)
-      })}>Tạo mã QR chuyển khoản</Button> : null}
-
-      {kyId !== null && canCollect ? <div className="card-sunken" data-payos style={{ display: 'grid', gap: 10 }}>
-        <strong style={{ fontSize: 14 }}>QR payOS · tự ghi thu khi tiền về</strong>
-        {payosMo === null ? <>
-          <label className="field"><span className="label">Số tiền trên QR (đồng)</span><input className="input" aria-label="Số tiền QR payOS" inputMode="numeric" value={payosTien} onChange={(event) => setPayosTien(event.target.value)} style={{ fontVariantNumeric: 'tabular-nums' }} /></label>
-          <Button variant="secondary" blocked={busy || !/^[1-9]\d{0,12}$/.test(payosTien)} blockedReason={busy ? 'Đang xử lý giao dịch.' : 'Nhập số đồng nguyên lớn hơn 0, tối đa bằng số còn nợ.'} onClick={() => { setPayosXong(null); setPayosMo(payosTien) }}>QR payOS</Button>
-        </> : <>
-          <QrPayos taoYeuCau={taoPayos} layTinhTrang={hoiPayos} onDaNhan={(t) => { setPayosMo(null); setPayosXong(`payOS: đã nhận ${dinhDangTien(t.daNhan)} đ · Còn nợ ${dinhDangTien(t.conNo)} đ.`); setReload((v) => v + 1); onChanged?.() }} />
-          <Button variant="text" size="sm" onClick={() => setPayosMo(null)}>Đóng mã QR</Button>
-        </>}
-      </div> : null}
       {payosXong ? <div role="status" className="alert alert-success" data-payos-xong><Icon name="check-circle" /> {payosXong}</div> : null}
 
-      {qr ? <figure className="card-sunken" style={{ margin: 0, textAlign: 'center' }}>
-        <img src={qr} alt="Mã QR chuyển khoản cho hoá đơn đang chọn" style={{ maxWidth: '100%', width: 280, height: 'auto', background: 'var(--ma-bg-card)', border: '1px solid var(--ma-border-default)' }} />
-        <figcaption style={{ marginTop: 10, fontSize: 13, color: 'var(--ma-text-secondary)', lineHeight: 1.6 }}>
-          Mã VietQR động (hiệu lực 15 phút){coCauHinhTk && tkSanSang ? ` · ${tenNganHang} · STK ${stkNhan}` : ''}{maHoaDon ? ` · Nội dung ${maHoaDon}` : ''}. Xác minh khoản tiền đã nhận trước khi ghi nhận thanh toán.
-        </figcaption>
-      </figure> : null}
+      {canCollect ? <form onSubmit={(event) => {
+        event.preventDefault()
+        if (!validMoney(amount) || thieuLyDoCk) return
+        void run(async () => accepted(await recordPayment(token, ledger, {
+          soTien: amount, hinhThuc: method, ngayThu: date, xacNhanThuThem: extra,
+          ...(method === 'CHUYEN_KHOAN' ? { lyDo: manualReason.trim() } : {}),
+        })))
+      }} className="card-sunken" style={lap}>
+        <strong style={{ fontSize: 14 }}>Ghi thu tay (tiền mặt hoặc ngoại lệ)</strong>
+        <label className="field"><span className="label">Số tiền thu (đồng)</span><input className="input" aria-label="Số tiền thu" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} required pattern="[0-9]+([.][0-9]{1,2})?" style={{ fontVariantNumeric: 'tabular-nums' }} /></label>
+        <label className="field"><span className="label">Ngày thu</span><input className="input" type="date" value={date} onChange={(event) => setDate(event.target.value)} required /></label>
+        <label className="field"><span className="label">Hình thức</span><select className="select" value={method} onChange={(event) => setMethod(event.target.value as typeof method)}><option value="TIEN_MAT">Tiền mặt</option><option value="CHUYEN_KHOAN">Chuyển khoản (ghi tay ngoại lệ)</option></select></label>
+        {method === 'CHUYEN_KHOAN' ? (
+          <label className="field">
+            <span className="label">Lý do ghi tay chuyển khoản (ít nhất 10 ký tự)</span>
+            <input className="input" aria-label="Lý do ghi tay chuyển khoản" placeholder="Ví dụ: Khách chuyển thẳng cho chủ nhà" value={manualReason} onChange={(event) => setManualReason(event.target.value)} required />
+          </label>
+        ) : null}
+        <label className="check t-sm"><input type="checkbox" checked={extra} onChange={(event) => setExtra(event.target.checked)} /> Xác nhận thu thêm khi hoá đơn đã thanh toán đủ; phần thừa được lưu thành số dư.</label>
+        <Button type="submit" variant="secondary" blocked={busy || !validMoney(amount) || thieuLyDoCk} blockedReason={busy ? 'Đang ghi nhận giao dịch.' : thieuLyDoCk ? 'Ghi tay chuyển khoản cần nhập lý do ít nhất 10 ký tự.' : 'Nhập số tiền lớn hơn 0, tối đa 2 chữ số thập phân.'}>Ghi nhận thu tiền</Button>
+      </form> : <p className="t-sm">Gửi hoá đơn trước khi thu tiền. Hoá đơn đã huỷ chỉ có thể xem lịch sử.</p>}
 
       {receipt ? <div role="status" className="alert alert-success" style={{ display: 'grid', gap: 4 }}><strong><Icon name="check-circle" /> Đã ghi {receipt.maBienLai}</strong><span style={{ fontVariantNumeric: 'tabular-nums' }}>Đã thu: {dinhDangTien(receipt.daThu)} đ · Còn lại: {dinhDangTien(receipt.conLai)} đ · Số dư: {dinhDangTien(receipt.soTienThanhSoDu)} đ</span></div> : null}
       <h3 className="h3" style={{ marginTop: 8 }}>Lịch sử thanh toán</h3>
