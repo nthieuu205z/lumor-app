@@ -385,7 +385,7 @@ public class HopDongService {
                 ngayBatDauMoi,
                 yeuCau.ngayKetThuc(),
                 giaThueMoi,
-                hopDongCu.tienCoc(),
+                hopDongCu.tienCoc().add(tienCocCanThu),
                 hopDongCu.soNgayBaoTruoc(),
                 tienCocCanThu.signum() == 0 ? TrangThaiHopDong.DA_COC : TrangThaiHopDong.CHO_KY
         );

@@ -123,7 +123,19 @@ class PayosRepository {
     Optional<HopDongCoc> timHopDongCoc(long hopDongId) {
         return jdbc.query("""
                 SELECT h.id, t.to_chuc_id, p.toa_nha_id, h.trang_thai, h.tien_coc,
-                       COALESCE((SELECT SUM(g.so_tien) FROM GIAO_DICH_COC g WHERE g.hop_dong_id = h.id AND g.loai = 'THU_COC'), 0)
+                       COALESCE((
+                           WITH RECURSIVE hop_dong_ke_thua(id, phong_id, nguoi_thue_id, ngay_bat_dau) AS (
+                               SELECT id, phong_id, nguoi_thue_id, ngay_bat_dau FROM HOP_DONG WHERE id = h.id
+                               UNION ALL
+                               SELECT truoc.id, truoc.phong_id, truoc.nguoi_thue_id, truoc.ngay_bat_dau
+                               FROM HOP_DONG truoc
+                               JOIN hop_dong_ke_thua sau ON truoc.phong_id = sau.phong_id
+                                   AND truoc.nguoi_thue_id = sau.nguoi_thue_id
+                                   AND truoc.ngay_ket_thuc = sau.ngay_bat_dau - 1
+                           )
+                           SELECT SUM(g.so_tien) FROM GIAO_DICH_COC g
+                           WHERE g.loai = 'THU_COC' AND g.hop_dong_id IN (SELECT id FROM hop_dong_ke_thua)
+                       ), 0)
                 FROM HOP_DONG h JOIN PHONG p ON p.id = h.phong_id JOIN TOA_NHA t ON t.id = p.toa_nha_id WHERE h.id = ?
                 """, (rs, i) -> new HopDongCoc(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getString(4), rs.getBigDecimal(5), rs.getBigDecimal(6)),
                 hopDongId).stream().findFirst();
@@ -132,7 +144,19 @@ class PayosRepository {
     Optional<HopDongCoc> timHopDongCocCuaNguoiThue(long hopDongId, long nguoiThueId) {
         return jdbc.query("""
                 SELECT h.id, t.to_chuc_id, p.toa_nha_id, h.trang_thai, h.tien_coc,
-                       COALESCE((SELECT SUM(g.so_tien) FROM GIAO_DICH_COC g WHERE g.hop_dong_id = h.id AND g.loai = 'THU_COC'), 0)
+                       COALESCE((
+                           WITH RECURSIVE hop_dong_ke_thua(id, phong_id, nguoi_thue_id, ngay_bat_dau) AS (
+                               SELECT id, phong_id, nguoi_thue_id, ngay_bat_dau FROM HOP_DONG WHERE id = h.id
+                               UNION ALL
+                               SELECT truoc.id, truoc.phong_id, truoc.nguoi_thue_id, truoc.ngay_bat_dau
+                               FROM HOP_DONG truoc
+                               JOIN hop_dong_ke_thua sau ON truoc.phong_id = sau.phong_id
+                                   AND truoc.nguoi_thue_id = sau.nguoi_thue_id
+                                   AND truoc.ngay_ket_thuc = sau.ngay_bat_dau - 1
+                           )
+                           SELECT SUM(g.so_tien) FROM GIAO_DICH_COC g
+                           WHERE g.loai = 'THU_COC' AND g.hop_dong_id IN (SELECT id FROM hop_dong_ke_thua)
+                       ), 0)
                 FROM HOP_DONG h JOIN PHONG p ON p.id = h.phong_id JOIN TOA_NHA t ON t.id = p.toa_nha_id
                 WHERE h.id = ? AND h.nguoi_thue_id = ?
                 """, (rs, i) -> new HopDongCoc(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getString(4), rs.getBigDecimal(5), rs.getBigDecimal(6)),

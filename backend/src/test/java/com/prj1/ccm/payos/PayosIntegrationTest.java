@@ -628,6 +628,25 @@ class PayosIntegrationTest {
     }
 
     @Test
+    void giaHan_taoQrChiThuPhanChenhCocDaNhanTuHopDongLienTiep() throws Exception {
+        caiDat(f.a, kA);
+        long hopDongCuId = f.a.hopDongId();
+        jdbc.update("INSERT INTO GIAO_DICH_COC(hop_dong_id, loai, so_tien, ngay, nguoi_thu_id) VALUES (?, 'THU_COC', 3000000, DATE '2040-01-01', ?)",
+                hopDongCuId, f.a.thanhVien().get("QL"));
+        long hopDongMoiId = jdbc.queryForObject("""
+                INSERT INTO HOP_DONG(phong_id, nguoi_thue_id, ngay_bat_dau, ngay_ket_thuc, gia_thue, tien_coc, so_ngay_bao_truoc, trang_thai)
+                SELECT phong_id, nguoi_thue_id, DATE '2041-01-02', DATE '2042-01-01', 3500000, 3500000, 30, 'CHO_KY'
+                FROM HOP_DONG WHERE id = ? RETURNING id
+                """, Long.class, hopDongCuId);
+
+        Res tao = goi(post("/api/cong/hop-dong/" + hopDongMoiId + "/coc/payos"), tok(f.a, "NT"));
+
+        assertThat(tao.status).as(tao.body).isEqualTo(200);
+        assertThat(tao.json().path("soTien").asString()).isEqualTo("500000.00");
+        assertThat(PAYOS.taoLink.getLast().path("amount").asLong()).isEqualTo(500000);
+    }
+
+    @Test
     void coc_qrDungPhanConThieu_webhookLapMotGiaoDich_thieuGiuChoKy_duThiDaCoc() throws Exception {
         caiDat(f.a, kA);
         choKy(f.a, 1_000_000);

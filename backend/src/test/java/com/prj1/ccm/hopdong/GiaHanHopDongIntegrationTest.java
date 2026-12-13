@@ -182,6 +182,7 @@ class GiaHanHopDongIntegrationTest {
         Long phongId = themPhong(1L, "802");
         Long nguoiThueId = themNguoiThue("Người thuê tăng giá", "0900008201", "079123456821");
         Long hopDongCuId = themHopDong(phongId, nguoiThueId, "2040-01-01", "2040-09-01", "3500000.00", "3500000.00", "HIEU_LUC");
+        jdbcTemplate.update("INSERT INTO GIAO_DICH_COC(hop_dong_id, loai, so_tien, ngay, nguoi_thu_id) VALUES (?, 'THU_COC', 3500000, DATE '2040-01-01', 3)", hopDongCuId);
 
         mockMvc.perform(post("/api/hop-dong/" + hopDongCuId + "/gia-han")
                         .header("Authorization", "Bearer " + managerToken)
@@ -189,7 +190,7 @@ class GiaHanHopDongIntegrationTest {
                         .content("{\"ngayKetThuc\":\"2041-09-01\",\"giaThue\":\"4000000.00\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.hopDong.giaThue").value("4000000.00"))
-                .andExpect(jsonPath("$.hopDong.tienCoc").value("3500000.00"))
+                .andExpect(jsonPath("$.hopDong.tienCoc").value("4000000.00"))
                 .andExpect(jsonPath("$.hopDong.trangThai").value("CHO_KY"))
                 .andExpect(jsonPath("$.tienCocCanThu").value("500000.00"))
                 .andExpect(jsonPath("$.canhBaoThongBaoGiaThue").value(true));
