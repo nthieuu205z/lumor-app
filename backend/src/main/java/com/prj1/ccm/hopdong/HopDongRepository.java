@@ -67,6 +67,10 @@ class HopDongRepository {
         return tong != null ? tong : BigDecimal.ZERO;
     }
 
+    void khoa(Long id) {
+        jdbcTemplate.queryForList("SELECT id FROM HOP_DONG WHERE id = ? FOR UPDATE", Long.class, id);
+    }
+
     public Optional<HopDong> findById(Long id) {
         return jdbcTemplate.query(
                         """

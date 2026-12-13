@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
@@ -145,6 +146,7 @@ public class YeuCauThanhToanPayosService {
     }
 
     /** Chủ / QL: QR thu cọc; số tiền = cọc thoả thuận trừ cọc đã thu, chỉ khi hợp đồng đang chờ cọc. */
+    @Transactional
     public YeuCauPayosDto taoCocChoNhanVien(Long hopDongId, NguoiDung nguoiDung) {
         kiemTraNhanVien(nguoiDung);
         var hd = repo.timHopDongCoc(hopDongId).filter(h -> Objects.equals(h.toChucId(), nguoiDung.toChucId()))
@@ -154,6 +156,7 @@ public class YeuCauThanhToanPayosService {
     }
 
     /** Người thuê: chỉ tạo QR cọc cho hợp đồng đang chờ cọc thuộc chính mình. */
+    @Transactional
     public YeuCauPayosDto taoCocChoNguoiThue(Long hopDongId, NguoiDung nguoiDung) {
         if (nguoiDung == null || nguoiDung.vaiTro() != VaiTro.NGUOI_THUE || nguoiDung.nguoiThueId() == null) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
@@ -164,7 +167,9 @@ public class YeuCauThanhToanPayosService {
         return taoCoc(hd, nguoiDung, "/hoa-don-cua-toi");
     }
 
-    private YeuCauPayosDto taoCoc(PayosRepository.HopDongCoc hd, NguoiDung nguoiDung, String duongQuayLai) {
+    private YeuCauPayosDto taoCoc(PayosRepository.HopDongCoc daKiemQuyen, NguoiDung nguoiDung, String duongQuayLai) {
+        repo.khoaHopDong(daKiemQuyen.id());
+        var hd = repo.timHopDongCoc(daKiemQuyen.id()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (!"CHO_KY".equals(hd.trangThai())) throw new ResponseStatusException(HttpStatus.CONFLICT, "Hợp đồng không còn chờ cọc.");
         BigDecimal conThieu = hd.tienCoc().subtract(hd.daThu());
         if (conThieu.signum() <= 0) {
@@ -247,7 +252,14 @@ public class YeuCauThanhToanPayosService {
      * (lỗi chỉ log: tiền về muộn vẫn được bắt ở bước ghi thu).
      */
     public void huyChoCuaHoaDon(Long hoaDonId) {
-        var cacYeuCau = repo.huyChoCuaHoaDon(hoaDonId);
+        huyBenPayosSauCommit(repo.huyChoCuaHoaDon(hoaDonId));
+    }
+
+    public void huyChoCuaHopDong(Long hopDongId) {
+        huyBenPayosSauCommit(repo.huyChoCuaHopDong(hopDongId));
+    }
+
+    private void huyBenPayosSauCommit(List<long[]> cacYeuCau) {
         if (cacYeuCau.isEmpty()) return;
         Runnable huyBenPayos = () -> cacYeuCau.forEach(a -> {
             try {

@@ -186,6 +186,7 @@ public class ThongBaoRepository {
         String table = switch (loai) {
             case YEU_CAU_SUA_CHUA -> "YEU_CAU_SUA_CHUA";
             case HOA_DON -> "HOA_DON";
+            case HOP_DONG -> "HOP_DONG";
             case THONG_BAO_CHUNG -> "THONG_BAO_CHUNG";
         };
         Boolean exists = jdbcTemplate.queryForObject(

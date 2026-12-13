@@ -247,8 +247,16 @@ class PayosRepository {
         return jdbc.query("SELECT " + COT_YEU_CAU + " FROM YEU_CAU_THANH_TOAN_PAYOS WHERE id = ?", YEU_CAU, id).stream().findFirst();
     }
 
-    /** Khoá dòng: hai luồng (webhook, đối soát) cùng xử lý một order phải xếp hàng. */
+    void khoaHopDong(long hopDongId) {
+        jdbc.queryForList("SELECT id FROM HOP_DONG WHERE id = ? FOR UPDATE", Long.class, hopDongId);
+    }
+
+    /** Khoá hợp đồng trước yêu cầu cọc, cùng thứ tự với thanh lý. */
     Optional<YeuCau> khoaYeuCau(long toChucId, long orderCode) {
+        jdbc.queryForList("""
+                SELECT h.id FROM HOP_DONG h JOIN YEU_CAU_THANH_TOAN_PAYOS y ON y.hop_dong_id = h.id
+                WHERE y.to_chuc_id = ? AND y.order_code = ? FOR UPDATE OF h
+                """, Long.class, toChucId, orderCode);
         return jdbc.query("SELECT " + COT_YEU_CAU + " FROM YEU_CAU_THANH_TOAN_PAYOS WHERE to_chuc_id = ? AND order_code = ? FOR UPDATE",
                 YEU_CAU, toChucId, orderCode).stream().findFirst();
     }
@@ -261,6 +269,13 @@ class PayosRepository {
     List<long[]> huyChoCuaHoaDon(long hoaDonId) {
         return jdbc.query("UPDATE YEU_CAU_THANH_TOAN_PAYOS SET trang_thai = 'HUY' WHERE trang_thai = 'CHO' "
                 + "AND id IN (SELECT yeu_cau_id FROM YEU_CAU_PAYOS_HOA_DON WHERE hoa_don_id = ?) RETURNING to_chuc_id, order_code", (rs, i) -> new long[]{rs.getLong(1), rs.getLong(2)}, hoaDonId);
+    }
+
+    List<long[]> huyChoCuaHopDong(long hopDongId) {
+        return jdbc.query("""
+                UPDATE YEU_CAU_THANH_TOAN_PAYOS SET trang_thai = 'HUY'
+                WHERE hop_dong_id = ? AND trang_thai IN ('CHO', 'DA_NHAN_MOT_PHAN') RETURNING to_chuc_id, order_code
+                """, (rs, i) -> new long[]{rs.getLong(1), rs.getLong(2)}, hopDongId);
     }
 
     void huyChoCuaToChuc(long toChucId) {

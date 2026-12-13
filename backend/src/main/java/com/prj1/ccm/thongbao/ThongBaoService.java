@@ -234,20 +234,26 @@ public class ThongBaoService {
     /** payOS: tiền đã về và đã ghi vào hoá đơn; báo QL của toà và Chủ tổ chức. */
     @Transactional
     public void taoKhiPayosDaNhan(Long hoaDonId, Long toaNhaId, Long toChucId, String noiDung) {
-        guiQuanLyVaChu(hoaDonId, toaNhaId, toChucId, TIEU_DE_PAYOS_DA_NHAN, noiDung);
+        guiQuanLyVaChu(LoaiDoiTuongThongBao.HOA_DON, hoaDonId, toaNhaId, toChucId, TIEU_DE_PAYOS_DA_NHAN, noiDung);
     }
 
     /** payOS: tiền đã về nhưng không ghi được (hoá đơn đã huỷ...): cần người xử lý tay. */
     @Transactional
     public void taoKhiPayosCanXuLy(Long hoaDonId, Long toaNhaId, Long toChucId, String noiDung) {
-        guiQuanLyVaChu(hoaDonId, toaNhaId, toChucId, TIEU_DE_PAYOS_CAN_XU_LY, noiDung);
+        guiQuanLyVaChu(LoaiDoiTuongThongBao.HOA_DON, hoaDonId, toaNhaId, toChucId, TIEU_DE_PAYOS_CAN_XU_LY, noiDung);
     }
 
-    private void guiQuanLyVaChu(Long hoaDonId, Long toaNhaId, Long toChucId, String tieuDe, String noiDung) {
+    @Transactional
+    public void taoKhiPayosCoc(Long hopDongId, Long toaNhaId, Long toChucId, boolean canXuLy, String noiDung) {
+        guiQuanLyVaChu(LoaiDoiTuongThongBao.HOP_DONG, hopDongId, toaNhaId, toChucId,
+                canXuLy ? TIEU_DE_PAYOS_CAN_XU_LY : "Đã nhận cọc qua payOS", noiDung);
+    }
+
+    private void guiQuanLyVaChu(LoaiDoiTuongThongBao loai, Long doiTuongId, Long toaNhaId, Long toChucId, String tieuDe, String noiDung) {
         java.util.LinkedHashSet<Long> nguoiNhan = new java.util.LinkedHashSet<>(thongBaoRepository.findNguoiQuanLyIdTheoToa(toaNhaId));
         nguoiNhan.addAll(thongBaoRepository.findChuIdTheoToChuc(toChucId));
         for (Long id : nguoiNhan) {
-            thongBaoRepository.insert(new ThongBao(null, null, id, LoaiDoiTuongThongBao.HOA_DON, hoaDonId, tieuDe, noiDung, false, null, clock.instant()));
+            thongBaoRepository.insert(new ThongBao(null, null, id, loai, doiTuongId, tieuDe, noiDung, false, null, clock.instant()));
         }
     }
 

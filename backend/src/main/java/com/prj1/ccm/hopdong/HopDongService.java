@@ -92,6 +92,10 @@ public class HopDongService {
     @Autowired(required = false)
     private BangGiaPhongRepository bangGiaPhongRepository;
 
+    @Autowired
+    @org.springframework.context.annotation.Lazy
+    private com.prj1.ccm.payos.YeuCauThanhToanPayosService payos;
+
     public void setBangGiaPhongRepository(BangGiaPhongRepository bangGiaPhongRepository) {
         this.bangGiaPhongRepository = bangGiaPhongRepository;
     }
@@ -272,6 +276,8 @@ public class HopDongService {
     public ThongTinHopDong thanhLy(Long hopDongId, YeuCauThanhLy yeuCau, NguoiDung nguoiDung) {
         kiemTraVaiTro(nguoiDung);
         HopDongRepository.HopDongView hopDongView = layHopDongTrongPhamVi(hopDongId, nguoiDung);
+        hopDongRepository.khoa(hopDongId);
+        hopDongView = layHopDongTrongPhamVi(hopDongId, nguoiDung);
         TrangThaiHopDong trangThaiHienTai = hopDongView.hopDong().trangThai();
         if (trangThaiHienTai != TrangThaiHopDong.CHO_KY
                 && trangThaiHienTai != TrangThaiHopDong.DA_COC
@@ -329,6 +335,7 @@ public class HopDongService {
         Long hoaDonCuoiId = taoHoaDonHangLoatService.taoHoaDonKyCuoi(toaNha.id(), hopDongId, nguoiDung);
         com.prj1.ccm.billing.ThongTinQuyetToan quyetToan = giaoDichCocService.quyetToan(hopDongId, hoaDonCuoiId, yeuCau == null ? null : yeuCau.khauTruHuHong(), yeuCau == null ? null : yeuCau.lyDo(), toaNha.maToa(), toaNha.soNgayHanTt(), nguoiDung);
         hopDongRepository.updateTrangThai(hopDongId, TrangThaiHopDong.DA_THANH_LY);
+        if (payos != null) payos.huyChoCuaHopDong(hopDongId);
         BigDecimal khauTruQuyetToan = new BigDecimal(quyetToan.khauTru());
         boolean coChenhLech = bienBanDung != null && bienBanDung.tongTienKhauTru() != null
                 && khauTruQuyetToan.compareTo(bienBanDung.tongTienKhauTru()) != 0;

@@ -173,11 +173,22 @@ public class PayosXuLyService {
         thongBaoService.taoKhiPayosDaNhan(hdDau.id(), hdDau.toaNhaId(), hdDau.toChucId(), noiDung + (thua.signum() > 0 ? " (thừa %s đ, đã thành số dư)".formatted(tien(thua)) : ""));
     }
 
-    /** Tiền cọc về: GIAO_DICH_COC không người thu; cọc đủ và hợp đồng CHO_KY thì tự DA_COC (xem {@code HopDongService#ghiNhanCocTuPayos}). */
+    /** Tiền cọc về: chỉ ghi vào sổ cọc nếu hợp đồng còn nhận cọc; nếu không, ghi CAN_XU_LY và báo Chủ/QL. */
     private void ghiCoc(long toChucId, PayosRepository.YeuCau y, GiaoDich g, String ma, String nguon) {
+        var hd = repo.timHopDongCoc(y.hopDongId()).orElseThrow(); // Đã khoá cùng thứ tự với thanh lý.
+        if (!java.util.Set.of("CHO_KY", "DA_COC", "HIEU_LUC").contains(hd.trangThai())) {
+            repo.themGiaoDich(toChucId, ma, y.id(), g.orderCode(), g.amount(), g.thoiDiem(), nguon, "CAN_XU_LY", null, g.duLieu().toString());
+            repo.datTrangThai(y.id(), "CAN_XU_LY");
+            thongBaoService.taoKhiPayosCoc(hd.id(), hd.toaNhaId(), toChucId, true,
+                    "Tiền cọc %s đ đã về nhưng hợp đồng #%d không còn nhận cọc — cần xử lý (mã giao dịch %s)."
+                            .formatted(tien(g.amount()), hd.id(), ma));
+            return;
+        }
         hopDongService.ghiNhanCocTuPayos(y.hopDongId(), g.amount(), y.nguoiTaoId());
         repo.themGiaoDichCoc(toChucId, ma, y.id(), g.orderCode(), g.amount(), g.thoiDiem(), nguon, g.duLieu().toString());
         repo.datTrangThai(y.id(), repo.daNhan(y.id()).compareTo(y.soTien()) >= 0 ? "DA_NHAN" : "DA_NHAN_MOT_PHAN");
+        thongBaoService.taoKhiPayosCoc(hd.id(), hd.toaNhaId(), toChucId, false,
+                "Đã nhận %s đ tiền cọc cho hợp đồng #%d qua payOS.".formatted(tien(g.amount()), hd.id()));
     }
 
     private void ghiBoQua(long toChucId, GiaoDich g, String nguon) {

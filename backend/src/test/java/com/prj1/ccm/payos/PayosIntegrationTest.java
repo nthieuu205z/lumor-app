@@ -622,6 +622,8 @@ class PayosIntegrationTest {
         assertThat(tao.json().path("soTien").asString()).isEqualTo("3000000.00");
         long id = tao.json().path("id").asLong();
         webhook(kA, f.a, orderCode(id), 3_000_000, "TF-NT-COC-1");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM THONG_BAO WHERE doi_tuong_loai = 'HOP_DONG' AND doi_tuong_id = ? AND tieu_de = 'Đã nhận cọc qua payOS' AND nguoi_nhan_id IN (?, ?)",
+                Integer.class, f.a.hopDongId(), f.a.thanhVien().get("CHU"), f.a.thanhVien().get("QL"))).isEqualTo(2);
 
         assertThat(jdbc.queryForObject("SELECT count(*) FROM GIAO_DICH_COC WHERE hop_dong_id = ? AND nguoi_thu_id IS NULL AND loai = 'THU_COC'", Integer.class, f.a.hopDongId())).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT trang_thai FROM HOP_DONG WHERE id = ?", String.class, f.a.hopDongId())).isEqualTo("DA_COC");
@@ -694,6 +696,27 @@ class PayosIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM YEU_CAU_THANH_TOAN_PAYOS WHERE hop_dong_id = ?", Integer.class, f.a.hopDongId())).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM NHAT_KY_THAO_TAC WHERE doi_tuong = ? AND hanh_dong = 'NHAN_COC_PAYOS_KHONG_CAN_THU'",
                 Integer.class, "HOP_DONG:" + f.a.hopDongId())).isEqualTo(1);
+    }
+
+    @Test
+    void cocVeSauKhiHopDongThanhLy_duocDanhDauCanXuLyVaBaoChuQuanLy() throws Exception {
+        caiDat(f.a, kA);
+        choKy(f.a, 0);
+        Res tao = goi(post("/api/cong/hop-dong/" + f.a.hopDongId() + "/coc/payos"), tok(f.a, "NT"));
+        long id = tao.json().path("id").asLong();
+        assertThat(tao.status).as(tao.body).isEqualTo(200);
+        Res thanhLy = goi(post("/api/hop-dong/" + f.a.hopDongId() + "/thanh-ly"), tok(f.a, "QL"));
+        assertThat(thanhLy.status).as(thanhLy.body).isEqualTo(200);
+        assertThat(trangThaiYeuCau(id)).isEqualTo("HUY");
+
+        webhook(kA, f.a, orderCode(id), 3_000_000, "TF-COC-MUON-1");
+        webhook(kA, f.a, orderCode(id), 3_000_000, "TF-COC-MUON-1");
+
+        assertThat(trangThaiYeuCau(id)).isEqualTo("CAN_XU_LY");
+        assertThat(jdbc.queryForObject("SELECT ket_qua FROM PAYOS_GIAO_DICH WHERE yeu_cau_id = ?", String.class, id)).isEqualTo("CAN_XU_LY");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM GIAO_DICH_COC WHERE hop_dong_id = ? AND nguoi_thu_id IS NULL", Integer.class, f.a.hopDongId())).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM THONG_BAO WHERE nguoi_nhan_id IN (?, ?) AND tieu_de = 'Tiền payOS cần xử lý'",
+                Integer.class, f.a.thanhVien().get("CHU"), f.a.thanhVien().get("QL"))).isEqualTo(2);
     }
 
     @org.springframework.beans.factory.annotation.Autowired
