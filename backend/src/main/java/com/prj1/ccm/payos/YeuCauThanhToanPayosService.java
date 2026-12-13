@@ -129,8 +129,15 @@ public class YeuCauThanhToanPayosService {
                 hds, phanBo, nguoiDung, duongQuayLai);
     }
 
+    private static void kiemTraNhanVien(NguoiDung nguoiDung) {
+        if (nguoiDung == null || (nguoiDung.vaiTro() != VaiTro.CHU && nguoiDung.vaiTro() != VaiTro.QUAN_LY)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+    }
+
     /** Chủ / QL: QR trả hoá đơn quyết toán (không kỳ) của một hợp đồng; số tiền = còn nợ do server tính. */
     public YeuCauPayosDto taoQuyetToanChoNhanVien(Long hopDongId, Long hoaDonId, NguoiDung nguoiDung) {
+        kiemTraNhanVien(nguoiDung);
         var hoaDon = repo.timHoaDonQuyetToan(hopDongId, hoaDonId).filter(h -> Objects.equals(h.toChucId(), nguoiDung.toChucId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         phanQuyenToa.layToaNhaNeuNhanVienDuocXem(nguoiDung, hoaDon.toaNhaId());
@@ -139,6 +146,7 @@ public class YeuCauThanhToanPayosService {
 
     /** Chủ / QL: QR thu cọc; số tiền = cọc thoả thuận trừ cọc đã thu, chỉ khi hợp đồng đang chờ cọc. */
     public YeuCauPayosDto taoCocChoNhanVien(Long hopDongId, NguoiDung nguoiDung) {
+        kiemTraNhanVien(nguoiDung);
         var hd = repo.timHopDongCoc(hopDongId).filter(h -> Objects.equals(h.toChucId(), nguoiDung.toChucId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         phanQuyenToa.layToaNhaNeuNhanVienDuocXem(nguoiDung, hd.toaNhaId());

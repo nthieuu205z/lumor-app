@@ -692,6 +692,21 @@ class PayosIntegrationTest {
                 Integer.class, "HOP_DONG:" + f.a.hopDongId())).isEqualTo(1);
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    YeuCauThanhToanPayosService yeuCauPayosService;
+
+    @Test
+    void taoQrCocVaQuyetToan_kiemVaiTroTruocKhiTimDoiTuong() throws Exception {
+        var coc = org.junit.jupiter.api.Assertions.assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> yeuCauPayosService.taoCocChoNhanVien(f.a.hopDongId(), null));
+        assertThat(coc.getStatusCode().value()).isEqualTo(403);
+        var qt = org.junit.jupiter.api.Assertions.assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> yeuCauPayosService.taoQuyetToanChoNhanVien(f.a.hopDongId(), hoaDonQuyetToan(f.a, 1000), null));
+        assertThat(qt.getStatusCode().value()).isEqualTo(403);
+        assertThat(goi(post("/api/hop-dong/0/coc/payos"), tok(f.a, "NT")).status).isEqualTo(403);
+        assertThat(goi(post("/api/hop-dong/0/hoa-don-quyet-toan/0/payos"), tok(f.a, "NT")).status).isEqualTo(403);
+    }
+
     @Test
     void coc_chuaBatPayos409_quyenVaToChuc_vaNhanCocTay410() throws Exception {
         choKy(f.a, 0);
