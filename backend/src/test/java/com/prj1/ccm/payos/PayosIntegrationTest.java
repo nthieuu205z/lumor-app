@@ -728,7 +728,10 @@ class PayosIntegrationTest {
         assertThat(goi(post(url), tok(f.a, "QL")).status).isEqualTo(409);
         // bấm tay nhận cọc / thu cọc tay: chặn, không đổi gì
         jdbc.update("UPDATE HOP_DONG SET trang_thai = 'CHO_KY' WHERE id = ?", f.a.hopDongId());
-        Res nhan = goi(post("/api/hop-dong/" + f.a.hopDongId() + "/nhan-coc"), tok(f.a, "QL"));
+        String nhanCocUrl = "/api/hop-dong/" + f.a.hopDongId() + "/nhan-coc";
+        assertThat(goi(post(nhanCocUrl), tok(f.a, "THO")).status).isEqualTo(403);
+        assertThat(goi(post(nhanCocUrl), tok(f.b, "QL")).status).isEqualTo(404);
+        Res nhan = goi(post(nhanCocUrl), tok(f.a, "QL"));
         assertThat(nhan.status).isEqualTo(410);
         assertThat(nhan.body).contains("Chỉ thu qua QR payOS");
         assertThat(goi(post("/api/hop-dong/" + f.a.hopDongId() + "/giao-dich-coc"), tok(f.a, "QL"), "{\"soTien\":1000,\"ngay\":\"2040-01-02\"}").status).isEqualTo(410);

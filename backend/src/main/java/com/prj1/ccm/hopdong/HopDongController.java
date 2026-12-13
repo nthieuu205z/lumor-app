@@ -95,20 +95,10 @@ public class HopDongController {
         return hopDongService.chiTiet(hopDongId, nguoiDungHienTai(request));
     }
 
-    /**
-     * FR-TNT-04 and CR-005 record that the contract deposit has been received.
-     *
-     * @param hopDongId the contract identifier
-     * @param request the current HTTP request carrying the authenticated user attribute
-     * @return the updated contract
-     */
+    /** Đường cũ luôn từ chối thu tay; service kiểm quyền và phạm vi trước khi trả 410. */
     @PostMapping("/{hopDongId}/nhan-coc")
     public ThongTinHopDong nhanCoc(@PathVariable Long hopDongId, HttpServletRequest request) {
-        NguoiDung nguoiDung = nguoiDungHienTai(request);
-        if (nguoiDung == null || (nguoiDung.vaiTro() != com.prj1.ccm.nguoidung.VaiTro.CHU && nguoiDung.vaiTro() != com.prj1.ccm.nguoidung.VaiTro.QUAN_LY)) {
-            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN);
-        }
-        hopDongService.chiTiet(hopDongId, nguoiDung);
+        hopDongService.chiTiet(hopDongId, nguoiDungHienTai(request));
         throw new org.springframework.web.server.ResponseStatusException(HttpStatus.GONE, "Chỉ thu qua QR payOS");
     }
 
