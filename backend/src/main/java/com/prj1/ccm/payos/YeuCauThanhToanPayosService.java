@@ -173,7 +173,7 @@ public class YeuCauThanhToanPayosService {
         }
         if (conThieu.stripTrailingZeros().scale() > 0) throw new ResponseStatusException(HttpStatus.CONFLICT, "Số tiền cọc có phần lẻ dưới 1 đồng, vui lòng yêu cầu chủ nhà điều chỉnh hợp đồng.");
         BigDecimal soTien = conThieu.setScale(2);
-        return phatHanh(hd.toChucId(), null, hd.id(), soTien, () -> repo.timDungLaiCoc(hd.id(), nguoiDung.id(), soTien), List.of(), List.of(), nguoiDung, duongQuayLai);
+        return phatHanh(hd.toChucId(), null, hd.id(), soTien, () -> repo.timDungLaiCoc(hd.id(), soTien), List.of(), List.of(), nguoiDung, duongQuayLai);
     }
 
     /** Tạo (hoặc dùng lại) link payOS và lưu yêu cầu; {@code hds}/{@code phanBo} rỗng với yêu cầu cọc. */
@@ -211,7 +211,11 @@ public class YeuCauThanhToanPayosService {
     public TinhTrangYeuCauPayosDto tinhTrang(Long id, NguoiDung nguoiDung) {
         var yc = repo.timYeuCau(id).filter(y -> Objects.equals(y.toChucId(), nguoiDung.toChucId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        if (yc.nguoiTaoId() != nguoiDung.id()) {
+        if (yc.hopDongId() != null && nguoiDung.vaiTro() == VaiTro.NGUOI_THUE) {
+            if (nguoiDung.nguoiThueId() == null || repo.timHopDongCocCuaNguoiThue(yc.hopDongId(), nguoiDung.nguoiThueId()).isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            }
+        } else if (yc.nguoiTaoId() != nguoiDung.id()) {
             if (nguoiDung.vaiTro() != VaiTro.CHU && nguoiDung.vaiTro() != VaiTro.QUAN_LY) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
             long toaNhaId = yc.hopDongId() != null
                     ? repo.timHopDongCoc(yc.hopDongId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)).toaNhaId()

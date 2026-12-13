@@ -204,12 +204,12 @@ class PayosRepository {
                 """, YEU_CAU, nguoiTaoId, soTien, tap).stream().findFirst();
     }
 
-    /** Yêu cầu cọc CHO còn hạn, cùng người tạo và số tiền. */
-    Optional<YeuCau> timDungLaiCoc(long hopDongId, long nguoiTaoId, BigDecimal soTien) {
+    /** Yêu cầu cọc CHO còn hạn của cùng hợp đồng và cùng số tiền. */
+    Optional<YeuCau> timDungLaiCoc(long hopDongId, BigDecimal soTien) {
         return jdbc.query("SELECT " + COT_YEU_CAU + """
-                 FROM YEU_CAU_THANH_TOAN_PAYOS WHERE hop_dong_id = ? AND nguoi_tao_id = ? AND trang_thai = 'CHO' AND so_tien = ?
+                 FROM YEU_CAU_THANH_TOAN_PAYOS WHERE hop_dong_id = ? AND trang_thai = 'CHO' AND so_tien = ?
                    AND het_han_luc >= now() + interval '2 minutes' ORDER BY id DESC LIMIT 1
-                """, YEU_CAU, hopDongId, nguoiTaoId, soTien).stream().findFirst();
+                """, YEU_CAU, hopDongId, soTien).stream().findFirst();
     }
 
     void themLienKet(long yeuCauId, long toChucId, long hoaDonId, BigDecimal soTienPhanBo) {

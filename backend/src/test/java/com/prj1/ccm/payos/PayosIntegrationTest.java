@@ -659,6 +659,8 @@ class PayosIntegrationTest {
         assertThat(PAYOS.taoLink.getLast().path("amount").asLong()).isEqualTo(2_000_000);
         long id = tao.json().path("id").asLong();
         assertThat(goi(post(url), tok(f.a, "QL")).json().path("id").asLong()).isEqualTo(id); // dùng lại yêu cầu còn hạn
+        assertThat(goi(post("/api/cong/hop-dong/" + f.a.hopDongId() + "/coc/payos"), tok(f.a, "NT")).json().path("id").asLong()).isEqualTo(id);
+        assertThat(goi(get("/api/payos/yeu-cau/" + id), tok(f.a, "NT")).status).isEqualTo(200);
         assertThat(jdbc.queryForObject("SELECT hop_dong_id || ':' || COALESCE(hoa_don_id::text, 'null') FROM YEU_CAU_THANH_TOAN_PAYOS WHERE id = ?", String.class, id))
                 .isEqualTo(f.a.hopDongId() + ":null");
 
