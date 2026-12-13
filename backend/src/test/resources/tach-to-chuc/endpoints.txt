@@ -208,6 +208,8 @@ PUT /api/payos/cau-hinh
 DELETE /api/payos/cau-hinh
 POST /api/payos/cau-hinh/kiem-tra
 GET /api/payos/yeu-cau/{id}
+GET /api/payos/don-thanh-toan
+GET /api/payos/don-thanh-toan/{orderCode}
 POST /api/cong/hoa-don/{hoaDonId}/payos
 POST /api/toa-nha/{toaNhaId}/ky-thanh-toan/{kyId}/hoa-don/{hoaDonId}/payos
 POST /api/cong/payos/gop

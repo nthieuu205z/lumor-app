@@ -23,6 +23,7 @@ import HopDongQuanLy from './HopDongQuanLy'
 import HoaDonQuanLy from './HoaDonQuanLy'
 import ThanhVien from './thanhVien/ThanhVien'
 import ThanhToanTuDong from './ThanhToanTuDong'
+import DonThanhToan from './DonThanhToan'
 import NenTang from './nenTang/NenTang'
 import { ViecCuaToi } from './ViecCuaToi'
 import { ThoTongQuan } from './ThoTongQuan'
@@ -464,6 +465,7 @@ function ManTheoKhoa({ khoa, capNhatChuaDoc, ...p }: TrangProps & { khoa: KhoaTr
     case 'tong-quan': return <ChuDashboard token={token} mobile={mobile} />
     case 'chu-ky': return <ChuKyThang {...p} />
     case 'thu-tien': return <ThuTien token={token} mobile={mobile} vaiTro={vaiTro} />
+    case 'don-thanh-toan': return <DonThanhToan token={token} mobile={mobile} />
     case 'hoa-don': return <ManHoaDon {...p} />
     case 'toa-nha': return <DanhMucToaNha token={token} vaiTro={vaiTro} mobile={mobile} />
     case 'ho-so-toa': return <HoSoToa360 {...p} />

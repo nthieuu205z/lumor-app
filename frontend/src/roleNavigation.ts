@@ -28,6 +28,7 @@ const m = (duongDan: string, nhan: string, icon: IconName, extra: Partial<MucDie
 const HOM_NAY = m('/hom-nay', 'Hôm nay', 'dashboard')
 const TIEN = m('/thu-tien', 'Tiền', 'wallet', { activeFor: ['/thu-tien', '/hoa-don'] })
 const THU_TIEN = m('/thu-tien', 'Thu tiền', 'wallet', { activeFor: ['/thu-tien', '/hoa-don'] })
+const DON_THANH_TOAN = m('/don-thanh-toan', 'Đơn thanh toán', 'receipt')
 const thangHienTai = () => m('/chu-ky', `Tháng ${bayGio().getMonth() + 1}`, 'meter', { dem: 'chuKy', nong: true })
 const NGUOI_THUE = m('/nguoi-thue', 'Người thuê', 'users', { activeFor: ['/nguoi-thue', '/cu-tru'] })
 const HOP_DONG = m('/hop-dong', 'Hợp đồng', 'contract')
@@ -46,14 +47,14 @@ function cauHinhTheoVaiTro(): Record<VaiTroDieuHuong, CauHinhDieuHuong> {
       thanhDuoi: ['/hom-nay', '/thu-tien', '/toa-nha', '/su-co'],
       chanSidebar: [m('/dich-vu', 'Giá dịch vụ & cài đặt', 'settings'), THANH_VIEN, THANH_TOAN_TU_DONG, LICH_HEN, AN_TOAN, NHAT_KY],
       nhom: [
-        { nhan: '', muc: [HOM_NAY, TIEN, TOA, NGUOI_THUE, HOP_DONG, SU_CO, m('/tong-quan', 'Báo cáo', 'chart', { activeFor: ['/tong-quan', '/bao-cao', '/bao-cao/tieu-thu', '/bao-cao/chi-phi-bao-tri'] })] },
+        { nhan: '', muc: [HOM_NAY, TIEN, DON_THANH_TOAN, TOA, NGUOI_THUE, HOP_DONG, SU_CO, m('/tong-quan', 'Báo cáo', 'chart', { activeFor: ['/tong-quan', '/bao-cao', '/bao-cao/tieu-thu', '/bao-cao/chi-phi-bao-tri'] })] },
       ],
     },
     QUAN_LY: {
       bottomNav: false,
       chanSidebar: [AN_TOAN, m('/thong-bao', 'Báo cho cư dân', 'megaphone'), m('/dich-vu', 'Giá dịch vụ', 'settings')],
       nhom: [
-        { nhan: '', muc: [HOM_NAY, thangHienTai(), THU_TIEN, m('/phong', 'Phòng', 'door'), NGUOI_THUE, HOP_DONG, LICH_HEN, SU_CO] },
+        { nhan: '', muc: [HOM_NAY, thangHienTai(), THU_TIEN, DON_THANH_TOAN, m('/phong', 'Phòng', 'door'), NGUOI_THUE, HOP_DONG, LICH_HEN, SU_CO] },
       ],
     },
     QTHT: {

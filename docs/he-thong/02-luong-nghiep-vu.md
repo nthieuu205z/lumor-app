@@ -345,3 +345,10 @@ flowchart LR
 | Thư không tới | Resend lỗi hoặc vào spam | Xem log backend (không ghi link); xem [Sổ tay vận hành](05-so-tay-van-hanh.md) |
 | Chủ không thấy toà | Chủ chỉ thấy toà có `PHAN_QUYEN_TOA` | Kiểm bảng `PHAN_QUYEN_TOA` (xem [Bảo mật](06-bao-mat.md)) |
 | Tổ chức bị 403 `TO_CHUC_BI_KHOA` | QTHT đã khoá | QTHT mở khoá ở `/nen-tang` |
+
+
+### Đơn thanh toán payOS & kết quả cho khách (V73)
+
+- Chủ và Quản lý tra cứu yêu cầu payOS chỉ-đọc ở `/don-thanh-toan` qua `GET /api/payos/don-thanh-toan` và `GET /api/payos/don-thanh-toan/{orderCode}` (lọc theo tổ chức và `PHAN_QUYEN_TOA`).
+- `PayosXuLyService` ghi chi tiết phân bổ thực tế theo từng hoá đơn vào `YEU_CAU_PAYOS_CHI_TIET` trong cùng transaction với `ThanhToanService.ghiNhanTuPayos` và lưu `ly_do_can_xu_ly` khi cần xử lý tay. Đơn cũ trước V73 chưa có bản ghi `YEU_CAU_PAYOS_CHI_TIET` được báo rõ là chưa có chi tiết phân bổ đã xác minh.
+- Màn khách (`CanTra` / `QrPayos`) hiển thị kết quả ngay tại màn QR (`DA_NHAN`, `DA_NHAN_MOT_PHAN`, `CAN_XU_LY`) kèm mã đơn `#orderCode`, các hoá đơn liên quan và nút mở từng biên lai PDF hợp lệ (`/api/thanh-toan/{thanhToanId}/bien-lai-pdf`).

@@ -142,3 +142,9 @@ Bản sao lưu demo trước khi nâng cấp SaaS: `/var/backups/ardo/demo-truoc
 Rủi ro: các bản sao lưu nằm **cùng ổ đĩa với VM**. Mất VM/ổ là mất cả dữ liệu lẫn bản sao lưu. Mức: **cao** với prod khi có khách thật. Việc cần làm: chép định kỳ `/var/backups/ardo` ra ngoài (bucket GCS hoặc máy khác). Hiện chưa có tự động *(cần xác nhận)*.
 
 Lưu giữ dữ liệu cá nhân: tài khoản đăng ký nhưng không xác thực email bị xoá sau 7 ngày. Các dữ liệu khác (hợp đồng, hoá đơn, giấy tờ người thuê) chưa có chính sách xoá tự động; nhật ký không xoá được. Quy định thời hạn lưu theo pháp luật: *(cần xác nhận)*.
+
+
+### Bổ sung payOS V73 (`V73__payos_chi_tiet_phan_bo.sql`)
+
+- `YEU_CAU_THANH_TOAN_PAYOS.ly_do_can_xu_ly` (`TEXT NULL`): lưu lý do thật khi đơn chuyển `CAN_XU_LY`.
+- `YEU_CAU_PAYOS_CHI_TIET`: lưu kết quả ghi thu thực tế theo từng hoá đơn (`so_tien_yeu_cau`, `so_tien_da_ghi`, `thanh_toan_id`, `trang_thai`, `ly_do`) cho các giao dịch mới; `xoa_to_chuc(BIGINT)` xoá bảng này trước `PAYOS_GIAO_DICH` và `THANH_TOAN`.

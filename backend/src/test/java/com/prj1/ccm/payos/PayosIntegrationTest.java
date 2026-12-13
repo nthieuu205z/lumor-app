@@ -613,6 +613,109 @@ class PayosIntegrationTest {
         assertThat((java.math.BigDecimal) d.get("da_phan_bo")).isEqualByComparingTo("1000000");
     }
 
+    // ---------------------------------------------------------------- v3: Đơn thanh toán & kết quả khách
+
+    @Test
+    void donThanhToan_phanQuyenToa_loc_phanTrang_vaKhongLoOrgKhac() throws Exception {
+        caiDat(f.a, kA);
+        caiDat(f.b, kB);
+        long ycA = taoQrKhach(f.a).path("id").asLong();
+        long ocA = orderCode(ycA);
+        long ycB = taoQrKhach(f.b).path("id").asLong();
+        long ocB = orderCode(ycB);
+
+        // Không tồn tại -> 404; Thợ / Khách -> 403
+        assertThat(goi(get("/api/payos/don-thanh-toan/99999999"), tok(f.a, "CHU")).status).isEqualTo(404);
+        assertThat(goi(get("/api/payos/don-thanh-toan"), tok(f.a, "NT")).status).isEqualTo(403);
+        assertThat(goi(get("/api/payos/don-thanh-toan"), tok(f.a, "THO")).status).isEqualTo(403);
+        assertThat(goi(get("/api/payos/don-thanh-toan/" + ocA), tok(f.a, "NT")).status).isEqualTo(403);
+        assertThat(goi(get("/api/payos/don-thanh-toan/" + ocA), tok(f.a, "THO")).status).isEqualTo(403);
+
+        // Chủ / QL tổ chức A thấy đơn A, không thấy đơn B (404)
+        jdbc.update("INSERT INTO PHAN_QUYEN_TOA(nguoi_dung_id, toa_nha_id) VALUES (?, ?) ON CONFLICT DO NOTHING", f.a.thanhVien().get("CHU"), f.a.toaNhaId());
+        Res listA = goi(get("/api/payos/don-thanh-toan?trang=0&kichThuoc=10"), tok(f.a, "CHU"));
+        assertThat(listA.status).isEqualTo(200);
+        assertThat(listA.json().path("tongSo").asLong()).isEqualTo(1);
+        assertThat(listA.json().path("cacDon").get(0).path("orderCode").asLong()).isEqualTo(ocA);
+        assertThat(listA.json().toString()).doesNotContain(String.valueOf(ocB)).doesNotContain("checkoutUrl");
+        assertThat(goi(get("/api/payos/don-thanh-toan/" + ocB), tok(f.a, "CHU")).status).isEqualTo(404);
+        assertThat(goi(get("/api/payos/don-thanh-toan/" + ocB), tok(f.a, "QL")).status).isEqualTo(404);
+
+        // QL không được giao toà của đơn A -> list rỗng, filter toaNhaId=403, detail=403
+        long qlKhongQuyen = TaiKhoanThu.tao(jdbc, "QUAN_LY", f.a.id());
+        Res listKhongQuyen = goi(get("/api/payos/don-thanh-toan"), f.token(qlKhongQuyen));
+        assertThat(listKhongQuyen.status).isEqualTo(200);
+        assertThat(listKhongQuyen.json().path("tongSo").asLong()).isZero();
+        assertThat(listKhongQuyen.json().path("tongDem").path("cho").asLong()).isZero();
+        assertThat(goi(get("/api/payos/don-thanh-toan?toaNhaId=" + f.a.toaNhaId()), f.token(qlKhongQuyen)).status).isEqualTo(403);
+        assertThat(goi(get("/api/payos/don-thanh-toan/" + ocA), f.token(qlKhongQuyen)).status).isEqualTo(403);
+        assertThat(goi(get("/api/payos/don-thanh-toan?toaNhaId=" + f.b.toaNhaId()), tok(f.a, "QL")).status).isEqualTo(404);
+
+        // Lọc theo trạng thái, tìm theo mã, tìm theo ngày
+        Res timMa = goi(get("/api/payos/don-thanh-toan?q=" + ocA + "&trangThai=CHO&toaNhaId=" + f.a.toaNhaId()), tok(f.a, "QL"));
+        assertThat(timMa.status).isEqualTo(200);
+        assertThat(timMa.json().path("tongSo").asLong()).isEqualTo(1);
+        assertThat(goi(get("/api/payos/don-thanh-toan?trangThai=DA_NHAN"), tok(f.a, "QL")).json().path("tongSo").asLong()).isZero();
+    }
+
+    @Test
+    void donThanhToanVaKhach_traGopDu_thieu_canXuLy_vaDonCuKhongSuyDoan() throws Exception {
+        caiDat(f.a, kA);
+        long h2 = hoaDonThem(f.a, 2, 1_000_000);
+        long h3 = hoaDonThem(f.a, 3, 2_000_000);
+        // 1) Trả gộp 2 hoá đơn nhận đủ -> cả 2 có chi tiết phân bổ xác minh + biên lai riêng cho khách tải
+        Res tao = goi(post("/api/cong/payos/gop"), tok(f.a, "NT"), "{\"hoaDonIds\":" + ids(f.a.hoaDonId(), h2) + "}");
+        long id1 = tao.json().path("id").asLong(), oc1 = orderCode(id1);
+        webhook(kA, f.a, oc1, 4_000_000, "TF-CT-1");
+
+        Res ttKhach = goi(get("/api/payos/yeu-cau/" + id1), tok(f.a, "NT"));
+        assertThat(ttKhach.status).isEqualTo(200);
+        assertThat(ttKhach.json().path("orderCode").asLong()).isEqualTo(oc1);
+        assertThat(ttKhach.json().path("coChiTietPhanBoXacMinh").asBoolean()).isTrue();
+        assertThat(ttKhach.json().path("hoaDon").size()).isEqualTo(2);
+        assertThat(ttKhach.json().path("bienLai").size()).isEqualTo(2);
+        long blId1 = ttKhach.json().path("bienLai").get(0).path("thanhToanId").asLong();
+        assertThat(goi(get("/api/thanh-toan/" + blId1 + "/bien-lai-pdf"), tok(f.a, "NT")).status).isEqualTo(200);
+
+        Res ct1 = goi(get("/api/payos/don-thanh-toan/" + oc1), tok(f.a, "QL"));
+        assertThat(ct1.status).isEqualTo(200);
+        assertThat(ct1.json().path("soTienNganHangBaoNhan").asString()).isEqualTo("4000000.00");
+        assertThat(ct1.json().path("soTienDaGhiThu").asString()).isEqualTo("4000000.00");
+        assertThat(ct1.json().path("coChiTietPhanBoXacMinh").asBoolean()).isTrue();
+        assertThat(ct1.json().path("hoaDon").get(0).path("soTienDaGhi").asString()).isEqualTo("3000000.00");
+        assertThat(ct1.json().path("hoaDon").get(1).path("soTienDaGhi").asString()).isEqualTo("1000000.00");
+
+        // 2) Nhận một phần -> soTienDaGhi = phần thực ghi, conNo > 0
+        long id2 = goi(post("/api/cong/hoa-don/" + h3 + "/payos"), tok(f.a, "NT")).json().path("id").asLong();
+        long oc2 = orderCode(id2);
+        webhook(kA, f.a, oc2, 500_000, "TF-CT-2");
+        Res ttMotPhan = goi(get("/api/payos/yeu-cau/" + id2), tok(f.a, "NT"));
+        assertThat(ttMotPhan.json().path("trangThai").asString()).isEqualTo("DA_NHAN_MOT_PHAN");
+        assertThat(ttMotPhan.json().path("daNhan").asString()).isEqualTo("500000.00");
+        assertThat(ttMotPhan.json().path("conNo").asString()).isEqualTo("1500000.00");
+
+        // 3) Tiền về nhưng 1 hoá đơn bị huỷ trong lúc chờ -> CAN_XU_LY có lý do thật, phân biệt tiền ngân hàng nhận vs tiền đã ghi thu
+        long h4 = hoaDonThem(f.a, 4, 1_000_000);
+        long h5 = hoaDonThem(f.a, 5, 1_000_000);
+        long id3 = goi(post("/api/cong/payos/gop"), tok(f.a, "NT"), "{\"hoaDonIds\":" + ids(h4, h5) + "}").json().path("id").asLong();
+        long oc3 = orderCode(id3);
+        jdbc.update("UPDATE HOA_DON SET trang_thai = 'DA_HUY' WHERE id = ?", h4);
+        webhook(kA, f.a, oc3, 2_000_000, "TF-CT-3");
+        jdbc.update("INSERT INTO PHAN_QUYEN_TOA(nguoi_dung_id, toa_nha_id) VALUES (?, ?) ON CONFLICT DO NOTHING", f.a.thanhVien().get("CHU"), f.a.toaNhaId());
+        Res ct3 = goi(get("/api/payos/don-thanh-toan/" + oc3), tok(f.a, "CHU"));
+        assertThat(ct3.json().path("trangThai").asString()).isEqualTo("CAN_XU_LY");
+        assertThat(ct3.json().path("soTienNganHangBaoNhan").asString()).isEqualTo("2000000.00");
+        assertThat(ct3.json().path("soTienDaGhiThu").asString()).isEqualTo("1000000.00");
+        assertThat(ct3.json().path("lyDoCanXuLy").asString()).contains("đã huỷ");
+
+        // 4) Đơn cũ thiếu YEU_CAU_PAYOS_CHI_TIET -> coChiTietPhanBoXacMinh=false, không suy đoán soTienDaGhi
+        jdbc.update("DELETE FROM YEU_CAU_PAYOS_CHI_TIET WHERE yeu_cau_id = ?", id1);
+        Res ctCu = goi(get("/api/payos/don-thanh-toan/" + oc1), tok(f.a, "QL"));
+        assertThat(ctCu.json().path("coChiTietPhanBoXacMinh").asBoolean()).isFalse();
+        assertThat(ctCu.json().path("soTienDaGhiThu").isNull()).isTrue();
+        assertThat(ctCu.json().path("hoaDon").get(0).path("soTienDaGhi").isNull()).isTrue();
+    }
+
     // ---------------------------------------------------------------- helpers
     private long hoaDonThem(ToChuc t, int thang, long tong) {
         long ky = jdbc.queryForObject("INSERT INTO KY_THANH_TOAN(toa_nha_id, nam, thang, ngay_bat_dau, ngay_ket_thuc, trang_thai) "

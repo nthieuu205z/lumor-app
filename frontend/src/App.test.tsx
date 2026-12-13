@@ -39,7 +39,7 @@ const MENU_BY_ROLE: Array<{
       vaiTro: 'CHU',
       tenVaiTro: 'Chủ nhà',
     },
-    menuLabels: ['Hôm nay', 'Tiền', 'Toà & phòng', 'Người thuê', 'Hợp đồng', 'Sự cố', 'Báo cáo', 'Giá dịch vụ & cài đặt', 'Thành viên', 'Thanh toán tự động', 'Lịch xem phòng', 'An toàn PCCC', 'Nhật ký'],
+    menuLabels: ['Hôm nay', 'Tiền', 'Đơn thanh toán', 'Toà & phòng', 'Người thuê', 'Hợp đồng', 'Sự cố', 'Báo cáo', 'Giá dịch vụ & cài đặt', 'Thành viên', 'Thanh toán tự động', 'Lịch xem phòng', 'An toàn PCCC', 'Nhật ký'],
   },
   {
     nguoiDung: {
@@ -49,7 +49,7 @@ const MENU_BY_ROLE: Array<{
       vaiTro: 'QUAN_LY',
       tenVaiTro: 'Quản lý toà nhà',
     },
-    menuLabels: ['Hôm nay', `Tháng ${new Date().getMonth() + 1}`, 'Thu tiền', 'Phòng', 'Người thuê', 'Hợp đồng', 'Lịch xem phòng', 'Sự cố', 'An toàn PCCC', 'Báo cho cư dân', 'Giá dịch vụ'],
+    menuLabels: ['Hôm nay', `Tháng ${new Date().getMonth() + 1}`, 'Thu tiền', 'Đơn thanh toán', 'Phòng', 'Người thuê', 'Hợp đồng', 'Lịch xem phòng', 'Sự cố', 'An toàn PCCC', 'Báo cho cư dân', 'Giá dịch vụ'],
   },
   {
     nguoiDung: {

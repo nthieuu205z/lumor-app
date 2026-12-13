@@ -160,17 +160,63 @@ public class YeuCauThanhToanPayosService {
         }
         if ("CHO".equals(yc.trangThai()) && repo.giaoQuyenDoiSoat(yc.id(), GIAY_GIUA_HAI_LAN_HOI)) doiSoat.doiSoatMot(yc.id());
         var moi = repo.timYeuCau(id).orElseThrow();
+        var hoaDonThongTin = repo.hoaDonTrongYeuCau(moi.id());
+        var chiTietList = repo.chiTietPhanBo(moi.id());
+        boolean coChiTietXacMinh = !chiTietList.isEmpty();
+        var daGhiTheoHd = new java.util.HashMap<Long, BigDecimal>();
+        var thanhToanTheoHd = new java.util.HashMap<Long, PayosRepository.ChiTietPhanBo>();
+        for (var ct : chiTietList) {
+            if ("DA_GHI".equals(ct.trangThai())) {
+                daGhiTheoHd.merge(ct.hoaDonId(), ct.soTienDaGhi(), BigDecimal::add);
+                thanhToanTheoHd.put(ct.hoaDonId(), ct);
+            }
+        }
+
         // Nhiều hoá đơn: còn nợ = tổng; trạng thái hoá đơn = của hoá đơn cũ nhất còn nợ (hết nợ thì của hoá đơn cuối).
         BigDecimal conNo = BigDecimal.ZERO;
         String trangThaiHd = null;
-        for (var l : repo.lienKet(moi.id())) {
-            var h = repo.timHoaDon(l.hoaDonId()).orElseThrow();
+        var hoaDonKetQua = new ArrayList<TinhTrangYeuCauPayosDto.HoaDonKetQua>();
+        for (var h : hoaDonThongTin) {
             BigDecimal no = h.tongTien().subtract(h.daThu()).max(BigDecimal.ZERO);
             if (trangThaiHd == null || conNo.signum() == 0) trangThaiHd = h.trangThai();
             conNo = conNo.add(no);
+            BigDecimal daGhi = coChiTietXacMinh ? daGhiTheoHd.getOrDefault(h.id(), BigDecimal.ZERO) : null;
+            var ct = thanhToanTheoHd.get(h.id());
+            hoaDonKetQua.add(new TinhTrangYeuCauPayosDto.HoaDonKetQua(
+                    h.id(),
+                    h.maHoaDon(),
+                    h.thang(),
+                    h.nam(),
+                    h.trangThai(),
+                    h.soTienDuThu().setScale(2).toPlainString(),
+                    daGhi == null ? null : daGhi.setScale(2).toPlainString(),
+                    no.setScale(2).toPlainString(),
+                    ct == null ? null : ct.thanhToanId(),
+                    ct == null ? null : ct.maBienLai()
+            ));
         }
-        return new TinhTrangYeuCauPayosDto(moi.trangThai(), moi.soTien().toPlainString(), repo.daNhan(moi.id()).toPlainString(),
-                trangThaiHd, conNo.setScale(2).toPlainString(), moi.hetHanLuc());
+
+        List<PayosRepository.BienLaiXacMinh> bienLaiNguon = coChiTietXacMinh
+                ? repo.bienLaiTuChiTiet(moi.id())
+                : (hoaDonThongTin.size() == 1 ? repo.bienLaiDonCuMotHoaDon(moi.id()) : List.of());
+        var bienLai = bienLaiNguon.stream()
+                .map(b -> new TinhTrangYeuCauPayosDto.BienLaiNgan(
+                        b.thanhToanId(), b.maBienLai(), b.maHoaDon(), b.soTien().setScale(2).toPlainString()))
+                .toList();
+
+        return new TinhTrangYeuCauPayosDto(
+                moi.trangThai(),
+                moi.soTien().toPlainString(),
+                repo.daNhan(moi.id()).toPlainString(),
+                trangThaiHd,
+                conNo.setScale(2).toPlainString(),
+                moi.hetHanLuc(),
+                moi.orderCode(),
+                repo.lyDoCanXuLy(moi.id()),
+                coChiTietXacMinh,
+                hoaDonKetQua,
+                bienLai
+        );
     }
 
     /**

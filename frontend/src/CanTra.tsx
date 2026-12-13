@@ -33,7 +33,6 @@ function nhanPhamVi(ds: ThongTinHoaDonLichSu[]) {
 }
 
 export default function CanTra({ token, mobile = false, hoaDon, lichSu, tra, taiLai }: Props) {
-  const [daNhan, setDaNhan] = useState<string | null>(null)
   const chuaTra = lichSu.filter((h) => Number(h.conLai) > 0 && !h.trangThai.includes('HUY'))
   const dangTra = tra === 'tat-ca' ? chuaTra : chuaTra.filter((h) => String(h.hoaDonId) === tra)
   const moi = lichSu[0]
@@ -48,8 +47,7 @@ export default function CanTra({ token, mobile = false, hoaDon, lichSu, tra, tai
         <div className="nt-phu">{dangTraTien ? (dangTra.length > 1 ? `${dangTra.length} tháng còn nợ` : nhanPhamVi(dangTra)) : toa}</div>
       </header>
       <div className="nt-than">
-        {daNhan !== null ? <section className="nt-khoi nt-hero" data-tra-xong><p className="nt-trangthai" role="status">Đã nhận {dinhDangTien(daNhan)} ₫.</p><a className="btn btn-primary btn-block" href="/hoa-don-cua-toi" onClick={() => taiLai?.()}>Về Tiền nhà</a></section>
-          : dangTraTien ? <TraTien token={token} ds={dangTra} onDaNhan={(t) => setDaNhan(t.daNhan)} /> : <TongQuan hoaDon={hoaDon} chuaTra={chuaTra} moi={moi} />}
+        {dangTraTien ? <TraTien token={token} ds={dangTra} taiLai={taiLai} /> : <TongQuan hoaDon={hoaDon} chuaTra={chuaTra} moi={moi} />}
       </div>
     </div>
   )
@@ -131,7 +129,7 @@ function TongQuan({ hoaDon, chuaTra, moi }: { hoaDon: ThongTinHoaDonChiTiet; chu
   )
 }
 
-function TraTien({ token, ds, onDaNhan }: { token?: string; ds: ThongTinHoaDonLichSu[]; onDaNhan: (t: { daNhan: string }) => void }) {
+function TraTien({ token, ds, taiLai }: { token?: string; ds: ThongTinHoaDonLichSu[]; taiLai?: () => void }) {
   const [tt, setTt] = useState<ThongTinThanhToanCong | null | 'loi'>(null)
   const co = tt && tt !== 'loi' ? tt : null
   const payos = Boolean(co?.payosBat) && Boolean(token)
@@ -162,7 +160,7 @@ function TraTien({ token, ds, onDaNhan }: { token?: string; ds: ThongTinHoaDonLi
         <section className="nt-khoi" aria-labelledby="can-tra-ck" data-tra-payos>
           <h2 className="nt-h2" id="can-tra-ck">Quét mã để trả</h2>
           {ds.length > 1 ? <p className="nt-phu" data-tra-payos-gop>Một mã QR trả gộp {ds.length} tháng; tiền về tự chia từ tháng cũ nhất.</p> : null}
-          <QrPayos taoYeuCau={taoYeuCau} layTinhTrang={layTinhTrang} onDaNhan={onDaNhan} />
+          <QrPayos token={token} taoYeuCau={taoYeuCau} layTinhTrang={layTinhTrang} veTienNhaHref="/hoa-don-cua-toi" onVeTienNha={taiLai} />
         </section>
       ) : token && tt === null ? (
         <section className="nt-khoi" aria-labelledby="can-tra-ck" data-tra-dang-tai>
