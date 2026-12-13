@@ -64,4 +64,6 @@ DB có đúng 4 giao dịch từ fixture `QR74-731a6bbc0b`, đều `DA_GHI/WEBHO
 
 - #1: QR gia hạn tính 500.000 đ nhưng webhook trước sửa để hợp đồng ở `CHO_KY`; sau sửa webhook chuyển `DA_COC`. Fixture `GiaHanHopDongIntegrationTest` dọn giao dịch cọc trước hợp đồng để hết lỗi FK; giữ nguyên assertion quyền Thợ trả 403.
 - #2, #3, #6, #7, #8: regression test đã ghi nhận trạng thái/hành vi sai trước sửa. #9 là refactor không đổi hành vi: characterization test giữ 403 (Thợ), 404 (khác tổ chức), 410 (QL đúng phạm vi).
+- Backend lượt đầu: 947 test, 938 pass, 2 fail, 7 skip. Hai test `NgayNghiepVuIntegrationTest` cộng UTC+7 lần thứ hai vì SQL giả định JVM ghi `Timestamp` ở UTC; Windows thực tế ghi theo zone JVM. Sửa cách diễn giải timestamp trong test theo `ZoneId.systemDefault()`, giữ nguyên assertion ngày nghiệp vụ và không đổi mã production. Chạy riêng lớp này sau sửa: `BUILD SUCCESSFUL`.
+- Backend lượt cuối: `JAVA_HOME=C:/Users/nthie/.jdks/jdk-24.0.2+12 ./gradlew test` → `BUILD SUCCESSFUL` (9m49s). JUnit XML: 947 tổng, **940 pass, 0 fail, 0 error, 7 skip**. Test 403 khi Thợ gia hạn, webhook cọc gia hạn và ca cọc đến muộn đều pass.
 - Frontend: `NODE_OPTIONS=--no-experimental-webstorage npm test` → 85 file, 773 pass, 0 fail; `npm run build` thành công. Vite có cảnh báo chunk >500 kB. Rà `git grep` xác nhận `TIEN_MAT`/“Tiền mặt” chỉ còn ở lịch sử và phần Thợ.

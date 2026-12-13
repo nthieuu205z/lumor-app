@@ -21,6 +21,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Map;
 import java.util.UUID;
@@ -85,9 +86,10 @@ class NgayNghiepVuIntegrationTest {
         DongHoNghiepVu.trongToChuc(fx.a.id(), () -> thanhToanService.ghiNhanTuPayos(
                 fx.a.hoaDonId(), new java.math.BigDecimal("500000"), ngayA, fx.a.thanhVien().get("QL")).thanhToan());
 
+        // PostgreSQL JDBC binds Timestamp to a zone-less column using the test JVM's default zone.
         Map<String, Object> row = jdbc.queryForMap(
-                "SELECT ma_bien_lai, ((thoi_diem_tao AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS ngay_tao FROM THANH_TOAN WHERE hoa_don_id = ? ORDER BY id DESC LIMIT 1",
-                fx.a.hoaDonId());
+                "SELECT ma_bien_lai, ((thoi_diem_tao AT TIME ZONE ?) AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS ngay_tao FROM THANH_TOAN WHERE hoa_don_id = ? ORDER BY id DESC LIMIT 1",
+                ZoneId.systemDefault().getId(), fx.a.hoaDonId());
         assertThat((String) row.get("ma_bien_lai")).startsWith("TT-" + ymdA + "-");
         assertThat(((java.sql.Date) row.get("ngay_tao")).toLocalDate()).isEqualTo(ngayA);
     }
@@ -201,8 +203,8 @@ class NgayNghiepVuIntegrationTest {
         DongHoNghiepVu.trongToChuc(fx.b.id(), () -> thanhToanService.ghiNhanTuPayos(
                 fx.b.hoaDonId(), new java.math.BigDecimal("500000"), ngayB, fx.b.thanhVien().get("QL")).thanhToan());
         Map<String, Object> ttB = jdbc.queryForMap(
-                "SELECT ma_bien_lai, ((thoi_diem_tao AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS ngay_tao FROM THANH_TOAN WHERE hoa_don_id = ? ORDER BY id DESC LIMIT 1",
-                fx.b.hoaDonId());
+                "SELECT ma_bien_lai, ((thoi_diem_tao AT TIME ZONE ?) AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS ngay_tao FROM THANH_TOAN WHERE hoa_don_id = ? ORDER BY id DESC LIMIT 1",
+                ZoneId.systemDefault().getId(), fx.b.hoaDonId());
         assertThat((String) ttB.get("ma_bien_lai")).startsWith("TT-" + ymdB + "-");
         assertThat(((java.sql.Date) ttB.get("ngay_tao")).toLocalDate()).isEqualTo(ngayB);
 
