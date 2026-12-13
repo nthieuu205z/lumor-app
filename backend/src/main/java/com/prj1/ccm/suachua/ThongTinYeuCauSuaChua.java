@@ -29,7 +29,10 @@ public record ThongTinYeuCauSuaChua(
         List<AnhYeuCau> anh,
         BigDecimal chiPhi,
         BenChiuChiPhi benChiuChiPhi,
-        Instant taoLuc
+        Instant taoLuc,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean coTheHuy,
+        @JsonInclude(JsonInclude.Include.NON_NULL) YeuCauSuaChuaRepository.LoiMoi loiMoi,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean coTheDoiTho
 ) {
     static ThongTinYeuCauSuaChua tu(YeuCauSuaChuaRepository.YeuCauSuaChuaView view, List<Long> anhIds) {
         YeuCauSuaChua yeuCau = view.yeuCau();
@@ -42,6 +45,11 @@ public record ThongTinYeuCauSuaChua(
             TrangThaiYeuCau trangThaiHienThi,
             boolean xemThongTinTho
     ) {
+        return tu(view, anhIds, trangThaiHienThi, xemThongTinTho, null);
+    }
+
+    static ThongTinYeuCauSuaChua tu(YeuCauSuaChuaRepository.YeuCauSuaChuaView view, List<Long> anhIds,
+                                   TrangThaiYeuCau trangThaiHienThi, boolean xemThongTinTho, Boolean coTheHuy) {
         YeuCauSuaChua yeuCau = view.yeuCau();
         return new ThongTinYeuCauSuaChua(
                 yeuCau.id(),
@@ -67,7 +75,10 @@ public record ThongTinYeuCauSuaChua(
                 anhIds.stream().map(AnhYeuCau::new).toList(),
                 yeuCau.chiPhi(),
                 yeuCau.benChiuChiPhi(),
-                yeuCau.taoLuc()
+                yeuCau.taoLuc(),
+                coTheHuy,
+                xemThongTinTho ? view.loiMoi() : null,
+                xemThongTinTho ? view.coTheDoiTho() : null
         );
     }
 

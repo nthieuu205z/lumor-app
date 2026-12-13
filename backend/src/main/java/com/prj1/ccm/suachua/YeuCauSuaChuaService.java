@@ -22,6 +22,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
 @Service
 public class YeuCauSuaChuaService {
@@ -83,6 +84,7 @@ public class YeuCauSuaChuaService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, THONG_BAO_QUA_NAM_ANH);
         }
         kiemTraYeuCau(yeuCau);
+        if (yeuCau.thoId() != null) kiemTraVaiTroQuanLy(nguoiDung);
 
         Phong phong = phongRepository.findById(yeuCau.phongId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
@@ -110,8 +112,6 @@ public class YeuCauSuaChuaService {
                 clock.instant()
         ));
 
-        List<Long> anhIds = anhDinhKemService.taiLenAnhYeuCauSuaChua(yeuCauId, danhSachAnh);
-        dongBoTrangThaiPhong(phong.id());
         nhatKyThaoTacRepository.ghi(
                 nguoiDung.id(),
                 "TAO_YEU_CAU_SUA_CHUA",
@@ -120,10 +120,16 @@ public class YeuCauSuaChuaService {
                 TrangThaiYeuCau.MOI_TIEP_NHAN.name()
         );
 
-        YeuCauSuaChuaRepository.YeuCauSuaChuaView daLuu = yeuCauSuaChuaRepository.findById(yeuCauId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        thongBaoService.taoKhiTaoYeuCau(yeuCauId);
-        return ThongTinYeuCauSuaChua.tu(daLuu, anhIds);
+        if (yeuCau.thoId() == null) {
+            dongBoTrangThaiPhong(phong.id());
+            thongBaoService.taoKhiTaoYeuCau(yeuCauId);
+        } else {
+            tiepNhan(yeuCauId, nguoiDung);
+            phanCong(yeuCauId, yeuCau.thoId(), nguoiDung);
+        }
+        List<Long> anhIds = anhDinhKemService.taiLenAnhYeuCauSuaChua(yeuCauId, danhSachAnh);
+        var daLuu = timYeuCau(yeuCauId);
+        return ThongTinYeuCauSuaChua.tu(daLuu, anhIds, daLuu.yeuCau().trangThai(), yeuCau.thoId() != null);
     }
 
     /** FR-MNT-03 lists requests inside the buildings visible to the owner or manager. */
@@ -146,7 +152,11 @@ public class YeuCauSuaChuaService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         return yeuCauSuaChuaRepository.findByNguoiThue(nguoiDung.nguoiThueId(), nguoiDung.id()).stream()
-                .map(this::thongTin).filter(item -> trangThai == null || item.trangThai() == trangThai).toList();
+                .map(view -> ThongTinYeuCauSuaChua.tu(view,
+                        yeuCauSuaChuaRepository.findAnhIds(view.yeuCau().id()), trangThaiHieuLuc(view), false,
+                        Objects.equals(nguoiDung.id(), view.yeuCau().nguoiTaoId())
+                                && view.yeuCau().trangThai() == TrangThaiYeuCau.MOI_TIEP_NHAN))
+                .filter(item -> trangThai == null || item.trangThai() == trangThai).toList();
     }
 
     /** FR-MNT-08 reads repair history and cost totals only within the owner's or manager's assigned buildings. */
@@ -224,10 +234,10 @@ public class YeuCauSuaChuaService {
         return thongTin(timYeuCau(yeuCauId));
     }
 
-    /** FR-MNT-04 assigns a request to an active THO without creating a building permission. */
+    /** Mời thợ; chỉ phân công khi đúng thợ nhận lời mời hiện hành. */
     @Transactional
     public ThongTinYeuCauSuaChua phanCong(Long yeuCauId, Long thoId, NguoiDung nguoiDung) {
-        YeuCauSuaChuaRepository.YeuCauSuaChuaView view = timTrongPhamViQuanLy(yeuCauId, nguoiDung);
+        var view = timTrongPhamViQuanLyDeCapNhat(yeuCauId, nguoiDung);
         if (thoId == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, THONG_BAO_THO_KHONG_HOP_LE);
         }
@@ -236,20 +246,60 @@ public class YeuCauSuaChuaService {
         if (tho.vaiTro() != VaiTro.THO || !tho.hoatDong() || !Objects.equals(tho.toChucId(), nguoiDung.toChucId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, THONG_BAO_THO_KHONG_HOP_LE);
         }
-        TrangThaiYeuCau trangThaiMoi = chuyenPhanCong(view.yeuCau().trangThai());
-        kiemTraCapNhat(yeuCauSuaChuaRepository.capNhatPhanCong(
-                yeuCauId, thoId, clock.instant(), view.yeuCau().trangThai()
-        ));
+        if (view.loiMoi() != null && view.loiMoi().ma() != null && Objects.equals(view.loiMoi().thoId(), thoId)) {
+            return thongTin(view, true);
+        }
+        if (yeuCauSuaChuaRepository.ghiLoiMoi(yeuCauId, thoId, UUID.randomUUID()) != 1) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Chỉ đổi thợ khi chưa bắt đầu xử lý hoặc lập báo giá");
+        }
         dongBoTrangThaiPhong(view.yeuCau().phongId());
-        thongBaoService.taoKhiPhanCong(yeuCauId);
-        ghiNhatKy(nguoiDung, "PHAN_CONG_YEU_CAU_SUA_CHUA", view.yeuCau().trangThai(), trangThaiMoi, null, yeuCauId);
-        return thongTin(timYeuCau(yeuCauId));
+        thongBaoService.taoKhiMoiTho(yeuCauId, thoId);
+        ghiNhatKy(nguoiDung, "MOI_THO_SUA_CHUA", view.yeuCau().trangThai(), TrangThaiYeuCau.DA_TIEP_NHAN, null, yeuCauId);
+        return thongTin(timYeuCau(yeuCauId), true);
+    }
+
+    @Transactional(readOnly = true)
+    public List<LoiMoiTho> loiMoiCuaToi(NguoiDung tho) {
+        kiemTraVaiTroTho(tho);
+        return yeuCauSuaChuaRepository.findLoiMoiChoTho(tho.id(), tho.toChucId()).stream()
+                .map(v -> new LoiMoiTho(v.yeuCau().id(), v.toaNha(), v.soPhong(), v.yeuCau().hangMuc(), v.loiMoi()))
+                .toList();
+    }
+
+    public record LoiMoiTho(Long id, String toaNha, String soPhong, String hangMuc, YeuCauSuaChuaRepository.LoiMoi loiMoi) {}
+
+    @Transactional
+    public void phanHoiLoiMoi(Long yeuCauId, UUID ma, Boolean nhan, NguoiDung tho) {
+        kiemTraVaiTroTho(tho);
+        if (ma == null || nhan == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Thiếu phản hồi lời mời");
+        var view = yeuCauSuaChuaRepository.findByIdVaToChucForUpdate(yeuCauId, tho.toChucId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (view.loiMoi() == null ? !Objects.equals(view.yeuCau().nguoiXuLyId(), tho.id())
+                : !Objects.equals(view.loiMoi().thoId(), tho.id())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        if (view.loiMoi() == null || !Objects.equals(view.loiMoi().ma(), ma)
+                || view.yeuCau().trangThai() != TrangThaiYeuCau.DA_TIEP_NHAN) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Lời mời không còn hiệu lực");
+        }
+        TrangThaiYeuCau trangThaiMoi = view.yeuCau().trangThai();
+        if (nhan) {
+            trangThaiMoi = chuyenPhanCong(trangThaiMoi);
+            kiemTraCapNhat(yeuCauSuaChuaRepository.capNhatPhanCong(yeuCauId, tho.id(), clock.instant(), TrangThaiYeuCau.DA_TIEP_NHAN));
+            dongBoTrangThaiPhong(view.yeuCau().phongId());
+        } else {
+            kiemTraCapNhat(yeuCauSuaChuaRepository.tuChoiLoiMoi(yeuCauId));
+        }
+        ghiNhatKy(tho, nhan ? "PHAN_CONG_YEU_CAU_SUA_CHUA" : "TU_CHOI_LOI_MOI_SUA_CHUA", TrangThaiYeuCau.DA_TIEP_NHAN,
+                trangThaiMoi, null, yeuCauId);
     }
 
     /** FR-MNT-04 lets only the assigned worker start the repair. */
     @Transactional
     public ThongTinYeuCauSuaChua batDauXuLy(Long yeuCauId, NguoiDung nguoiDung) {
-        YeuCauSuaChuaRepository.YeuCauSuaChuaView view = timYeuCau(yeuCauId);
+        kiemTraVaiTroTho(nguoiDung);
+        var view = yeuCauSuaChuaRepository.findByIdVaToChucForUpdate(yeuCauId, nguoiDung.toChucId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         kiemTraQuyenTho(view, nguoiDung);
         TrangThaiYeuCau trangThaiMoi = chuyenBatDauXuLy(view.yeuCau().trangThai());
         kiemTraCapNhat(yeuCauSuaChuaRepository.capNhatTrangThai(
@@ -296,7 +346,18 @@ public class YeuCauSuaChuaService {
     /** FR-MNT-03 cancels an open request with a mandatory reason and an audit row. */
     @Transactional
     public ThongTinYeuCauSuaChua huy(Long yeuCauId, String lyDo, NguoiDung nguoiDung) {
-        YeuCauSuaChuaRepository.YeuCauSuaChuaView view = timTrongPhamViQuanLyDeCapNhat(yeuCauId, nguoiDung);
+        boolean khach = nguoiDung != null && nguoiDung.vaiTro() == VaiTro.NGUOI_THUE;
+        YeuCauSuaChuaRepository.YeuCauSuaChuaView view;
+        if (khach) {
+            view = yeuCauSuaChuaRepository.findByIdVaToChucForUpdate(yeuCauId, nguoiDung.toChucId())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+            kiemTraQuyenDong(view, nguoiDung);
+            if (view.yeuCau().trangThai() != TrangThaiYeuCau.MOI_TIEP_NHAN) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Chỉ huỷ được yêu cầu khi chưa tiếp nhận");
+            }
+        } else {
+            view = timTrongPhamViQuanLyDeCapNhat(yeuCauId, nguoiDung);
+        }
         if (lyDo == null || lyDo.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, THONG_BAO_LY_DO_HUY_BAT_BUOC);
         }
@@ -307,7 +368,7 @@ public class YeuCauSuaChuaService {
         );
         TrangThaiYeuCau trangThaiMoi = chuyenHuy(trangThaiHieuLuc, lyDo);
         String lyDoDaChuanHoa = lyDo.trim();
-        khoanPhatSinhSuaChuaService.voHieu(yeuCauId);
+        if (!khach) khoanPhatSinhSuaChuaService.voHieu(yeuCauId);
         kiemTraCapNhat(yeuCauSuaChuaRepository.capNhatHuy(
                 yeuCauId, lyDoDaChuanHoa, view.yeuCau().trangThai()
         ));

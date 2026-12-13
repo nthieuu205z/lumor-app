@@ -34,6 +34,7 @@ POST /api/tho/cong-viec/{id}/bao-gia | {"moTa":"x","ghiChu":"x","dongBaoGia":[{"
 POST /api/tho/cong-viec/{id}/bao-gia/{baoGiaId}/gui-duyet | -
 POST /api/tho/cong-viec/{id}/bao-xong | {"ketQuaSuaChua":"x"}
 POST /api/tho/cong-viec/{id}/khao-sat | {"ghiChuKhaoSat":"x"}
+POST /api/tho/cong-viec/{id}/phan-hoi-loi-moi | {"ma":"00000000-0000-4000-8000-000000000001","nhan":true}
 POST /api/thong-bao/chung | {"toaNhaId":${toaNhaId},"phamVi":"TOA_NHA","tieuDe":"x","noiDung":"x","hetHanLuc":"2041-01-01T00:00:00Z"}
 POST /api/thong-bao/chung/xem-truoc | {"toaNhaId":${toaNhaId},"phamVi":"TOA_NHA","tieuDe":"x","noiDung":"x","hetHanLuc":"2041-01-01T00:00:00Z"}
 POST /api/thong-bao/{thongBaoThamChieu}/da-doc | -

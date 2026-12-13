@@ -22,7 +22,8 @@ public class PresentationDemoRepairs {
         if (scenario % 5 == 0) return;
         service.tiepNhan(request.id(), manager);
         if (scenario % 5 == 1) return;
-        service.phanCong(request.id(), worker.id(), manager);
+        var moi = service.phanCong(request.id(), worker.id(), manager);
+        service.phanHoiLoiMoi(request.id(), moi.loiMoi().ma(), true, worker);
         if (scenario % 5 == 2) return;
         service.batDauXuLy(request.id(), worker);
         if (scenario % 5 == 3 || urgent) return;

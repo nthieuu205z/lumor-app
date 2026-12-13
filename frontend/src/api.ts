@@ -531,6 +531,9 @@ export type ThongTinYeuCauSuaChua = {
   phanCongLuc: string | null
   choXacNhanLuc: string | null
   lyDoHuy: string | null
+  coTheHuy?: boolean
+  loiMoi?: { thoId: number; tenTho: string | null; ma: string | null }
+  coTheDoiTho?: boolean
   soDienThoaiLienHe: string | null
   anh: Array<{ id: number }>
   chiPhi: string | number | null

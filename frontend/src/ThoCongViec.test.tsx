@@ -158,11 +158,16 @@ describe('ThoCongViec Component', () => {
     vi.restoreAllMocks()
   })
 
-  async function hienThi(ds: unknown[], url = '/viec-cua-toi', { mobile = true, detail = mockDetail, loiBaoXong = false }: { mobile?: boolean; detail?: object; loiBaoXong?: boolean } = {}) {
+  async function hienThi(ds: unknown[], url = '/viec-cua-toi', { mobile = true, detail = mockDetail, loiBaoXong = false, moi = [] }: { mobile?: boolean; detail?: object; loiBaoXong?: boolean; moi?: unknown[] } = {}) {
     window.history.replaceState({}, '', url)
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const u = loaiBo(input)
       goi.push({ url: u, method: init?.method ?? 'GET', body: init?.body as string | undefined })
+      if (u === '/api/tho/loi-moi-sua-chua') return new Response(JSON.stringify(moi), { status: 200 })
+      if (u === '/api/tho/cong-viec/95/phan-hoi-loi-moi') {
+        moi = []
+        return new Response(null, { status: 204 })
+      }
       if (u === '/api/tho/cong-viec/101/bao-xong') return loiBaoXong ? new Response(JSON.stringify({ message: 'Máy chủ từ chối' }), { status: 400 }) : new Response(null, { status: 204 })
       if (u === '/api/tho/cong-viec/101/bao-gia') return new Response(JSON.stringify({ id: 77 }), { status: 200 })
       if (u === '/api/tho/cong-viec/101/bao-gia/77/gui-duyet') return new Response(JSON.stringify({ id: 77 }), { status: 200 })
@@ -187,6 +192,15 @@ describe('ThoCongViec Component', () => {
 
   const nutChinh = () => container.querySelectorAll<HTMLElement>('.btn-primary')
   const nutTheoNhan = (nhan: string) => Array.from(container.querySelectorAll<HTMLElement>('button')).find((b) => b.textContent?.includes(nhan))
+
+  it.each([true, false])('phản hồi lời mời nhận=%s với mã hiện hành rồi tải lại công việc', async (nhan) => {
+    await hienThi([], '/viec-cua-toi', { moi: [{ id: 95, hangMuc: 'Nước', toaNha: 'Toà Q', soPhong: '301', loiMoi: { ma: 'ma-hien-hanh' } }] })
+    await vi.waitFor(() => expect(container.textContent).toContain('Lời mời sửa chữa'))
+    await act(async () => nutTheoNhan(nhan ? 'Nhận lời mời' : 'Từ chối lời mời')!.click())
+    expect(goi.find((r) => r.url.endsWith('/phan-hoi-loi-moi'))?.body).toBe(JSON.stringify({ ma: 'ma-hien-hanh', nhan }))
+    expect(container.textContent).not.toContain('Lời mời sửa chữa')
+    expect(goi.filter((r) => r.url.startsWith('/api/tho/cong-viec?')).length).toBeGreaterThan(1)
+  })
 
   it('máy tính: khối Làm trước có hạng mục, toà, phòng; chỉ một h1 và hai tab', async () => {
     await hienThi(mockJobList, '/viec-cua-toi', { mobile: false })
