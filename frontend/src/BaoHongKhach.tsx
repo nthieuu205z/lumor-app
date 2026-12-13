@@ -46,6 +46,13 @@ export default function BaoHongKhach({ token, mobile: mobileProp }: { token: str
   }
   useEffect(() => { void action.run(load, '').finally(() => setDaTai(true)) }, [token])
   useEffect(() => {
+    const khiQuayLai = () => {
+      if (!action.busy) void load().catch((e: Error) => action.setError(e.message))
+    }
+    window.addEventListener('focus', khiQuayLai)
+    return () => window.removeEventListener('focus', khiQuayLai)
+  }, [token, action.busy])
+  useEffect(() => {
     let active = true
     fetchHopDongCuaNguoiThue(token)
       .then((hd) => {

@@ -60,6 +60,16 @@ describe('QuanLySuaChua (quản lý)', () => {
     expect(calls.some(([u, i]) => u === '/api/yeu-cau-sua-chua/1/phan-cong' && i?.method === 'POST')).toBe(true)
   })
 
+  it('tải lại trạng thái của việc đang mở khi quay lại màn', async () => {
+    DATA = [ALL[0]]
+    window.history.replaceState({}, '', '/su-co?id=1')
+    await act(async () => root.render(<QuanLySuaChua token="m" />))
+    await vi.waitFor(() => expect(container.querySelector('.sc-ct')?.textContent).toContain('Mới báo'))
+    DATA = [yc(1, { trangThai: 'CHO_XAC_NHAN', nguoiXuLyId: 4 })]
+    await act(async () => window.dispatchEvent(new Event('focus')))
+    expect(button('Nghiệm thu')).toBeDefined()
+  })
+
   it('yêu cầu đã đóng không còn nút tiếp nhận / huỷ / phân công', async () => {
     DATA = [ALL[1]]
     window.history.replaceState({}, '', '/su-co?id=2')

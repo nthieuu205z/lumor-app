@@ -31,12 +31,13 @@ const num = { textAlign: 'right', fontVariantNumeric: 'tabular-nums' } as const
 export type QuanLyBaoGiaVaThanhToanProps = {
   token: string
   yeuCauId: number
+  lanTai?: number
   onDaTraDu?: (daTraDu: boolean) => void
   /** Ngăn sự cố tự vẽ báo giá chờ duyệt (bảng + Duyệt/Từ chối ở chân thẻ); khối này chỉ giữ các bản còn lại. */
   anChoDuyet?: boolean
 }
 
-export function QuanLyBaoGiaVaThanhToan({ token, yeuCauId, onDaTraDu, anChoDuyet = false }: QuanLyBaoGiaVaThanhToanProps): React.ReactElement {
+export function QuanLyBaoGiaVaThanhToan({ token, yeuCauId, lanTai, onDaTraDu, anChoDuyet = false }: QuanLyBaoGiaVaThanhToanProps): React.ReactElement {
   const [danhSachBaoGia, setDanhSachBaoGia] = useState<BaoGiaSuaChua[]>([])
   const [danhSachThanhToan, setDanhSachThanhToan] = useState<ThanhToanTho[]>([])
   const [dangTai, setDangTai] = useState(true)
@@ -77,7 +78,7 @@ export function QuanLyBaoGiaVaThanhToan({ token, yeuCauId, onDaTraDu, anChoDuyet
 
   useEffect(() => {
     taiDuLieu()
-  }, [token, yeuCauId])
+  }, [token, yeuCauId, lanTai])
 
   const baoGiaHieuLuc = danhSachBaoGia.find((b) => b.trangThai === 'DA_DUYET')
   const tongGiaTri = baoGiaHieuLuc ? Number(baoGiaHieuLuc.tongTien) : 0

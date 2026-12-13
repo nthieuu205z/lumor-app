@@ -141,6 +141,20 @@ export function ThoCongViec({ token, mobile = false, initialTicketId }: ThoCongV
     return () => { active = false }
   }, [token, chiTietId, taiChiTiet])
 
+  useEffect(() => {
+    let active = true
+    const khiQuayLai = () => {
+      if (dangGui || dangTaiChiTiet) return
+      if (!chiTietId) { void taiDanhSach(); void taiLoiMoi(); return }
+      // Chỉ làm mới bản ghi; không ghi đè nội dung thợ đang nhập.
+      void fetchThoChiTietCongViec(token, chiTietId).then((d) => {
+        if (active) { setChiTiet(d); setLoiChiTiet(null) }
+      }).catch((e: Error) => { if (active) setLoiChiTiet(e.message) })
+    }
+    window.addEventListener('focus', khiQuayLai)
+    return () => { active = false; window.removeEventListener('focus', khiQuayLai) }
+  }, [token, chiTietId, dangGui, dangTaiChiTiet, taiDanhSach, taiLoiMoi])
+
   function dieuHuong(id: number | null, baoGia = false) {
     const url = new URL(window.location.href)
     if (id) url.searchParams.set('yeuCauId', String(id)); else url.searchParams.delete('yeuCauId')
@@ -210,7 +224,7 @@ export function ThoCongViec({ token, mobile = false, initialTicketId }: ThoCongV
       setGhiChuBaoGia('')
       dieuHuong(chiTietId)
       setThongBao('Đã gửi báo giá. Chờ quản lý duyệt.')
-      void taiDanhSach()
+      await lamMoi(chiTietId)
     }, 'Lỗi khi gửi báo giá')
   }
 
@@ -498,7 +512,7 @@ function ChungTu({ data, voucherRef, dong }: { data: ChungTuThanhToanTho; vouche
               .ma-no-print { display: none !important; }
             }
           `}</style>
-          <div id="printable-voucher-congviec" ref={voucherRef} style={{ background: 'var(--ma-bg-card)', color: 'var(--ma-text-primary)', width: 'min(92%, 760px)', maxHeight: '90vh', overflowY: 'auto', borderRadius: 12, padding: 32, boxShadow: 'var(--ma-shadow-md)' }} tabIndex={-1}>
+          <div id="printable-voucher-congviec" ref={voucherRef} style={{ background: 'var(--ma-bg-card)', color: 'var(--ma-text-primary)', width: 'min(92%, 760px)', maxHeight: '90vh', overflowY: 'auto', borderRadius: 12, padding: 'clamp(12px, 4vw, 32px)', overflowWrap: 'anywhere', boxShadow: 'var(--ma-shadow-md)' }} tabIndex={-1}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid var(--ma-text-primary)', paddingBottom: 16, marginBottom: 20 }}>
               <div>
                 <h2 id="voucher-title" style={{ margin: '0 0 4px', fontSize: 22 }}>

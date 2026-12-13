@@ -216,7 +216,7 @@ describe('TrangSuCo (3 nhóm + chi tiết 8 bước)', () => {
     expect(container.textContent).toContain('TT-2')
     const buocTraTho = () => container.querySelector('.ma-buoc li:last-child')?.textContent
     expect(buocTraTho()).toBe('✓ Trả tiền thợ')
-    expect(container.querySelector('.ma-buoc-gon')?.textContent).toBe('✓ Đã trả đủ tiền thợ')
+    expect(container.querySelector('[data-repair-detail] p.t-strong')?.textContent).toBe('✓ Đã trả đủ tiền thợ')
     await act(async () => root.unmount()); root = createRoot(container)
     await mo(5)
     expect(buocTraTho()).toBe('✓ Trả tiền thợ')

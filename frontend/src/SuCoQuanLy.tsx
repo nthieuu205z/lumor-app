@@ -104,6 +104,21 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
   }
   useEffect(() => { setDangTai(true); void action.run(load, '').finally(() => setDangTai(false)) }, [khoaToa, token])
   useEffect(() => {
+    let active = true
+    const khiQuayLai = () => {
+      if (action.busy) return
+      void load().then(async () => {
+        if (ngoai && idChon) {
+          const r = await fetchChiTietSuaChua(token, idChon)
+          if (active) setNgoai(r)
+        }
+        if (active) setLanTai((n) => n + 1)
+      }).catch((e: Error) => { if (active) action.setError(e.message) })
+    }
+    window.addEventListener('focus', khiQuayLai)
+    return () => { active = false; window.removeEventListener('focus', khiQuayLai) }
+  }, [token, khoaToa, action.busy, idChon, ngoai?.id])
+  useEffect(() => {
     if (!baoMoi || !toaNhaId) { setRooms([]); return undefined }
     let active = true
     fetchPhong(token, toaNhaId).then((r) => { if (active) setRooms(r) }).catch((e: Error) => { if (active) action.setError(e.message) })
@@ -220,7 +235,7 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
       <p>{chon.moTa}</p>
       {chon.trangThai === 'DA_HUY'
         ? <p style={{ color: 'var(--ma-urgent)' }}>Đã huỷ{chon.lyDoHuy ? `: ${chon.lyDoHuy}` : '.'}</p>
-        : <>{hoanTat && <p className="ma-buoc-gon">✓ Đã trả đủ tiền thợ</p>}<ThanhBuoc nhan="Tiến độ" buoc={BUOC.map((ten, i) => ({ ten, trangThai: i + 1 < buocNay ? 'xong' : i + 1 === buocNay ? 'nay' : 'cho' }))} /></>}
+        : <>{hoanTat && <p className="t-strong">✓ Đã trả đủ tiền thợ</p>}<ThanhBuoc nhan="Tiến độ" buoc={BUOC.map((ten, i) => ({ ten, trangThai: i + 1 < buocNay ? 'xong' : i + 1 === buocNay ? 'nay' : 'cho' }))} /></>}
 
       {baoGiaCho && (
         <div className="sc-khoi">
@@ -285,7 +300,7 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
 
       {/* Báo giá đã duyệt/bị thay + thanh toán thợ; phần chờ duyệt nằm ở trên để nút Duyệt ở chân thẻ. */}
       {(CO_THE_CO_BAO_GIA.includes(chon.trangThai) || chonKetThuc) && (
-        <QuanLyBaoGiaVaThanhToan key={khoaThanhToan} token={token} yeuCauId={chon.id} onDaTraDu={capNhatTraDu} anChoDuyet />
+        <QuanLyBaoGiaVaThanhToan key={chon.id} token={token} yeuCauId={chon.id} lanTai={lanTai} onDaTraDu={capNhatTraDu} anChoDuyet />
       )}
 
       {!chonKetThuc && (

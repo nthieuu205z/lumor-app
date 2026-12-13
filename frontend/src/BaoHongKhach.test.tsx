@@ -30,6 +30,23 @@ describe('Báo hỏng (khách thuê)', () => {
     expect(container.querySelector('.nt-su-co')?.textContent).not.toMatch(/đã có thợ nhận|chưa giao thợ|khẩn cấp/i)
   })
 
+  it('quay lại màn tải trạng thái thợ mới mà không mất nội dung báo hỏng đang nhập', async () => {
+    let nguoiXuLyId: number | null = null
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === '/api/cong/hop-dong') return json([])
+      return json([{ id: 7, trangThai: 'DA_PHAN_CONG', nguoiXuLyId }])
+    }))
+    root = createRoot(container)
+    await act(async () => root!.render(<BaoHongKhach token="tenant-token" />))
+    expect(container.querySelector('.nt-su-co')?.textContent).toContain('chưa giao thợ')
+    const moTa = container.querySelector('textarea')!
+    await act(async () => set(moTa, 'Báo hỏng mới đang nhập'))
+    nguoiXuLyId = 4
+    await act(async () => window.dispatchEvent(new Event('focus')))
+    expect(container.querySelector('.nt-su-co')?.textContent).toContain('đã có thợ nhận')
+    expect(moTa.value).toBe('Báo hỏng mới đang nhập')
+  })
+
   it('chỉ hiện hủy cho phiếu của mình còn mới, xác nhận với lý do rồi cập nhật danh sách', async () => {
     let huy = false
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
