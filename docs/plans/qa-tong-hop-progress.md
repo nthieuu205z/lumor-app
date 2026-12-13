@@ -18,3 +18,5 @@ Chrome headless với Vite `127.0.0.1:5328`, backend `127.0.0.1:46282` từ chí
 ## Sẵn sàng
 
 Đạt kiểm thử cục bộ trên revision ghép. Không có lỗi chặn trong phạm vi. Không kiểm thao tác trả tiền thật, tenant billing, payOS/Control hay readiness triển khai; không đổi quyền trên stack hiện hữu. Không push/deploy, không reset/backfill demo, không đụng V4. Các stack QA được tạo trong lượt này đã dừng, giữ DB fixture. Shared demo giữ nguyên `994be74`.
+
+QA_GATE=PASS
