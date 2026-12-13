@@ -1177,6 +1177,18 @@ class YeuCauSuaChuaIntegrationTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void baoHongBaoChuKhiQuanLyKhongHoatDong() throws Exception {
+        long phong = themPhong(1L, "901");
+        long khach = themNguoiThue("Khách kiểm thử", "0907000101");
+        themHopDongHieuLuc(phong, khach);
+        ganTaiKhoanNguoiThue(khach);
+        jdbcTemplate.update("UPDATE NGUOI_DUNG SET trang_thai = 'BI_KHOA' WHERE id = 3");
+        long id = taoYeuCauKhongAnh(phong, "Kiểm thử thông báo Chủ", login(5L, "0900000006"));
+        assertThat(jdbcTemplate.queryForList("SELECT nguoi_nhan_id FROM THONG_BAO WHERE doi_tuong_loai = 'YEU_CAU_SUA_CHUA' AND doi_tuong_id = ?",
+                Long.class, id)).containsExactly(2L);
+    }
+
     private long repairWithContract(String token) throws Exception {
         return repairWithContract(token, "0907000991", "997");
     }

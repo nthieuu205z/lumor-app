@@ -161,11 +161,11 @@ public class ThongBaoService {
         return new KetQuaGuiThongBaoChung(thongTinGui(thongBaoChung), true);
     }
 
-    /** FR-MNT-02 creates an in-app notification for every active manager assigned to the repair building. */
+    /** Báo quản lý đang hoạt động của toà; nếu không có thì báo Chủ có quyền toà. */
     @Transactional
     public void taoKhiTaoYeuCau(Long yeuCauId) {
         ThongBaoRepository.YeuCauSuaChuaThongBao yeuCau = yeuCau(yeuCauId);
-        for (Long nguoiNhanId : thongBaoRepository.findNguoiQuanLyIdTheoToa(toaNhaId(yeuCauId))) {
+        for (Long nguoiNhanId : thongBaoRepository.findNguoiNhanViecMoiTheoToa(toaNhaId(yeuCauId))) {
             thongBaoRepository.insert(new ThongBao(
                     null,
                     null,
@@ -178,6 +178,16 @@ public class ThongBaoService {
                     null,
                     clock.instant()
             ));
+        }
+    }
+
+    @Transactional
+    public void taoKhiDatLichHen(Long lichHenId, Long toaNhaId) {
+        for (Long nguoiNhanId : thongBaoRepository.findNguoiNhanViecMoiTheoToa(toaNhaId)) {
+            thongBaoRepository.insert(new ThongBao(null, null, nguoiNhanId,
+                    LoaiDoiTuongThongBao.LICH_HEN_XEM_PHONG, lichHenId,
+                    "Lịch hẹn xem phòng mới", "Có khách đặt lịch xem phòng. Xem chi tiết trong mục Lịch hẹn.",
+                    false, null, clock.instant()));
         }
     }
 

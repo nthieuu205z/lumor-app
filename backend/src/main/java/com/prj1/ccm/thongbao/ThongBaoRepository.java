@@ -113,6 +113,18 @@ public class ThongBaoRepository {
         );
     }
 
+    public List<Long> findNguoiNhanViecMoiTheoToa(Long toaNhaId) {
+        return jdbcTemplate.queryForList("""
+                SELECT nd.id FROM PHAN_QUYEN_TOA pqt
+                JOIN TOA_NHA t ON t.id = pqt.toa_nha_id
+                JOIN NGUOI_DUNG nd ON nd.id = pqt.nguoi_dung_id AND nd.to_chuc_id = t.to_chuc_id
+                JOIN TAI_KHOAN tk ON tk.id = nd.tai_khoan_id
+                WHERE t.id = ? AND nd.vai_tro IN ('QUAN_LY', 'CHU')
+                  AND nd.trang_thai = 'HOAT_DONG' AND tk.trang_thai = 'HOAT_DONG'
+                ORDER BY (nd.vai_tro = 'QUAN_LY') DESC FETCH FIRST 1 ROW WITH TIES
+                """, Long.class, toaNhaId);
+    }
+
     public Optional<YeuCauSuaChuaThongBao> findYeuCauSuaChuaThongBao(Long yeuCauId) {
         return jdbcTemplate.query(
                         """
@@ -187,6 +199,7 @@ public class ThongBaoRepository {
             case YEU_CAU_SUA_CHUA -> "YEU_CAU_SUA_CHUA";
             case HOA_DON -> "HOA_DON";
             case HOP_DONG -> "HOP_DONG";
+            case LICH_HEN_XEM_PHONG -> "LICH_HEN_XEM_PHONG";
             case THONG_BAO_CHUNG -> "THONG_BAO_CHUNG";
         };
         Boolean exists = jdbcTemplate.queryForObject(
