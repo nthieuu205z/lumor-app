@@ -22,7 +22,10 @@ class GioThatChoAuthTest {
             "thamgia/MaThamGiaService",
             "thanhvien/ThanhVienService",
             "thanhvien/NhanLoiMoiSauXacThuc",
-            "nentang/NenTangService"
+            "nentang/NenTangService",
+            // Hạn QR và thời gian nhận tiền không đổi khi tua ngày nghiệp vụ của hộp cát.
+            "payos/YeuCauThanhToanPayosService",
+            "payos/PayosGiaLapService"
     );
 
     @Test

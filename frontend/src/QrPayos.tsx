@@ -16,7 +16,7 @@ type Props = {
   layTinhTrang: (id: number) => Promise<TinhTrangYeuCauPayos>
   thuCoc?: boolean
   /** Gọi một lần khi tiền về (đủ hoặc một phần): nơi gọi tải lại hoá đơn/sổ. */
-  onDaNhan?: (t: TinhTrangYeuCauPayos) => void
+  onDaNhan?: (t: TinhTrangYeuCauPayos, giaLap?: boolean) => void
   /** Hiện link về Tiền nhà sau khi đã nhận tiền. */
   veTienNhaHref?: string
   onVeTienNha?: () => void
@@ -51,7 +51,7 @@ export default function QrPayos({ token, taoYeuCau, layTinhTrang, onDaNhan, thuC
         onDaNhanRef.current?.({ trangThai: 'DA_NHAN', hoaDonTrangThai: 'DA_COC', soTien: r.soTien, daNhan: '0.00', conNo: '0.00', hetHanLuc: '' })
         return
       }
-      const svg = await QRCode.toString(r.qrCode, { type: 'svg', margin: 1 })
+      const svg = await QRCode.toString(r.giaLap ? `LUMOR-DEMO:${r.orderCode}` : r.qrCode, { type: 'svg', margin: 1 })
       if (!song) return
       setQr(`data:image/svg+xml;utf8,${encodeURIComponent(svg)}`); setGiay(conLaiGiay(r.hetHanLuc)); setYc(r)
     }).catch((e: unknown) => { if (song) setLoi(e instanceof Error && e.message ? e.message : 'Chưa tạo được mã QR. Thử lại sau ít phút.') })
@@ -75,7 +75,7 @@ export default function QrPayos({ token, taoYeuCau, layTinhTrang, onDaNhan, thuC
       layTinhTrang(yc!.id).then((s) => {
         if (!song || s.trangThai === 'CHO') return
         setKetQua(s)
-        if (s.trangThai === 'DA_NHAN' || s.trangThai === 'DA_NHAN_MOT_PHAN') onDaNhanRef.current?.(s)
+        if (s.trangThai === 'DA_NHAN' || s.trangThai === 'DA_NHAN_MOT_PHAN') onDaNhanRef.current?.(s, yc!.giaLap)
       }, () => undefined) // lỗi mạng thoáng qua: lần hỏi sau thử lại
     }, CHU_KY_HOI_MS)
     return () => { song = false; window.clearInterval(t) }
@@ -94,6 +94,9 @@ export default function QrPayos({ token, taoYeuCau, layTinhTrang, onDaNhan, thuC
   if (!yc || !qr) return <p className="nt-phu" aria-busy="true" data-qr-payos-dang-tao>Đang tạo mã QR…</p>
 
 
+  const giaLap = ketQua?.giaLap ?? yc.giaLap
+  const nhanGiaLap = giaLap ? 'Giả lập · ' : ''
+  const orderCode = ketQua?.orderCode ?? yc.orderCode
   const hoaDon = ketQua?.hoaDon ?? []
   const bienLai = ketQua?.bienLai ?? []
   const tienVaoSoDu = ketQua?.soTienVaoSoDu ?? '0'
@@ -103,12 +106,13 @@ export default function QrPayos({ token, taoYeuCau, layTinhTrang, onDaNhan, thuC
     return (
       <div className="nt-qrpayos" data-qr-payos-ket-qua="DA_NHAN" style={{ display: 'grid', gap: 10, width: '100%', justifyItems: 'stretch', textAlign: 'left', minWidth: 0 }}>
         <div><StatusTag tone="done">Đã nhận</StatusTag></div>
-        <p className="nt-trangthai" role="status" data-qr-payos-xong>Đã nhận {dinhDangTien(ketQua.daNhan)} ₫{thuCoc ? ' tiền cọc — sổ cọc đã cập nhật.' : Number(ketQua.conNo) > 0 ? '.' : ' — hoá đơn đã thanh toán.'}</p>
+        <p className="nt-trangthai" role="status" data-qr-payos-xong>{nhanGiaLap}Đã nhận {dinhDangTien(ketQua.daNhan)} ₫{thuCoc ? ' tiền cọc — sổ cọc đã cập nhật.' : Number(ketQua.conNo) > 0 ? '.' : ' — hoá đơn đã thanh toán.'}</p>
+        {giaLap && <p className="nt-phu">Không có chuyển tiền thật. Biên lai (nếu có) chỉ dùng trong hộp cát.</p>}
         {soDu}
-        {ketQua.orderCode ? (
+        {orderCode ? (
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--ma-line-200)' }} data-qr-payos-ma-don>
             <span>Mã đơn</span>
-            <b>#{ketQua.orderCode}</b>
+            <b>#{orderCode}</b>
           </div>
         ) : null}
         {hoaDon.length > 0 ? (
@@ -154,12 +158,13 @@ export default function QrPayos({ token, taoYeuCau, layTinhTrang, onDaNhan, thuC
     return (
       <div className="nt-qrpayos" data-qr-payos-mot-phan style={{ display: 'grid', gap: 10, width: '100%', justifyItems: 'stretch', textAlign: 'left', minWidth: 0 }}>
         <div><StatusTag tone="waiting">Nhận một phần</StatusTag></div>
-        <p className="nt-trangthai" role="status">Đã nhận {dinhDangTien(ketQua.daNhan)} ₫. Còn nợ {dinhDangTien(ketQua.conNo)} ₫.</p>
+        <p className="nt-trangthai" role="status">{nhanGiaLap}Đã nhận {dinhDangTien(ketQua.daNhan)} ₫. Còn nợ {dinhDangTien(ketQua.conNo)} ₫.</p>
+        {giaLap && <p className="nt-phu">Không có chuyển tiền thật. Biên lai (nếu có) chỉ dùng trong hộp cát.</p>}
         {soDu}
-        {ketQua.orderCode ? (
+        {orderCode ? (
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--ma-line-200)' }} data-qr-payos-ma-don>
             <span>Mã đơn</span>
-            <b>#{ketQua.orderCode}</b>
+            <b>#{orderCode}</b>
           </div>
         ) : null}
         {hoaDon.length > 0 ? (
@@ -194,14 +199,15 @@ export default function QrPayos({ token, taoYeuCau, layTinhTrang, onDaNhan, thuC
     return (
       <div className="nt-qrpayos" data-qr-payos-can-xu-ly style={{ display: 'grid', gap: 8, width: '100%', justifyItems: 'stretch', textAlign: 'left', minWidth: 0 }}>
         <div><StatusTag tone="waiting">Cần xử lý</StatusTag></div>
-        {ketQua.orderCode ? (
+        {orderCode ? (
           <div className="nt-dong" data-qr-payos-ma-don>
             <span>Mã đơn</span>
-            <b>#{ketQua.orderCode}</b>
+            <b>#{orderCode}</b>
           </div>
         ) : null}
-        <p className="nt-trangthai" role="alert">Tiền đã về nhưng chưa ghi được vào {thuCoc ? 'sổ cọc' : 'hoá đơn'}. Quản lý sẽ xử lý, bạn không cần chuyển lại.</p>
+        <p className="nt-trangthai" role="alert">{giaLap ? 'Giả lập · Giao dịch cần xử lý trong hộp cát.' : `Tiền đã về nhưng chưa ghi được vào ${thuCoc ? 'sổ cọc' : 'hoá đơn'}. Quản lý sẽ xử lý, bạn không cần chuyển lại.`}</p>
         {ketQua.lyDoCanXuLy ? <p className="nt-phu">{ketQua.lyDoCanXuLy}</p> : null}
+        {giaLap && <p className="nt-phu">Không có chuyển tiền thật. Biên lai (nếu có) chỉ dùng trong hộp cát.</p>}
         {soDu}
         {token && bienLai.map((b) => (
           <Button key={b.thanhToanId} variant="text" size="sm" onClick={() => taiBienLai(b.thanhToanId, b.maBienLai)}>
@@ -213,26 +219,28 @@ export default function QrPayos({ token, taoYeuCau, layTinhTrang, onDaNhan, thuC
     )
   }
 
-
   const hetHan = giay <= 0 || ketQua?.trangThai === 'HET_HAN' || ketQua?.trangThai === 'HUY'
   return (
     <div className="nt-qrpayos" data-qr-payos>
-      <img className={`nt-qr${hetHan ? ' nt-qr-het' : ''}`} data-qr src={qr} alt={`Mã QR payOS chuyển khoản ${dinhDangTien(yc.soTien)} ₫`} width={220} height={220} />
+      {yc.giaLap && <p className="nt-ten">Giả lập · Đơn #{yc.orderCode} · Không dùng để chuyển tiền</p>}
+      <img className={`nt-qr${hetHan ? ' nt-qr-het' : ''}`} data-qr src={qr} alt={yc.giaLap ? 'Mã QR giả lập, không dùng để chuyển tiền' : `Mã QR payOS chuyển khoản ${dinhDangTien(yc.soTien)} ₫`} width={220} height={220} />
       <div className="nt-ten" data-qr-payos-so-tien>{dinhDangTien(yc.soTien)} ₫</div>
-      {yc.tenTkNhan ? <p className="nt-phu" data-qr-payos-tk>Người nhận: <b>{yc.tenTkNhan}</b>{yc.cuoi4TkNhan ? ` · ••••${yc.cuoi4TkNhan}` : ''}</p> : null}
+      {!yc.giaLap && yc.tenTkNhan ? <p className="nt-phu" data-qr-payos-tk>Người nhận: <b>{yc.tenTkNhan}</b>{yc.cuoi4TkNhan ? ` · ••••${yc.cuoi4TkNhan}` : ''}</p> : null}
       {hetHan ? (
         <>
-          <p className="nt-phu nt-tre" role="status" data-qr-payos-het-han>Mã QR đã hết hạn. Đừng chuyển vào mã này.</p>
+          <p className="nt-phu nt-tre" role="status" data-qr-payos-het-han>{yc.giaLap ? 'Đơn giả lập không còn chờ xác nhận.' : 'Mã QR đã hết hạn. Đừng chuyển vào mã này.'}</p>
           <Button variant="primary" className="btn-block" onClick={taoMoi}>Tạo QR mới</Button>
         </>
       ) : (
         <>
           <p className="nt-phu" data-qr-payos-dem-nguoc><Icon name="clock" size="sm" /> Hết hạn sau <b>{mmss(giay)}</b></p>
-          <p className="nt-phu" role="status" data-qr-payos-cho>{ngungHoi ? 'Đã ngừng tự kiểm tra. Chuyển xong mà chưa thấy báo, bấm Kiểm tra lại.' : 'Đang chờ tiền về, màn này tự cập nhật.'}</p>
+          <p className="nt-phu" role="status" data-qr-payos-cho>{yc.giaLap
+            ? (ngungHoi ? 'Đã ngừng tự kiểm tra. Bấm Kiểm tra lại để cập nhật.' : 'Đang chờ xác nhận từ trang điều khiển hộp cát.')
+            : (ngungHoi ? 'Đã ngừng tự kiểm tra. Chuyển xong mà chưa thấy báo, bấm Kiểm tra lại.' : 'Đang chờ tiền về, màn này tự cập nhật.')}</p>
           {ngungHoi ? <Button variant="secondary" onClick={() => setNgungHoi(false)}>Kiểm tra lại</Button> : null}
         </>
       )}
-      <a className="nt-phu" data-qr-payos-mo href={yc.checkoutUrl} target="_blank" rel="noopener noreferrer">Mở trang payOS</a>
+      {!yc.giaLap && yc.checkoutUrl && <a className="nt-phu" data-qr-payos-mo href={yc.checkoutUrl} target="_blank" rel="noopener noreferrer">Mở trang payOS</a>}
     </div>
   )
 }

@@ -15,7 +15,8 @@ public record TinhTrangYeuCauPayosDto(
         String soTienVaoSoDu,
         boolean coChiTietPhanBoXacMinh,
         List<HoaDonKetQua> hoaDon,
-        List<BienLaiNgan> bienLai
+        List<BienLaiNgan> bienLai,
+        boolean giaLap
 ) {
     public record HoaDonKetQua(
             Long hoaDonId,

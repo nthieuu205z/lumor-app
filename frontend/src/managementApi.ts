@@ -44,7 +44,7 @@ export const themGhiChuLienHe = (token: string, nguoiThueId: number, noiDung: st
 // payOS (spec 2026-12-12). Hợp đồng API do backend P1/P2 chốt; xem phần giả định trong báo cáo lô P3.
 export type TrangThaiYeuCauPayos = 'CHO' | 'DA_NHAN' | 'DA_NHAN_MOT_PHAN' | 'HET_HAN' | 'HUY' | 'CAN_XU_LY'
 /** POST tạo/dùng lại yêu cầu. `qrCode` là chuỗi EMV; số tiền là chuỗi thập phân như mọi API tiền khác. */
-export type YeuCauPayos = { id: number; trangThai: TrangThaiYeuCauPayos; soTien: string; qrCode: string; checkoutUrl: string; hetHanLuc: string; tenTkNhan?: string | null; cuoi4TkNhan?: string | null; /** Số hoá đơn (tháng) QR trả; thiếu = 1. */ soHoaDon?: number }
+export type YeuCauPayos = { id: number; trangThai: TrangThaiYeuCauPayos; soTien: string; qrCode: string; checkoutUrl: string | null; hetHanLuc: string; tenTkNhan?: string | null; cuoi4TkNhan?: string | null; giaLap?: boolean; orderCode?: number; /** Số hoá đơn (tháng) QR trả; thiếu = 1. */ soHoaDon?: number }
 export type KetQuaTaoQrCoc = YeuCauPayos | { trangThai: 'DA_COC'; id: null; soTien: string; qrCode: null; checkoutUrl: null; hetHanLuc: null }
 export type HoaDonKetQuaPayos = {
   hoaDonId: number
@@ -67,6 +67,7 @@ export type TinhTrangYeuCauPayos = {
   conNo: string
   hetHanLuc: string
   orderCode?: number
+  giaLap?: boolean
   lyDoCanXuLy?: string | null
   soTienVaoSoDu?: string | null
   coChiTietPhanBoXacMinh?: boolean
@@ -76,6 +77,7 @@ export type TinhTrangYeuCauPayos = {
 export type DonThanhToanTomTat = {
   id: number
   orderCode: number
+  giaLap?: boolean
   tenKhach: string
   soPhong: string
   toaNhaId: number
@@ -99,6 +101,7 @@ export type DanhSachDonThanhToan = {
 export type ChiTietDonThanhToan = {
   id: number
   orderCode: number
+  giaLap?: boolean
   trangThai: TrangThaiYeuCauPayos
   tenKhach: string
   soPhong: string

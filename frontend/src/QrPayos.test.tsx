@@ -9,7 +9,7 @@ declare global { var IS_REACT_ACT_ENVIRONMENT: boolean | undefined }
 
 const BAY_GIO = Date.parse('2026-12-12T10:00:00+07:00')
 const yeuCau = (conLaiGiay: number): YeuCauPayos => ({
-  id: 7, trangThai: 'CHO', soTien: '3250000.00', qrCode: '00020101021238570010A000000727012700069704220113VQRQT00012345678', checkoutUrl: 'https://pay.payos.vn/web/abc',
+  id: 7, trangThai: 'CHO', soTien: '3250000.00', qrCode: '00020101021238570010A000000727012700069704220113VQRQT00012345678', checkoutUrl: 'https://checkout.example.test/abc',
   hetHanLuc: new Date(BAY_GIO + conLaiGiay * 1000).toISOString(), tenTkNhan: 'NGUYEN VAN A', cuoi4TkNhan: '8888',
 })
 const tt = (trangThai: TinhTrangYeuCauPayos['trangThai'], x: Partial<TinhTrangYeuCauPayos> = {}): TinhTrangYeuCauPayos => ({ trangThai, soTien: '3250000.00', daNhan: '0', hoaDonTrangThai: 'DA_PHAT_HANH', conNo: '3250000.00', hetHanLuc: '', ...x })
@@ -40,10 +40,25 @@ describe('QrPayos', () => {
     await tien(5000)
     expect(container.querySelector('[data-qr-payos-dem-nguoc]')!.textContent).toContain('29:55')
     const lk = container.querySelector('a[data-qr-payos-mo]')!
-    expect(lk.getAttribute('href')).toBe('https://pay.payos.vn/web/abc')
+    expect(lk.getAttribute('href')).toBe('https://checkout.example.test/abc')
     expect(lk.getAttribute('target')).toBe('_blank')
     expect(lk.getAttribute('rel')).toBe('noopener noreferrer')
     expect(container.querySelector('iframe')).toBeNull()
+  })
+
+  it('gắn nhãn Giả lập và mã đơn, không mở link, vẫn nhận cùng trạng thái polling', async () => {
+    const demo = { ...yeuCau(1800), giaLap: true, orderCode: 100001, qrCode: 'LUMOR-DEMO:100001' }
+    const hoi = vi.fn(async () => tt('DA_NHAN', { daNhan: '3250000.00', conNo: '0.00' }))
+    const onDaNhan = await ve(async () => demo, hoi)
+    expect(container.textContent).toContain('Giả lập')
+    expect(container.textContent).toContain('100001')
+    expect(container.querySelector('img[data-qr]')?.getAttribute('alt')).toContain('không dùng để chuyển tiền')
+    expect(container.querySelector('a[data-qr-payos-mo]')).toBeNull()
+    await tien(3000)
+    expect(hoi).toHaveBeenCalledWith(7)
+    expect(container.querySelector('[data-qr-payos-xong]')?.textContent).toContain('Giả lập')
+    expect(onDaNhan).toHaveBeenCalledTimes(1)
+    expect(onDaNhan).toHaveBeenCalledWith(expect.objectContaining({ trangThai: 'DA_NHAN' }), true)
   })
 
   it('hỏi mỗi 3 giây; DA_NHAN → báo thành công, gọi onDaNhan đúng một lần và dừng hỏi', async () => {

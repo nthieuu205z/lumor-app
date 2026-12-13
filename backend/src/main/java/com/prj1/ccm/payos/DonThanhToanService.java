@@ -50,7 +50,8 @@ public class DonThanhToanService {
             String soTienDaNhan,
             String trangThai,
             int soHoaDon,
-            Instant taoLuc
+            Instant taoLuc,
+            boolean giaLap
     ) {
     }
 
@@ -99,7 +100,8 @@ public class DonThanhToanService {
             String lyDoCanXuLy,
             Instant taoLuc,
             Instant hetHanLuc,
-            List<HoaDonTrongDonDto> hoaDon
+            List<HoaDonTrongDonDto> hoaDon,
+            boolean giaLap
     ) {
     }
 
@@ -192,8 +194,8 @@ public class DonThanhToanService {
                        y.trang_thai,
                        CASE WHEN y.hop_dong_id IS NOT NULL THEN 0 ELSE
                            GREATEST(1, (SELECT COUNT(*) FROM YEU_CAU_PAYOS_HOA_DON l WHERE l.yeu_cau_id = y.id AND l.to_chuc_id = y.to_chuc_id)) END,
-                       y.tao_luc
-                """ + NGUON_DON + whereLoc + " ORDER BY y.tao_luc DESC, y.id DESC LIMIT ? OFFSET ?", (rs, i) -> new DonThanhToanTomTatDto(
+                       y.tao_luc,
+                """ + PayosGiaLapService.DAU_GIA_LAP_SQL + " " + NGUON_DON + whereLoc + " ORDER BY y.tao_luc DESC, y.id DESC LIMIT ? OFFSET ?", (rs, i) -> new DonThanhToanTomTatDto(
                 rs.getLong(1),
                 rs.getLong(2),
                 rs.getString(3),
@@ -206,7 +208,7 @@ public class DonThanhToanService {
                 rs.getBigDecimal(10).setScale(2).toPlainString(),
                 rs.getString(11),
                 rs.getInt(12),
-                rs.getObject(13, OffsetDateTime.class).toInstant()
+                rs.getObject(13, OffsetDateTime.class).toInstant(), rs.getBoolean(14)
         ), argsPage.toArray());
 
         return new DanhSachDonThanhToanDto(tongDem, cacDon, tongSo, page, size, tongTrang);
@@ -218,13 +220,13 @@ public class DonThanhToanService {
                 SELECT y.id, y.order_code, y.trang_thai, nt.ho_ten, p.so_phong, tn.id, tn.ten,
                        nd.ho_ten, nd.vai_tro, y.so_tien,
                        COALESCE((SELECT SUM(g.so_tien) FROM PAYOS_GIAO_DICH g WHERE g.yeu_cau_id = y.id AND g.to_chuc_id = y.to_chuc_id AND g.ket_qua IN ('DA_GHI', 'CAN_XU_LY')), 0),
-                       y.ly_do_can_xu_ly, y.tao_luc, y.het_han_luc, y.hop_dong_id
-                """ + NGUON_DON + """
+                       y.ly_do_can_xu_ly, y.tao_luc, y.het_han_luc, y.hop_dong_id,
+                """ + PayosGiaLapService.DAU_GIA_LAP_SQL + " " + NGUON_DON + """
                 WHERE y.order_code = ? AND y.to_chuc_id = ?
                 """, (rs, i) -> new Object[]{
                 rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getLong(6),
                 rs.getString(7), rs.getString(8), rs.getString(9), rs.getBigDecimal(10), rs.getBigDecimal(11),
-                rs.getString(12), rs.getObject(13, OffsetDateTime.class).toInstant(), rs.getObject(14, OffsetDateTime.class).toInstant(), rs.getObject(15, Long.class)
+                rs.getString(12), rs.getObject(13, OffsetDateTime.class).toInstant(), rs.getObject(14, OffsetDateTime.class).toInstant(), rs.getObject(15, Long.class), rs.getBoolean(16)
         }, orderCode, nguoiDung.toChucId()).stream().findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
         long yeuCauId = (Long) row[0];
@@ -286,7 +288,8 @@ public class DonThanhToanService {
                 (String) row[11],
                 (Instant) row[12],
                 (Instant) row[13],
-                hoaDonDto
+                hoaDonDto,
+                (Boolean) row[15]
         );
     }
 

@@ -162,8 +162,8 @@ function TraTien({ token, ds, taiLai, hienKetQua, onTraDu }: { token?: string; d
       </section>}
       {payos ? (
         <section className="nt-khoi" aria-labelledby="can-tra-ck" data-tra-payos>
-          <h2 className="nt-h2" id="can-tra-ck">{hienKetQua ? 'Thông tin giao dịch' : 'Quét mã để trả'}</h2>
-          {!hienKetQua && ds.length > 1 ? <p className="nt-phu" data-tra-payos-gop>Một mã QR trả gộp {ds.length} tháng; tiền về tự chia từ tháng cũ nhất.</p> : null}
+          <h2 className="nt-h2" id="can-tra-ck">{hienKetQua ? 'Thông tin giao dịch' : 'Mã thanh toán'}</h2>
+          {!hienKetQua && ds.length > 1 ? <p className="nt-phu" data-tra-payos-gop>Một mã QR cho {ds.length} tháng, tính từ tháng cũ nhất.</p> : null}
           <QrPayos token={token} taoYeuCau={taoYeuCau} layTinhTrang={layTinhTrang} onDaNhan={(t) => {
             if (t.trangThai === 'DA_NHAN') onTraDu()
             else if (t.hoaDon?.length) conNoIds.current = t.hoaDon.filter((h) => Number(h.conNo) > 0).map((h) => h.hoaDonId)

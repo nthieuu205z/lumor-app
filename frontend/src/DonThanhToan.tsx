@@ -158,7 +158,7 @@ export default function DonThanhToan({ token, mobile = false }: Props) {
                   return (
                     <button key={d.id} type="button" className="dtt-o-m" data-order-row={d.orderCode} onClick={() => setMoOrderCode(d.orderCode)}>
                       <div className="dtt-o-m-hang">
-                        <b>#{d.orderCode}</b>
+                        <b>#{d.orderCode}{d.giaLap ? ' · Giả lập' : ''}</b>
                         <StatusTag tone={tone}>{nhan}</StatusTag>
                       </div>
                       <div className="dtt-o-m-hang">
@@ -194,6 +194,7 @@ export default function DonThanhToan({ token, mobile = false }: Props) {
                         <tr key={d.id} data-order-row={d.orderCode} onClick={() => setMoOrderCode(d.orderCode)} style={{ cursor: 'pointer' }}>
                           <td>
                             <button type="button" className="dtt-ma" data-order-btn={d.orderCode} onClick={(e) => { e.stopPropagation(); setMoOrderCode(d.orderCode) }}>#{d.orderCode}</button>
+                            {d.giaLap && <div className="td-sub">Giả lập</div>}
                             {d.soHoaDon === 0 ? <div className="td-sub">Tiền cọc</div> : d.soHoaDon > 1 ? <div className="td-sub">{d.soHoaDon} hoá đơn</div> : null}
                           </td>
                           <td>
@@ -255,7 +256,7 @@ function NganChiTietDon({ token, orderCode, onDong }: { token: string; orderCode
         <div className="drawer-h">
           <div className="tt-ngan-dau">
             <div>
-              <div className="t-meta">Chi tiết đơn payOS</div>
+              <div className="t-meta">{ct?.giaLap ? 'Chi tiết đơn giả lập' : 'Chi tiết đơn payOS'}</div>
               <h2 className="h2" id="dtt-ct-title">#{orderCode}</h2>
             </div>
             <Button size="sm" variant="secondary" onClick={onDong}>Đóng</Button>
@@ -268,14 +269,14 @@ function NganChiTietDon({ token, orderCode, onDong }: { token: string; orderCode
             <EmptyState kind="loading" title="Đang tải chi tiết đơn…" />
           ) : (
             <>
-              <div><StatusTag tone={tone}>{nhan}</StatusTag></div>
+              <div><StatusTag tone={tone}>{nhan}</StatusTag>{ct.giaLap && <p className="t-meta">Giả lập · Không có chuyển tiền thật</p>}</div>
               <div className="card-sunken">
                 <div className="dtt-chi-tiet-dong"><span>Khách thuê</span><strong>{ct.tenKhach}</strong></div>
                 <div className="dtt-chi-tiet-dong"><span>Toà / phòng</span><strong>{ct.tenToaNha} · {ct.soPhong}</strong></div>
                 <div className="dtt-chi-tiet-dong"><span>Người tạo</span><strong>{VAI_TRO_NHAN[ct.nguoiTaoVaiTro] ?? ct.nguoiTaoTen}</strong></div>
                 <div className="dtt-chi-tiet-dong"><span>Giờ tạo</span><strong>{gioVn(ct.taoLuc)}</strong></div>
                 <div className="dtt-chi-tiet-dong"><span>Dự thu</span><strong>{dinhDangTien(ct.soTienYeuCau)} ₫</strong></div>
-                <div className="dtt-chi-tiet-dong"><span>Ngân hàng báo nhận</span><strong>{Number(ct.soTienNganHangBaoNhan) > 0 ? `${dinhDangTien(ct.soTienNganHangBaoNhan)} ₫` : '—'}</strong></div>
+                <div className="dtt-chi-tiet-dong"><span>{ct.giaLap ? 'Số tiền xác nhận giả lập' : 'Ngân hàng báo nhận'}</span><strong>{Number(ct.soTienNganHangBaoNhan) > 0 ? `${dinhDangTien(ct.soTienNganHangBaoNhan)} ₫` : '—'}</strong></div>
                 {ct.coChiTietPhanBoXacMinh && ct.soTienDaGhiThu !== null ? (
                   <div className="dtt-chi-tiet-dong"><span>Đã ghi vào hoá đơn</span><strong>{dinhDangTien(ct.soTienDaGhiThu)} ₫</strong></div>
                 ) : null}
@@ -292,7 +293,7 @@ function NganChiTietDon({ token, orderCode, onDong }: { token: string; orderCode
 
               {ct.trangThai === 'CAN_XU_LY' ? (
                 <div role="alert" className="alert alert-danger" data-dtt-ly-do>
-                  {ct.lyDoCanXuLy || 'Tiền đã về nhưng chưa ghi được đầy đủ. Kiểm tra sổ giao dịch trước khi xử lý.'}
+                  {ct.lyDoCanXuLy || (ct.giaLap ? 'Giao dịch cần xử lý trong hộp cát.' : 'Tiền đã về nhưng chưa ghi được đầy đủ. Kiểm tra sổ giao dịch trước khi xử lý.')}
                 </div>
               ) : null}
 

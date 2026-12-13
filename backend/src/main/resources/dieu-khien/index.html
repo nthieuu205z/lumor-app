@@ -236,6 +236,11 @@
       border-radius: 10px;
       padding: 20px;
     }
+    #thanh-toan-gia-lap { margin-bottom: 20px; }
+    #thanh-toan-gia-lap[hidden] { display: none; }
+    #chon-hop-cat { min-height: 44px; max-width: 100%; font: inherit; padding: 6px; }
+    #don-cho:empty, #phan-hoi-gia-lap:empty { display: none; }
+    #don-cho > div { margin-top: 8px; align-items: center; justify-content: space-between; }
   </style>
 </head>
 <body>
@@ -247,6 +252,17 @@
       </div>
       <button type="button" class="nut nut-phu" id="btn-tai-lai">Tải lại danh sách</button>
     </header>
+    <section id="thanh-toan-gia-lap" class="the" aria-labelledby="tieu-de-gia-lap" data-bat="__GIA_LAP_BAT__" hidden>
+      <h2 id="tieu-de-gia-lap" class="the-ten">Thanh toán giả lập</h2>
+      <p class="phu">Chỉ dùng cho dữ liệu hộp cát. Tạo mã QR từ ứng dụng, rồi xác nhận toàn bộ số tiền của đơn ở đây. Không chuyển tiền thật.</p>
+      <div class="hang-tua">
+        <label for="chon-hop-cat">Hộp cát</label>
+        <select id="chon-hop-cat"></select>
+        <button type="button" class="nut nut-phu" id="tai-don-cho">Tải đơn chờ</button>
+      </div>
+      <p id="phan-hoi-gia-lap" class="phu" role="status"></p>
+      <div id="don-cho" aria-live="polite"></div>
+    </section>
     <section id="noi-dung" aria-live="polite">
       <div class="tai-box">Đang tải danh sách hộp cát...</div>
     </section>
@@ -256,6 +272,14 @@
     (function () {
       const noiDung = document.getElementById('noi-dung')
       const btnTaiLai = document.getElementById('btn-tai-lai')
+      const giaLap = document.getElementById('thanh-toan-gia-lap')
+      const chonHop = document.getElementById('chon-hop-cat')
+      const btnTaiDon = document.getElementById('tai-don-cho')
+      const donCho = document.getElementById('don-cho')
+      const phanHoiGiaLap = document.getElementById('phan-hoi-gia-lap')
+      const tien = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' })
+      let lanTaiDon = 0
+      let dangXacNhan = false
       const trangThaiThe = new Map()
       let danhSach = []
       const NUT_NHANH = [
@@ -476,6 +500,64 @@
         return data
       }
 
+      function capNhatHopGiaLap() {
+        if (giaLap.dataset.bat !== 'true') return
+        giaLap.hidden = false
+        const cu = chonHop.value
+        chonHop.replaceChildren(...danhSach.filter(h => h.toChucId != null).map(h =>
+          el('option', { value: h.ma, textContent: h.ten + ' · ' + h.ma })))
+        if ([...chonHop.options].some(o => o.value === cu)) chonHop.value = cu
+        void taiDonCho()
+      }
+
+      function urlDon(ma) {
+        return '/dieu-khien/api/hop-cat/' + encodeURIComponent(ma) + '/thanh-toan-gia-lap'
+      }
+
+      async function taiDonCho() {
+        const ma = chonHop.value
+        const lan = ++lanTaiDon
+        donCho.textContent = ma ? 'Đang tải đơn chờ…' : 'Chưa có hộp cát để chọn.'
+        if (!ma) return
+        try {
+          const ds = await docPhanHoi(await fetch(urlDon(ma), { cache: 'no-store' }))
+          if (lan !== lanTaiDon) return
+          donCho.textContent = ds.length ? '' : 'Không có đơn giả lập đang chờ trong hộp cát này.'
+          for (const don of ds) {
+            const btn = el('button', { type: 'button', className: 'nut nut-chinh', textContent: 'Xác nhận giả lập' })
+            btn.addEventListener('click', () => xacNhanDon(ma, don))
+            donCho.appendChild(el('div', { className: 'ngay-box hang-tua' }, [
+              el('span', { textContent: '#' + don.orderCode + ' · ' + tien.format(don.soTien) + ' · ' + don.phamVi }), btn
+            ]))
+          }
+        } catch (err) {
+          if (lan === lanTaiDon) donCho.textContent = 'Không tải được đơn: ' + err.message
+        }
+      }
+
+      async function xacNhanDon(ma, don) {
+        if (dangXacNhan || chonHop.value !== ma) return
+        if (!window.confirm('Giả lập nhận đủ ' + tien.format(don.soTien) + ' cho đơn #' + don.orderCode +
+          ' (' + don.phamVi + ', ' + ma + ')? Không chuyển tiền thật.')) return
+        dangXacNhan = true
+        chonHop.disabled = btnTaiDon.disabled = true
+        donCho.querySelectorAll('button').forEach(btn => { btn.disabled = true })
+        phanHoiGiaLap.textContent = 'Đang xác nhận đơn #' + don.orderCode + '…'
+        try {
+          const kq = await docPhanHoi(await fetch(urlDon(ma) + '/' + encodeURIComponent(don.orderCode), {
+            method: 'POST', headers: { 'X-Dieu-Khien': '1' }
+          }))
+          const nhan = { DA_NHAN: 'Đã ghi nhận giả lập', CAN_XU_LY: 'Cần xử lý', DA_NHAN_MOT_PHAN: 'Đã nhận một phần' }
+          phanHoiGiaLap.textContent = 'Đơn #' + don.orderCode + ' · ' + (nhan[kq.trangThai] || kq.trangThai)
+        } catch (err) {
+          phanHoiGiaLap.textContent = 'Chưa xác nhận được đơn #' + don.orderCode + ': ' + err.message
+        } finally {
+          await taiDonCho()
+          dangXacNhan = false
+          chonHop.disabled = btnTaiDon.disabled = false
+        }
+      }
+
       async function taiDanhSach() {
         btnTaiLai.disabled = true
         noiDung.innerHTML = '<div class="tai-box">Đang tải danh sách hộp cát...</div>'
@@ -483,6 +565,7 @@
           const res = await fetch('/dieu-khien/api/hop-cat')
           danhSach = await docPhanHoi(res)
           veDanhSach()
+          capNhatHopGiaLap()
         } catch (err) {
           noiDung.innerHTML = ''
           const box = el('div', { className: 'phan-hoi loi', role: 'alert', textContent: 'Không tải được danh sách hộp cát: ' + (err.message || 'Lỗi kết nối') })
@@ -545,6 +628,10 @@
             ngayChon: congNgay(capNhat.homNay, 1),
             thongBao: 'Đã khôi phục hộp cát về dữ liệu mẫu ngày ' + dinhDangNgay(capNhat.homNay) + '.'
           })
+          if (chonHop.value === ma) {
+            phanHoiGiaLap.textContent = ''
+            void taiDonCho()
+          }
         } catch (err) {
           datTrangThai(ma, { ban: null, loi: err.message || 'Khôi phục thất bại.' })
         }
@@ -552,6 +639,8 @@
       }
 
       btnTaiLai.addEventListener('click', taiDanhSach)
+      chonHop.addEventListener('change', () => { phanHoiGiaLap.textContent = ''; void taiDonCho() })
+      btnTaiDon.addEventListener('click', taiDonCho)
       taiDanhSach()
     })()
   </script>

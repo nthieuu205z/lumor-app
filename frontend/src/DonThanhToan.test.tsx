@@ -126,6 +126,23 @@ describe('DonThanhToan', () => {
     expect(document.querySelector('[data-dtt-chi-tiet]')!.textContent).toContain('Chưa ghi (0 ₫)')
   })
 
+  it.each([false, true])('gắn nhãn giả lập trên danh sách và chi tiết (mobile=%s)', async (mobile) => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url === '/api/toa-nha') return json([])
+      if (url.startsWith('/api/payos/don-thanh-toan?')) return json({ ...DS_MAU, cacDon: [DS_MAU.cacDon[0], { ...DS_MAU.cacDon[1], giaLap: true }] })
+      return json({ ...CT_100242, giaLap: true })
+    }))
+    await act(async () => root.render(<DonThanhToan token="t" mobile={mobile} />))
+    const row = container.querySelector<HTMLElement>('[data-order-row="100242"]')!
+    expect(container.querySelector('[data-order-row="100245"]')!.textContent).not.toContain('Giả lập')
+    expect(row.textContent).toContain('Giả lập')
+    await act(async () => row.click())
+    const detail = document.querySelector('[data-dtt-chi-tiet]')!
+    expect(detail.textContent).toContain('Giả lập')
+    expect(detail.textContent).not.toContain('Ngân hàng báo nhận')
+  })
+
   it('lọc trạng thái gửi đúng query và hiện trạng thái rỗng khi không có đơn khớp', async () => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)

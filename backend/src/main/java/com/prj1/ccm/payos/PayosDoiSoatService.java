@@ -44,7 +44,7 @@ public class PayosDoiSoatService {
     void doiSoatMot(long yeuCauId) {
         try {
             var yc = repo.timYeuCau(yeuCauId).orElse(null);
-            var ch = yc == null || !maHoa.sanSang() ? null : repo.timCauHinh(yc.toChucId()).orElse(null);
+            var ch = yc == null || PayosGiaLapService.laDonGiaLap(yc) || !maHoa.sanSang() ? null : repo.timCauHinh(yc.toChucId()).orElse(null);
             if (ch == null || !"CHO".equals(yc.trangThai())) return;
             JsonNode d = client.hoiTrangThai(cauHinh.khoa(ch), yc.orderCode());
             JsonNode cacGiaoDich = d.path("transactions");
