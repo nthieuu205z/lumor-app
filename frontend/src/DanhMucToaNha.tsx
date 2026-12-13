@@ -155,7 +155,7 @@ export function FormToaNha({ token, toa, mobile = false, onXong, onHuy }: { toke
           onChange={(e) => update("tkNganHang", e.target.value)}
         />
       </Field>
-      <p className="t-meta" style={{ margin: "-4px 0 0" }}>Dùng để tạo mã QR VietQR tự động khi thu tiền và hiển thị trên cổng người thuê.</p>
+      <p className="t-meta" style={{ margin: "-4px 0 0" }}>Dùng cho hợp đồng và biên lai. Thanh toán chuyển khoản tự xác nhận được cấu hình ở Thanh toán tự động (payOS).</p>
       <label style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44 }}>
         <input name="batBuocAnhCongTo" type="checkbox" checked={form.batBuocAnhCongTo} onChange={(e) => update("batBuocAnhCongTo", e.target.checked)} />
         Bắt buộc ảnh công tơ khi ghi chỉ số

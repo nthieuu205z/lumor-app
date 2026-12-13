@@ -8,7 +8,7 @@ export type LedgerEntry = { id: number; maBienLai: string; soTien: string; hinhT
 export type Ledger = { hoaDonId: number; hopDongId: number; kyId: number | null; toaNhaId: number; giaoDich: LedgerEntry[] }
 export type Deposit = { hopDongId: number; tienCocThoaThuan: string; tongDaThu: string; conLaiChuaThu: string; giaoDich: { id: number; loai: string; soTien: string; ngay: string; maBienLai: string; lyDo: string | null }[] }
 export type Settlement = { hoaDonCuoiId: number; tongHoaDonCuoi: string; daThuCoc: string; congNo: string; khauTru: string; hoanCoc: string; hoaDonQuyetToanId: number | null }
-export type PaymentCommand = { soTien: string; hinhThuc: 'TIEN_MAT' | 'CHUYEN_KHOAN'; ngayThu: string; xacNhanThuThem: boolean }
+export type PaymentCommand = { soTien: string; hinhThuc: 'TIEN_MAT' | 'CHUYEN_KHOAN'; ngayThu: string; xacNhanThuThem: boolean; lyDo?: string }
 
 /** FR-INV keeps submitted monetary values as decimal strings. */
 export async function financeRequest<T>(token: string, url: string, method = 'GET', body?: unknown): Promise<T> {

@@ -91,7 +91,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
         dangKyNhom("payos-webhook", "POST", "/api/payos/webhook/**", Luat.moi(Khoa.IP, 120, phut));
         dangKyNhom("payos-kiem-tra", "POST", "/api/payos/cau-hinh/kiem-tra", Luat.moi(Khoa.TO_CHUC, 10, gio));
         dangKyNhom("payos-tao-qr-khach", "POST", "/api/cong/hoa-don/*/payos", Luat.moi(Khoa.TAI_KHOAN, 20, gio));
+        dangKyNhom("payos-tao-qr-gop-khach", "POST", "/api/cong/payos/gop", Luat.moi(Khoa.TAI_KHOAN, 20, gio));
         dangKyNhom("payos-tao-qr-nhan-vien", "POST", "/api/toa-nha/*/ky-thanh-toan/*/hoa-don/*/payos", Luat.moi(Khoa.TAI_KHOAN, 20, gio));
+        dangKyNhom("payos-tao-qr-gop-nhan-vien", "POST", "/api/toa-nha/*/payos/gop", Luat.moi(Khoa.TAI_KHOAN, 20, gio));
     }
 
     public void dangKyNhom(String ten, String method, String mauDuongDan, Luat... luat) {

@@ -34,8 +34,8 @@ public class YeuCauThanhToanPayosController {
 
     /** QR gộp nhiều hoá đơn còn nợ của một khách trong toà; số tiền do server tính. */
     @PostMapping("/api/toa-nha/{toaNhaId}/payos/gop")
-    public YeuCauPayosDto taoGopChoNhanVien(@PathVariable Long toaNhaId, @RequestBody YeuCauGop yeuCau, HttpServletRequest request) {
-        return service.taoGopChoNhanVien(toaNhaId, yeuCau.hoaDonIds(), nguoiDung(request));
+    public YeuCauPayosDto taoGopChoNhanVien(@PathVariable Long toaNhaId, @RequestBody(required = false) YeuCauGop yeuCau, HttpServletRequest request) {
+        return service.taoGopChoNhanVien(toaNhaId, yeuCau == null ? null : yeuCau.hoaDonIds(), nguoiDung(request));
     }
 
     @GetMapping("/api/payos/yeu-cau/{id}")

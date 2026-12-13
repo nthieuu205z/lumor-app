@@ -87,7 +87,7 @@ describe('màn Thanh toán tự động (chỉ Chủ)', () => {
     await mo()
     await act(async () => { nut('Xoá cấu hình').click() })
     expect(goi.some((g) => g.method === 'DELETE')).toBe(false)
-    expect(document.querySelector('[role="dialog"]')!.textContent).toContain('quay về VietQR')
+    expect(document.querySelector('[role="dialog"]')!.textContent).toContain('không thể thanh toán online')
     cauHinh = TRONG
     await act(async () => { [...document.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent === 'Xoá cấu hình')!.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
     await vi.waitFor(() => expect(goi.some((g) => g.method === 'DELETE' && g.url === '/api/payos/cau-hinh')).toBe(true))

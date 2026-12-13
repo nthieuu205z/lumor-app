@@ -54,6 +54,7 @@ export type ThongTinToaNha = {
   tkNganHang: string
   nguongThatThoat: string
   batBuocAnhCongTo: boolean
+  payosBat?: boolean
 }
 
 export type ThongTinNhomViecVanHanh = {
