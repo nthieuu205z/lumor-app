@@ -7,7 +7,7 @@ import { Icon, type IconName } from './design/core/Icon'
 import { EmptyState } from './design/feedback/EmptyState'
 import { Card } from './design/layout/Card'
 import { DataTable } from './design/table/DataTable'
-import { downloadManagementFile, fetchYeuCauPayos, type YeuCauPayos } from './managementApi'
+import { downloadManagementFile, fetchYeuCauPayos, type KetQuaTaoQrCoc } from './managementApi'
 import { financeRequest } from './financeApi'
 import QrPayos from './QrPayos'
 import { Tieu } from './CanTra'
@@ -200,7 +200,7 @@ function HopDongTable({ hopDongs, token, onDaNhan }: { hopDongs: ThongTinHopDong
 
 function QrTienCoc({ hopDong, token, onDaNhan }: { hopDong: ThongTinHopDong; token: string; onDaNhan: () => void }) {
   const [mo, setMo] = useState(false)
-  const tao = useCallback(() => financeRequest<YeuCauPayos>(token, `/api/cong/hop-dong/${hopDong.id}/coc/payos`, 'POST'), [token, hopDong.id])
+  const tao = useCallback(() => financeRequest<KetQuaTaoQrCoc>(token, `/api/cong/hop-dong/${hopDong.id}/coc/payos`, 'POST'), [token, hopDong.id])
   const layTinhTrang = useCallback((id: number) => fetchYeuCauPayos(token, id), [token])
   if (hopDong.trangThai !== 'CHO_KY') return null
   return (

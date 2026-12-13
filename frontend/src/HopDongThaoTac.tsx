@@ -27,7 +27,7 @@ import {
   type ThongTinGiaDichVuPhongDto,
 } from './api'
 import { MoiVaoArdo } from './thanhVien/MoiVaoArdo'
-import { downloadManagementFile, fetchYeuCauPayos, managementRequest, type Service, type Tenant, type YeuCauPayos } from './managementApi'
+import { downloadManagementFile, fetchYeuCauPayos, managementRequest, type Service, type Tenant, type KetQuaTaoQrCoc } from './managementApi'
 import { financeRequest } from './financeApi'
 import QrPayos from './QrPayos'
 import { BuildingSelect, Field, Feedback, SaveButton, fieldStyle, gridStyle, panelStyle, rowStyle, today, useAction, useBuildings } from './ManagementShared'
@@ -238,7 +238,7 @@ export default function HopDongThaoTac({
   const [internalSelected, setInternalSelected] = useState<number | null>(null)
   const selected = isControlled ? selectedHopDongId : internalSelected
   const [hienQrCoc, setHienQrCoc] = useState(false)
-  const taoQrCoc = useCallback(() => financeRequest<YeuCauPayos>(token, `/api/hop-dong/${selected}/coc/payos`, 'POST'), [token, selected])
+  const taoQrCoc = useCallback(() => financeRequest<KetQuaTaoQrCoc>(token, `/api/hop-dong/${selected}/coc/payos`, 'POST'), [token, selected])
   const layTinhTrangQrCoc = useCallback((id: number) => fetchYeuCauPayos(token, id), [token])
 
   useEffect(() => setHienQrCoc(false), [selected])

@@ -241,6 +241,17 @@ public class HopDongService {
         }
     }
 
+    /** Chốt hợp đồng chờ ký đã đủ cọc, không phát sinh giao dịch thu. */
+    @Transactional
+    public void danhDauDaCocKhongCanThu(Long hopDongId, Long nguoiThucHienId) {
+        HopDong hopDong = hopDongRepository.findViewById(hopDongId).orElseThrow().hopDong();
+        if (hopDong.trangThai() == TrangThaiHopDong.CHO_KY) {
+            hopDongRepository.updateTrangThai(hopDongId, TrangThaiHopDong.DA_COC);
+            trangThaiPhongService.dongBoTheoPhongId(hopDong.phongId());
+            nhatKyThaoTacRepository.ghi(nguoiThucHienId, "NHAN_COC_PAYOS_KHONG_CAN_THU", "HOP_DONG:" + hopDongId, "CHO_KY", "DA_COC");
+        }
+    }
+
     @Transactional
     public ThongTinHopDong kichHoat(Long hopDongId, NguoiDung nguoiDung) {
         kiemTraVaiTro(nguoiDung);

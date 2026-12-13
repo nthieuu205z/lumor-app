@@ -679,6 +679,20 @@ class PayosIntegrationTest {
     }
 
     @Test
+    void taoQrCoc_hopDongChoKyNhungKhongConThieu_tuDongDanhDauDaCocVaGhiNhatKy() throws Exception {
+        jdbc.update("UPDATE HOP_DONG SET tien_coc = 0, trang_thai = 'CHO_KY' WHERE id = ?", f.a.hopDongId());
+
+        Res tao = goi(post("/api/hop-dong/" + f.a.hopDongId() + "/coc/payos"), tok(f.a, "QL"));
+
+        assertThat(tao.status).as(tao.body).isEqualTo(200);
+        assertThat(tao.json().path("trangThai").asString()).isEqualTo("DA_COC");
+        assertThat(jdbc.queryForObject("SELECT trang_thai FROM HOP_DONG WHERE id = ?", String.class, f.a.hopDongId())).isEqualTo("DA_COC");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM YEU_CAU_THANH_TOAN_PAYOS WHERE hop_dong_id = ?", Integer.class, f.a.hopDongId())).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM NHAT_KY_THAO_TAC WHERE doi_tuong = ? AND hanh_dong = 'NHAN_COC_PAYOS_KHONG_CAN_THU'",
+                Integer.class, "HOP_DONG:" + f.a.hopDongId())).isEqualTo(1);
+    }
+
+    @Test
     void coc_chuaBatPayos409_quyenVaToChuc_vaNhanCocTay410() throws Exception {
         choKy(f.a, 0);
         String url = "/api/hop-dong/" + f.a.hopDongId() + "/coc/payos";

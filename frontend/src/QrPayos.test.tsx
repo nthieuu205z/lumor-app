@@ -3,7 +3,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import QrPayos from './QrPayos'
-import type { TinhTrangYeuCauPayos, YeuCauPayos } from './managementApi'
+import type { KetQuaTaoQrCoc, TinhTrangYeuCauPayos, YeuCauPayos } from './managementApi'
 
 declare global { var IS_REACT_ACT_ENVIRONMENT: boolean | undefined }
 
@@ -16,7 +16,7 @@ const tt = (trangThai: TinhTrangYeuCauPayos['trangThai'], x: Partial<TinhTrangYe
 
 let container: HTMLDivElement, root: Root
 const tien = async (ms: number) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms) }) }
-const ve = async (taoYeuCau: () => Promise<YeuCauPayos>, layTinhTrang: (id: number) => Promise<TinhTrangYeuCauPayos>, onDaNhan = vi.fn(), thuCoc = false) => {
+const ve = async (taoYeuCau: () => Promise<KetQuaTaoQrCoc>, layTinhTrang: (id: number) => Promise<TinhTrangYeuCauPayos>, onDaNhan = vi.fn(), thuCoc = false) => {
   await act(async () => root.render(<QrPayos taoYeuCau={taoYeuCau} layTinhTrang={layTinhTrang} onDaNhan={onDaNhan} thuCoc={thuCoc} />))
   await tien(0)
   return onDaNhan
@@ -60,6 +60,16 @@ describe('QrPayos', () => {
     await tien(30_000)
     expect(hoi).toHaveBeenCalledTimes(n)
     expect(onDaNhan).toHaveBeenCalledTimes(1)
+  })
+
+  it('cọc đã đủ không tạo QR, tải lại hợp đồng mà không polling', async () => {
+    const hoi = vi.fn(async () => tt('CHO'))
+    const onDaNhan = await ve(async () => ({ id: null, trangThai: 'DA_COC', soTien: '0.00', qrCode: null, checkoutUrl: null, hetHanLuc: null }), hoi, vi.fn(), true)
+    await tien(3000)
+    expect(onDaNhan).toHaveBeenCalledTimes(1)
+    expect(hoi).not.toHaveBeenCalled()
+    expect(container.querySelector('img[data-qr]')).toBeNull()
+    expect(container.textContent).toContain('Đã đủ cọc')
   })
 
   it('DA_NHAN của QR cọc báo sổ cọc đã cập nhật, không gọi nhầm là hoá đơn', async () => {

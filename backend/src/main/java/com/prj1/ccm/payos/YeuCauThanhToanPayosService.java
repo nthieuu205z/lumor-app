@@ -1,5 +1,6 @@
 package com.prj1.ccm.payos;
 
+import com.prj1.ccm.hopdong.HopDongService;
 import com.prj1.ccm.nguoidung.NguoiDung;
 import com.prj1.ccm.nguoidung.VaiTro;
 import com.prj1.ccm.toanha.PhanQuyenToaService;
@@ -34,10 +35,11 @@ public class YeuCauThanhToanPayosService {
     private final PayosClient client;
     private final PhanQuyenToaService phanQuyenToa;
     private final PayosDoiSoatService doiSoat;
+    private final HopDongService hopDongService;
     private final String publicUrl;
 
     YeuCauThanhToanPayosService(PayosRepository repo, CauHinhPayosService cauHinh, PayosMaHoaKhoa maHoa, PayosClient client,
-                                PhanQuyenToaService phanQuyenToa, PayosDoiSoatService doiSoat,
+                                PhanQuyenToaService phanQuyenToa, PayosDoiSoatService doiSoat, HopDongService hopDongService,
                                 @Value("${app.lien-ket.public-url}") String publicUrl) {
         this.repo = repo;
         this.cauHinh = cauHinh;
@@ -45,6 +47,7 @@ public class YeuCauThanhToanPayosService {
         this.client = client;
         this.phanQuyenToa = phanQuyenToa;
         this.doiSoat = doiSoat;
+        this.hopDongService = hopDongService;
         this.publicUrl = publicUrl.endsWith("/") ? publicUrl.substring(0, publicUrl.length() - 1) : publicUrl;
     }
 
@@ -156,7 +159,10 @@ public class YeuCauThanhToanPayosService {
     private YeuCauPayosDto taoCoc(PayosRepository.HopDongCoc hd, NguoiDung nguoiDung, String duongQuayLai) {
         if (!"CHO_KY".equals(hd.trangThai())) throw new ResponseStatusException(HttpStatus.CONFLICT, "Hợp đồng không còn chờ cọc.");
         BigDecimal conThieu = hd.tienCoc().subtract(hd.daThu());
-        if (conThieu.signum() <= 0) throw new ResponseStatusException(HttpStatus.CONFLICT, "Đã thu đủ tiền cọc.");
+        if (conThieu.signum() <= 0) {
+            hopDongService.danhDauDaCocKhongCanThu(hd.id(), nguoiDung.id());
+            return new YeuCauPayosDto(null, "DA_COC", "0.00", null, null, null, null, null, 0);
+        }
         if (conThieu.stripTrailingZeros().scale() > 0) throw new ResponseStatusException(HttpStatus.CONFLICT, "Số tiền cọc có phần lẻ dưới 1 đồng, vui lòng yêu cầu chủ nhà điều chỉnh hợp đồng.");
         BigDecimal soTien = conThieu.setScale(2);
         return phatHanh(hd.toChucId(), null, hd.id(), soTien, () -> repo.timDungLaiCoc(hd.id(), nguoiDung.id(), soTien), List.of(), List.of(), nguoiDung, duongQuayLai);
