@@ -21,7 +21,7 @@ class GiaoDichCocRepository {
     Optional<HopDongTrongPhamVi> timHopDong(Long hopDongId) {
         return jdbcTemplate.query(
                         """
-                                SELECT hd.id AS hop_dong_id, p.toa_nha_id, hd.tien_coc
+                                SELECT hd.id AS hop_dong_id, p.toa_nha_id, hd.tien_coc, hd.trang_thai
                                 FROM HOP_DONG hd
                                 JOIN PHONG p ON p.id = hd.phong_id
                                 WHERE hd.id = ?
@@ -36,7 +36,7 @@ class GiaoDichCocRepository {
     Optional<HopDongTrongPhamVi> timHopDongVaKhoa(Long hopDongId) {
         return jdbcTemplate.query(
                         """
-                                SELECT hd.id AS hop_dong_id, p.toa_nha_id, hd.tien_coc
+                                SELECT hd.id AS hop_dong_id, p.toa_nha_id, hd.tien_coc, hd.trang_thai
                                 FROM HOP_DONG hd
                                 JOIN PHONG p ON p.id = hd.phong_id
                                 WHERE hd.id = ?
@@ -52,9 +52,18 @@ class GiaoDichCocRepository {
     java.math.BigDecimal tongThuCoc(Long hopDongId) {
         return jdbcTemplate.queryForObject(
                 """
-                        SELECT COALESCE(SUM(so_tien), CAST(0.00 AS NUMERIC(15,2)))
-                        FROM GIAO_DICH_COC
-                        WHERE hop_dong_id = ? AND loai = 'THU_COC'
+                        WITH RECURSIVE hop_dong_ke_thua(id, phong_id, nguoi_thue_id, ngay_bat_dau) AS (
+                            SELECT id, phong_id, nguoi_thue_id, ngay_bat_dau FROM HOP_DONG WHERE id = ?
+                            UNION ALL
+                            SELECT truoc.id, truoc.phong_id, truoc.nguoi_thue_id, truoc.ngay_bat_dau
+                            FROM HOP_DONG truoc
+                            JOIN hop_dong_ke_thua sau ON truoc.phong_id = sau.phong_id
+                                AND truoc.nguoi_thue_id = sau.nguoi_thue_id
+                                AND truoc.ngay_ket_thuc = sau.ngay_bat_dau - 1
+                        )
+                        SELECT COALESCE(SUM(g.so_tien), CAST(0.00 AS NUMERIC(15,2)))
+                        FROM GIAO_DICH_COC g
+                        WHERE g.hop_dong_id IN (SELECT id FROM hop_dong_ke_thua) AND g.loai = 'THU_COC'
                         """,
                 java.math.BigDecimal.class,
                 hopDongId
@@ -140,7 +149,8 @@ class GiaoDichCocRepository {
         return new HopDongTrongPhamVi(
                 resultSet.getLong("hop_dong_id"),
                 resultSet.getLong("toa_nha_id"),
-                resultSet.getBigDecimal("tien_coc")
+                resultSet.getBigDecimal("tien_coc"),
+                resultSet.getString("trang_thai")
         );
     }
 
@@ -157,7 +167,7 @@ class GiaoDichCocRepository {
         );
     }
 
-    record HopDongTrongPhamVi(Long hopDongId, Long toaNhaId, java.math.BigDecimal tienCoc) {
+    record HopDongTrongPhamVi(Long hopDongId, Long toaNhaId, java.math.BigDecimal tienCoc, String trangThai) {
     }
 
     record GiaoDichCocMoi(

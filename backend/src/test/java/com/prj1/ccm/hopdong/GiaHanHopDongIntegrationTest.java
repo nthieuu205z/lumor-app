@@ -63,6 +63,7 @@ class GiaHanHopDongIntegrationTest {
     void resetDatabase() {
         xoaNeuBangTonTai("NGUOI_O_CUNG");
         xoaNeuBangTonTai("HOP_DONG_DICH_VU");
+        xoaNeuBangTonTai("GIAO_DICH_COC");
         xoaNeuBangTonTai("HOP_DONG");
         jdbcTemplate.update("DELETE FROM NHAT_KY_THAO_TAC");
         jdbcTemplate.update("DELETE FROM NGUOI_THUE");

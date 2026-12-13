@@ -644,6 +644,8 @@ class PayosIntegrationTest {
         assertThat(tao.status).as(tao.body).isEqualTo(200);
         assertThat(tao.json().path("soTien").asString()).isEqualTo("500000.00");
         assertThat(PAYOS.taoLink.getLast().path("amount").asLong()).isEqualTo(500000);
+        webhook(kA, f.a, orderCode(tao.json().path("id").asLong()), 500_000, "TF-GIAHAN-COC-1");
+        assertThat(jdbc.queryForObject("SELECT trang_thai FROM HOP_DONG WHERE id = ?", String.class, hopDongMoiId)).isEqualTo("DA_COC");
     }
 
     @Test
