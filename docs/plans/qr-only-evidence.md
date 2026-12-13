@@ -35,6 +35,33 @@ Kết quả: build image backend/frontend thành công; cả 3 container `lumor-
 - Review #5 — hoãn theo quyết định đã chốt: seeder demo vẫn gọi service ghi thu trực tiếp để dựng dữ liệu mẫu, không đi qua HTTP. Không mở lại đường thu tay cho người dùng; chuyển seeder sang payOS ở vòng sau.
 
 - Quyết định sản phẩm được ưu tiên khi khác hành vi cũ: endpoint thu tay hoá đơn/cọc bị chặn HTTP 410 sau kiểm tra quyền/phạm vi; `TIEN_MAT` vẫn giữ để đọc lịch sử; dữ liệu cũ không bị xoá. Cọc payOS dùng bảng `GIAO_DICH_COC`, `nguoi_thu_id = NULL` để đánh dấu giao dịch từ webhook.
-- “Chạy thật” ở đây là stack demo local + webhook payOS giả có chữ ký được kiểm trong Testcontainers. Chưa thử tạo giao dịch với tài khoản payOS thật, không deploy, không SSH, không tác động production.
-- `/actuator/health` không mở trên port local; dùng trạng thái healthcheck của Compose và HTTP 200 ở frontend làm smoke check.
-- Cần xử lý riêng trước khi gộp: đường gia hạn có thể yêu cầu phần chênh cọc, trong khi QR cọc hiện tính từ tổng cọc trên hợp đồng mới; chưa có kiểm thử/demo xác nhận phần cọc chuyển tiếp từ hợp đồng cũ. Không coi trường hợp gia hạn đã nghiệm thu trong Ticket A này.
+- Không thử giao dịch bằng tài khoản payOS thật, không deploy, không SSH, không tác động production.
+- `/actuator/health` không mở trên port local; dùng healthcheck Compose và `/api/health` qua frontend.
+- #2: khi cọc đã đủ, endpoint tạo QR trả `200 DA_COC` không có QR; frontend tải lại hợp đồng, không polling. Không backfill trạng thái bằng migration.
+- #3: enum hợp đồng chỉ có một trạng thái kết thúc (`DA_THANH_LY`), không có API hủy hợp đồng riêng. Migration V74 chỉ mở rộng loại đối tượng thông báo thành `HOP_DONG`; không cập nhật/xoá dữ liệu cũ. Thanh lý huỷ link đang chờ hoặc đang nhận một phần; tiền tới muộn được đánh dấu cần xử lý, không lọt vào sổ cọc.
+
+## Review #4 — webhook thật qua ingress stack local, payOS giả lập
+
+Từ root repo trên Windows, với một đường dẫn overlay chưa tồn tại:
+
+```bash
+docker compose -p lumor-local -f docker-compose.yml -f docker-compose.tu-test.yml build backend
+node docs/plans/qr-only-local-smoke.mjs 'C:/Users/nthie/AppData/Local/hermes/profiles/bot-nthieuu/cache/scratch/qr-only-payos-smoke.yml'
+```
+
+Backend image build thành công (`sha256:ed8f67de01506862d719fd2b6461bfb2e4ca902ab68d8a026051f4a83de61caa`). Script thay container backend bằng image vừa build, cài khóa fixture tạm qua overlay, đặt gateway trỏ vào loopback không có dịch vụ (không gọi payOS thật), tạo các dòng yêu cầu mẫu bằng `psql` và gửi hai POST có cùng chữ ký hợp lệ qua `127.0.0.1:5173/api/payos/webhook/{maWebhook}` cho mỗi khoản. Sau đó script đọc lại `PAYOS_GIAO_DICH`, `YEU_CAU_THANH_TOAN_PAYOS` và sổ thu trực tiếp từ PostgreSQL; tất cả assert pass.
+
+| Khoản | ID local / orderCode | HTTP | DB sau hai lần gửi |
+|---|---|---|---|
+| Hoá đơn tháng | HD `493` / `100001` | `200/200` | `DA_THANH_TOAN`, đúng 1 dòng `THANH_TOAN` 41.000 đ |
+| Hoá đơn quyết toán | HD `494` / `100002` | `200/200` | `DA_THANH_TOAN`, đúng 1 dòng `THANH_TOAN` 52.000 đ |
+| Cọc | HĐ `133` / `100003` | `200/200` | `DA_COC`, đúng 1 dòng `THU_COC` 3.000.000 đ |
+| Cọc gia hạn | HĐ `134 → 135` / `100004` | `200/200` | Cọc cũ 3.000.000 đ giữ nguyên; HĐ mới `DA_COC`, đúng 1 dòng `THU_COC` 500.000 đ |
+
+DB có đúng 4 giao dịch từ fixture `QR74-731a6bbc0b`, đều `DA_GHI/WEBHOOK`; cả 4 yêu cầu `DA_NHAN`. Flyway V74 thành công. Cả 3 container báo healthy sau khi backend trở về cấu hình local mặc định. Chỉ cấu hình payOS giả lập mới tạo được gỡ; các dòng thu fixture giữ lại để đối chiếu. Lượt này không thử API gateway tạo QR thật; tính đúng phần chênh của lệnh tạo QR có regression test backend riêng.
+
+## Gate review
+
+- #1: QR gia hạn tính 500.000 đ nhưng webhook trước sửa để hợp đồng ở `CHO_KY`; sau sửa webhook chuyển `DA_COC`. Fixture `GiaHanHopDongIntegrationTest` dọn giao dịch cọc trước hợp đồng để hết lỗi FK; giữ nguyên assertion quyền Thợ trả 403.
+- #2, #3, #6, #7, #8: regression test đã ghi nhận trạng thái/hành vi sai trước sửa. #9 là refactor không đổi hành vi: characterization test giữ 403 (Thợ), 404 (khác tổ chức), 410 (QL đúng phạm vi).
+- Frontend: `NODE_OPTIONS=--no-experimental-webstorage npm test` → 85 file, 773 pass, 0 fail; `npm run build` thành công. Vite có cảnh báo chunk >500 kB. Rà `git grep` xác nhận `TIEN_MAT`/“Tiền mặt” chỉ còn ở lịch sử và phần Thợ.
