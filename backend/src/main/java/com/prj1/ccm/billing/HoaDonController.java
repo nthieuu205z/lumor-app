@@ -202,10 +202,8 @@ public class HoaDonController {
             HttpServletRequest request
     ) {
         NguoiDung nguoiDung = (NguoiDung) request.getAttribute(AuthInterceptor.CURRENT_USER_ATTRIBUTE);
-        ThongTinThanhToan ketQua = thanhToanService.ghiNhan(toaNhaId, kyId, hoaDonId, yeuCau, nguoiDung);
-        return ResponseEntity.created(URI.create(
-                "/api/thanh-toan/" + ketQua.thanhToanId()
-        )).body(ketQua);
+        thanhToanService.kiemTraQuyenGhiNhanThuTay(toaNhaId, kyId, hoaDonId, nguoiDung);
+        throw new org.springframework.web.server.ResponseStatusException(HttpStatus.GONE, "Chỉ thu qua QR payOS");
     }
 
     /**

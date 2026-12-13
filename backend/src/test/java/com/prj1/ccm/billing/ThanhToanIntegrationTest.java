@@ -23,6 +23,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
@@ -55,6 +56,9 @@ class ThanhToanIntegrationTest {
 
     @Autowired
     private PasswordHasher passwordHasher;
+
+    @Autowired
+    private ThanhToanService thanhToanService;
 
     private Long kyId;
     private Long hoaDonId;
@@ -140,29 +144,17 @@ class ThanhToanIntegrationTest {
     void FR_INV_11_FR_INV_12_FR_INV_13_recordsMultiplePaymentsAndReconcilesCachedPaidTotal() throws Exception {
         String managerToken = login(3L, "0900000003");
 
-        MvcResult firstPayment = mockMvc.perform(post(paymentUrl())
-                        .header("Authorization", "Bearer " + managerToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(paymentPayload("1000000.00", "2026-09-01", false)))
-                .andExpect(status().isCreated())
-                .andExpect(header().exists("Location"))
-                .andExpect(jsonPath("$.trangThai").value("DA_THU_MOT_PHAN"))
-                .andExpect(jsonPath("$.daThu").value("1000000.00"))
-                .andExpect(jsonPath("$.conLai").value("888000.00"))
-                .andExpect(jsonPath("$.maBienLai").isNotEmpty())
-                .andReturn();
+        var first = thanhToanService.ghiNhanTuPayos(hoaDonId, new BigDecimal("1000000.00"), LocalDate.parse("2026-09-01"), 3L).thanhToan();
+        assertThat(first.trangThai()).isEqualTo("DA_THU_MOT_PHAN");
+        assertThat(first.daThu()).isEqualTo("1000000.00");
+        assertThat(first.conLai()).isEqualTo("888000.00");
+        assertThat(first.maBienLai()).isNotBlank();
 
-        String firstReceipt = firstPayment.getResponse().getContentAsString();
-
-        mockMvc.perform(post(paymentUrl())
-                        .header("Authorization", "Bearer " + managerToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(paymentPayload("888000.00", "2026-09-02", false)))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.trangThai").value("DA_THANH_TOAN"))
-                .andExpect(jsonPath("$.daThu").value("1888000.00"))
-                .andExpect(jsonPath("$.conLai").value("0.00"))
-                .andExpect(jsonPath("$.maBienLai").isNotEmpty());
+        var second = thanhToanService.ghiNhanTuPayos(hoaDonId, new BigDecimal("888000.00"), LocalDate.parse("2026-09-02"), 3L).thanhToan();
+        assertThat(second.trangThai()).isEqualTo("DA_THANH_TOAN");
+        assertThat(second.daThu()).isEqualTo("1888000.00");
+        assertThat(second.conLai()).isEqualTo("0.00");
+        assertThat(second.maBienLai()).isNotBlank();
 
         List<String> receipts = jdbcTemplate.queryForList(
                 "SELECT ma_bien_lai FROM THANH_TOAN WHERE hoa_don_id = ? ORDER BY id",
@@ -170,7 +162,7 @@ class ThanhToanIntegrationTest {
                 hoaDonId
         );
         assertThat(receipts).hasSize(2).doesNotHaveDuplicates();
-        assertThat(firstReceipt).contains(receipts.get(0));
+        assertThat(first.maBienLai()).isEqualTo(receipts.get(0));
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT da_thu FROM HOA_DON WHERE id = ?",
                 BigDecimal.class,
@@ -181,22 +173,22 @@ class ThanhToanIntegrationTest {
                 hoaDonId
         ));
         assertThat(jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM NHAT_KY_THAO_TAC WHERE doi_tuong = ? AND hanh_dong = 'GHI_NHAN_THANH_TOAN'",
+                "SELECT COUNT(*) FROM NHAT_KY_THAO_TAC WHERE doi_tuong = ? AND hanh_dong = 'GHI_NHAN_THANH_TOAN_PAYOS'",
                 Integer.class,
                 "HOA_DON:" + hoaDonId
         )).isEqualTo(2);
     }
 
     @Test
-    void FR_INV_11_E1_rejectsNonPositiveThuWithoutPersistingPayment() throws Exception {
+    void FR_INV_11_E1_manualCollectionIsGoneEvenWhenPayloadAmountIsInvalid() throws Exception {
         String managerToken = login(3L, "0900000003");
 
         mockMvc.perform(post(paymentUrl())
                         .header("Authorization", "Bearer " + managerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(paymentPayload("0.00", "2026-09-01", false)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.thongBao").value(containsString("lớn hơn 0")));
+                .andExpect(status().isGone())
+                .andExpect(jsonPath("$.thongBao").value(containsString("Chỉ thu qua QR payOS")));
 
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM THANH_TOAN", Integer.class)).isZero();
         assertThat(jdbcTemplate.queryForObject("SELECT da_thu FROM HOA_DON WHERE id = ?", BigDecimal.class, hoaDonId))
@@ -204,15 +196,15 @@ class ThanhToanIntegrationTest {
     }
 
     @Test
-    void FR_INV_11_rejectsAmountOutsideNumericPrecisionWithoutPersistingPayment() throws Exception {
+    void FR_INV_11_manualCollectionIsGoneBeforeAmountValidation() throws Exception {
         String managerToken = login(3L, "0900000003");
 
         mockMvc.perform(post(paymentUrl())
                         .header("Authorization", "Bearer " + managerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(paymentPayload("10000000000000.00", "2026-09-01", false)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.thongBao").value(containsString("không hợp lệ")));
+                .andExpect(status().isGone())
+                .andExpect(jsonPath("$.thongBao").value(containsString("Chỉ thu qua QR payOS")));
 
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM THANH_TOAN", Integer.class)).isZero();
     }
@@ -221,44 +213,29 @@ class ThanhToanIntegrationTest {
     void FR_INV_12_BR_12_usesInvoiceStoredDueDateInsteadOfPaymentPeriodEnd() throws Exception {
         String managerToken = login(3L, "0900000003");
 
-        mockMvc.perform(post(paymentUrl())
-                        .header("Authorization", "Bearer " + managerToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(paymentPayload("1000000.00", "2026-09-02", false)))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.trangThai").value("DA_THU_MOT_PHAN"));
+        var payment = thanhToanService.ghiNhanTuPayos(hoaDonId, new BigDecimal("1000000.00"), LocalDate.parse("2026-09-02"), 3L).thanhToan();
+        assertThat(payment.trangThai()).isEqualTo("DA_THU_MOT_PHAN");
     }
 
     @Test
-    void FR_INV_11_E2_warnsBeforeRecordingAdditionalPaymentAfterInvoiceIsFullyPaid() throws Exception {
+    void FR_INV_11_E2_manualCollectionCannotCollectAgainAfterInvoiceIsPaid() throws Exception {
         String managerToken = login(3L, "0900000003");
         String fullPayment = paymentPayload("1888000.00", "2026-09-01", false);
 
-        mockMvc.perform(post(paymentUrl())
-                        .header("Authorization", "Bearer " + managerToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(fullPayment))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.trangThai").value("DA_THANH_TOAN"));
+        var full = thanhToanService.ghiNhanTuPayos(hoaDonId, new BigDecimal("1888000.00"), LocalDate.parse("2026-09-01"), 3L).thanhToan();
+        assertThat(full.trangThai()).isEqualTo("DA_THANH_TOAN");
 
         mockMvc.perform(post(paymentUrl())
                         .header("Authorization", "Bearer " + managerToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(paymentPayload("10000.00", "2026-09-02", false)))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.thongBao").value(containsString("đã thanh toán đủ")))
-                .andExpect(jsonPath("$.thongBao").value(containsString("số dư")));
+                .andExpect(status().isGone())
+                .andExpect(jsonPath("$.thongBao").value(containsString("Chỉ thu qua QR payOS")));
 
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM THANH_TOAN", Integer.class)).isEqualTo(1);
 
-        mockMvc.perform(post(paymentUrl())
-                        .header("Authorization", "Bearer " + managerToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(paymentPayload("10000.00", "2026-09-02", true)))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.trangThai").value("DA_THANH_TOAN"))
-                .andExpect(jsonPath("$.daThu").value("1898000.00"))
-                .andExpect(jsonPath("$.soTienThanhSoDu").value("10000.00"));
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM THANH_TOAN", Integer.class)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("SELECT da_thu FROM HOA_DON WHERE id = ?", BigDecimal.class, hoaDonId)).isEqualByComparingTo("1888000.00");
 
         mockMvc.perform(get("/api/toa-nha/1/ky-thanh-toan/%s/hoa-don/%s".formatted(kyId, hoaDonId))
                         .header("Authorization", "Bearer " + managerToken))
@@ -270,19 +247,12 @@ class ThanhToanIntegrationTest {
     void FR_INV_14_BR_18_doesNotExposePhysicalDeleteForPaymentRecords() throws Exception {
         String managerToken = login(3L, "0900000003");
 
-        MvcResult result = mockMvc.perform(post(paymentUrl())
-                        .header("Authorization", "Bearer " + managerToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(paymentPayload("1000000.00", "2026-09-01", false)))
-                .andExpect(status().isCreated())
-                .andReturn();
-        Long paymentId = jdbcTemplate.queryForObject("SELECT id FROM THANH_TOAN LIMIT 1", Long.class);
+        Long paymentId = ghiNhanThu("1000000.00");
 
         mockMvc.perform(delete("/api/thanh-toan/" + paymentId)
                         .header("Authorization", "Bearer " + managerToken))
                 .andExpect(status().isNotFound());
 
-        assertThat(result.getResponse().getContentAsString()).contains("maBienLai");
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM THANH_TOAN", Integer.class)).isEqualTo(1);
     }
 
@@ -463,21 +433,10 @@ class ThanhToanIntegrationTest {
 
     @Test
     void FR_INV_16_CR_006_recordsOnlyIncrementalOverpaymentWithInvoiceAndContractProvenance() throws Exception {
-        String managerToken = login(3L, "0900000003");
-
-        mockMvc.perform(post(paymentUrl())
-                        .header("Authorization", "Bearer " + managerToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(paymentPayload("1900000.00", "2026-09-01", false)))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.soTienThanhSoDu").value("12000.00"));
-
-        mockMvc.perform(post(paymentUrl())
-                        .header("Authorization", "Bearer " + managerToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(paymentPayload("10000.00", "2026-09-02", true)))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.soTienThanhSoDu").value("22000.00"));
+        var first = thanhToanService.ghiNhanTuPayos(hoaDonId, new BigDecimal("1900000.00"), LocalDate.parse("2026-09-01"), 3L).thanhToan();
+        var second = thanhToanService.ghiNhanTuPayos(hoaDonId, new BigDecimal("10000.00"), LocalDate.parse("2026-09-02"), 3L).thanhToan();
+        assertThat(first.soTienThanhSoDu()).isEqualTo("12000.00");
+        assertThat(second.soTienThanhSoDu()).isEqualTo("22000.00");
 
         assertThat(jdbcTemplate.queryForList(
                 "SELECT so_tien FROM SO_DU_KHA_DUNG ORDER BY id", BigDecimal.class
@@ -515,12 +474,7 @@ class ThanhToanIntegrationTest {
     }
 
     private Long ghiNhanThu(String soTien) throws Exception {
-        mockMvc.perform(post(paymentUrl())
-                        .header("Authorization", "Bearer " + login(3L, "0900000003"))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(paymentPayload(soTien, "2026-09-01", false)))
-                .andExpect(status().isCreated());
-        return jdbcTemplate.queryForObject("SELECT id FROM THANH_TOAN ORDER BY id DESC LIMIT 1", Long.class);
+        return thanhToanService.ghiNhanTuPayos(hoaDonId, new BigDecimal(soTien), LocalDate.parse("2026-09-01"), 3L).thanhToan().thanhToanId();
     }
 
     private String counterEntryUrl(Long paymentId) {

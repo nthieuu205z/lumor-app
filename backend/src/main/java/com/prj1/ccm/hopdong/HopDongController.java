@@ -104,7 +104,12 @@ public class HopDongController {
      */
     @PostMapping("/{hopDongId}/nhan-coc")
     public ThongTinHopDong nhanCoc(@PathVariable Long hopDongId, HttpServletRequest request) {
-        return hopDongService.nhanCoc(hopDongId, nguoiDungHienTai(request));
+        NguoiDung nguoiDung = nguoiDungHienTai(request);
+        if (nguoiDung == null || (nguoiDung.vaiTro() != com.prj1.ccm.nguoidung.VaiTro.CHU && nguoiDung.vaiTro() != com.prj1.ccm.nguoidung.VaiTro.QUAN_LY)) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        hopDongService.chiTiet(hopDongId, nguoiDung);
+        throw new org.springframework.web.server.ResponseStatusException(HttpStatus.GONE, "Chỉ thu qua QR payOS");
     }
 
     /**
@@ -135,8 +140,8 @@ public class HopDongController {
     @PostMapping("/{hopDongId}/hoa-don-quyet-toan/{hoaDonId}/thanh-toan")
     public ResponseEntity<ThongTinThanhToan> thanhToanHoaDonQuyetToan(@PathVariable Long hopDongId, @PathVariable Long hoaDonId,
                                                                        @RequestBody YeuCauThanhToan yeuCau, HttpServletRequest request) {
-        ThongTinThanhToan ketQua = thanhToanService.ghiNhanHoaDonQuyetToan(hopDongId, hoaDonId, yeuCau, nguoiDungHienTai(request));
-        return ResponseEntity.status(HttpStatus.CREATED).body(ketQua);
+        thanhToanService.kiemTraQuyenGhiNhanThuTayQuyetToan(hopDongId, hoaDonId, nguoiDungHienTai(request));
+        throw new org.springframework.web.server.ResponseStatusException(HttpStatus.GONE, "Chỉ thu qua QR payOS");
     }
 
     /**

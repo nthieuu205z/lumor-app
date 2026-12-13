@@ -16,6 +16,7 @@ com/prj1/ccm/payos/PayosRepository.java NOW()                  # [GIỮ] payOS: 
 com/prj1/ccm/payos/PayosRepository.java NOW()                  # [GIỮ] payOS: kiem_tra_luc: lúc gọi cổng kiểm tra khoá (giờ thật)
 com/prj1/ccm/payos/PayosRepository.java NOW()                  # [GIỮ] payOS: webhook_xac_nhan_luc: lúc cổng gọi webhook (giờ thật)
 com/prj1/ccm/payos/PayosRepository.java NOW()                  # [GIỮ] payOS: tái dùng QR còn hạn >= 2 phút: so với het_han_luc giờ thật của cổng
+com/prj1/ccm/payos/PayosRepository.java NOW()                  # [GIỮ] payOS: tra cứu lại yêu cầu còn hạn ở nhánh truy vấn theo số tiền
 com/prj1/ccm/payos/PayosRepository.java NOW()                  # [GIỮ] payOS: tao_luc yêu cầu thanh toán payOS (giờ thật)
 com/prj1/ccm/payos/PayosRepository.java NOW()                  # [GIỮ] payOS: đối soát: cửa sổ 24h theo tao_luc giờ thật
 com/prj1/ccm/payos/PayosRepository.java NOW()                  # [GIỮ] payOS: đối soát: chu kỳ hỏi lại theo doi_soat_luc giờ thật

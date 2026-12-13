@@ -151,7 +151,7 @@ class GiaoDichCocRepository {
                 LoaiGiaoDichCoc.valueOf(resultSet.getString("loai")),
                 resultSet.getBigDecimal("so_tien"),
                 resultSet.getObject("ngay", LocalDate.class),
-                resultSet.getLong("nguoi_thu_id"),
+                resultSet.getObject("nguoi_thu_id", Long.class),
                 resultSet.getString("ma_bien_lai"),
                 resultSet.getString("ly_do")
         );

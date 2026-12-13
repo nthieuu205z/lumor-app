@@ -26,7 +26,6 @@ const HOA_DON = [
   hoaDonQl({ hoaDonId: 14, maHoaDon: 'HD-14', soPhong: '105', nguoiThue: 'Tháng này', conLai: '500000.00', daThu: '0.00', trangThai: 'DA_PHAT_HANH', ngayPhatHanh: '2026-11-01', hanThanhToan: '2026-11-05' }),
 ]
 const HOP_DONG = [{ id: 5, soPhong: '101', hoTenNguoiThue: 'Trần Quang Huy', nguoiThueId: 21, tenTrangThai: 'Hiệu lực', trangThai: 'HIEU_LUC', phongId: 1, tienCoc: '6000000.00', ngayKetThuc: '2027-01-01' }]
-const payment = (id: number, soTien: string) => ({ thanhToanId: 90 + id, hoaDonId: id, maBienLai: `BL-${id}`, soTien, hinhThuc: 'TIEN_MAT', loai: 'THANH_TOAN', ngayThu: '2026-11-22', tongTien: soTien, daThu: soTien, conLai: '0.00', soTienThanhSoDu: '0.00', trangThai: 'DA_THANH_TOAN' })
 
 describe('ThuTien', () => {
   let root: Root
@@ -34,7 +33,6 @@ describe('ThuTien', () => {
   const calls: { url: string; method?: string; body?: string }[] = []
   let congNoLoi = false
   let congNo: unknown[] = CONG_NO
-  let postLoi: number | null = null // số thứ tự lần POST sẽ lỗi (1-based)
   let coSdt = true
 
   beforeEach(() => {
@@ -44,7 +42,7 @@ describe('ThuTien', () => {
     window.history.replaceState({}, '', '/thu-tien')
     container = document.createElement('div')
     document.body.appendChild(container)
-    calls.length = 0; congNoLoi = false; congNo = CONG_NO; postLoi = null; coSdt = true
+    calls.length = 0; congNoLoi = false; congNo = CONG_NO; coSdt = true
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       calls.push({ url, method: init?.method, body: typeof init?.body === 'string' ? init.body : undefined })
@@ -58,12 +56,6 @@ describe('ThuTien', () => {
       if (ct) { const k = CONG_NO.find((x) => x.hoaDonId === Number(ct[1]))!; return json({ hoaDonId: k.hoaDonId, maHoaDon: k.maHoaDon, soPhong: k.soPhong, nguoiThue: k.hoTenNguoiThue, trangThai: 'QUA_HAN', conLai: k.conLai, cacDong: [] }) }
       const sổ = /^\/api\/hoa-don\/(\d+)\/thanh-toan$/.exec(url)
       if (sổ) return json({ hoaDonId: Number(sổ[1]), hopDongId: 1, toaNhaId: 3, kyId: 8, giaoDich: [] })
-      const post = /^\/api\/toa-nha\/3\/ky-thanh-toan\/8\/hoa-don\/(\d+)\/thanh-toan$/.exec(url)
-      if (post && init?.method === 'POST') {
-        const lan = calls.filter((c) => c.method === 'POST').length
-        if (postLoi === lan) return json({ message: 'Sổ đang khoá' }, 409)
-        return json(payment(Number(post[1]), JSON.parse(String(init.body)).soTien))
-      }
       if (url === '/api/hop-dong/5/giao-dich-coc') return json({ hopDongId: 5, tienCocThoaThuan: '6000000.00', tongDaThu: '2000000.00', conLaiChuaThu: '4000000.00', giaoDich: [] })
       throw new Error(`Unexpected fetch: ${url}`)
     }))
@@ -129,57 +121,6 @@ describe('ThuTien', () => {
     await bam(hang()[1].querySelector('td:nth-child(2)'))
     expect(window.location.search).toContain('xem=n%3A12')
     expect(container.querySelectorAll('tr.tt-con-hang')).toHaveLength(1)
-  })
-
-  it('ghi thu 2.000.000 cho người nợ 3 tháng: xem trước đúng, gọi recordPayment 2 lần tuần tự tháng cũ trước (1.895.000 rồi 105.000), toast, đóng ngăn, tải lại', async () => {
-    await mount()
-    await bam(nutTheoNhan('Ghi thu Nguyễn Quang Huy'))
-    expect(ngan()).not.toBeNull()
-    const o = ngan()!.querySelector('input[inputmode="numeric"]') as HTMLInputElement
-    expect(o.value).toBe('5.685.000') // mặc định = tổng còn nợ
-    expect(nutNgan('Ghi thu 5.685.000 ₫')).toBeTruthy()
-    await nhap(o, '2.000.000')
-    expect(ngan()!.textContent).toContain('Tháng 7/2026 — 1.895.000 ₫')
-    expect(ngan()!.textContent).toContain('Tháng 8/2026 — 105.000 ₫')
-    expect(ngan()!.textContent).not.toContain('Tháng 9/2026 —')
-    const truoc = calls.filter((c) => c.url === '/api/bao-cao/cong-no').length
-    await bam(nutNgan('Ghi thu 2.000.000 ₫'))
-    await vi.waitFor(() => expect(ngan()).toBeNull())
-    expect(post().map((c) => c.url)).toEqual(['/api/toa-nha/3/ky-thanh-toan/8/hoa-don/1/thanh-toan', '/api/toa-nha/3/ky-thanh-toan/8/hoa-don/2/thanh-toan'])
-    expect(post().map((c) => JSON.parse(c.body!))).toEqual([
-      { soTien: '1895000', hinhThuc: 'TIEN_MAT', ngayThu: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), xacNhanThuThem: false },
-      { soTien: '105000', hinhThuc: 'TIEN_MAT', ngayThu: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), xacNhanThuThem: false },
-    ])
-    await vi.waitFor(() => expect(calls.filter((c) => c.url === '/api/bao-cao/cong-no').length).toBe(truoc + 1))
-    expect(container.querySelector('[role="status"]')!.textContent).toContain('Đã ghi thu 2.000.000 ₫ của phòng 201')
-    expect(container.textContent).not.toContain('Hoàn tác')
-  })
-
-  it('lỗi ở lần ghi thứ 2: báo đúng câu, giữ ngăn mở, tải lại sổ, không có lần 3', async () => {
-    postLoi = 2
-    await mount()
-    await bam(nutTheoNhan('Ghi thu Nguyễn Quang Huy'))
-    await nhap(ngan()!.querySelector('input[inputmode="numeric"]') as HTMLInputElement, '5.000.000') // 1.895.000 + 1.895.000 + 1.210.000
-    const truoc = calls.filter((c) => c.url === '/api/bao-cao/cong-no').length
-    await bam(nutNgan('Ghi thu 5.000.000 ₫'))
-    await vi.waitFor(() => expect(ngan()!.querySelector('[role="alert"].alert')).not.toBeNull())
-    expect(ngan()!.querySelector('[role="alert"].alert')!.textContent).toBe('Đã ghi tháng 7/2026 (1.895.000 ₫). Tháng 8/2026 lỗi: Sổ đang khoá. Đã tải lại số mới.')
-    expect(post()).toHaveLength(2)
-    await vi.waitFor(() => expect(calls.filter((c) => c.url === '/api/bao-cao/cong-no').length).toBe(truoc + 1))
-    expect(ngan()).not.toBeNull()
-  })
-
-  it('thu dư hoặc số sai: nút gửi bị chặn (aria-disabled) và hiện câu lỗi dưới ô; không POST', async () => {
-    await mount()
-    await bam(nutTheoNhan('Ghi thu Nguyễn Quang Huy'))
-    const o = ngan()!.querySelector('input[inputmode="numeric"]') as HTMLInputElement
-    await nhap(o, '99.000.000')
-    expect(ngan()!.querySelector('.error-text')!.textContent).toBe('Lớn hơn số còn nợ (5.685.000 ₫). Thu dư thì ghi vào tháng sau.')
-    expect(nutNgan('Ghi thu 99.000.000 ₫').getAttribute('aria-disabled')).toBe('true')
-    await bam(nutNgan('Ghi thu 99.000.000 ₫'))
-    await nhap(o, 'abc')
-    expect(ngan()!.querySelector('.error-text')!.textContent).toBe('Nhập số tiền, ví dụ 1.895.000')
-    expect(post()).toHaveLength(0)
   })
 
   it('Nhắc: có SĐT thì ngăn có link https://zalo.me/…; không có SĐT thì không có link; Gọi chỉ khi có SĐT', async () => {
@@ -296,9 +237,9 @@ describe('ThuTien', () => {
     window.history.replaceState({}, '', '/thu-tien?hoaDonId=3')
     root = createRoot(container)
     await act(async () => { root.render(<ThuTien token="t" vaiTro="CHU" />) })
-    await vi.waitFor(() => expect(ngan()?.querySelector('input[aria-label="Số tiền thu"]')).not.toBeNull())
+    await vi.waitFor(() => expect(ngan()?.querySelector('input[aria-label="Số tiền QR payOS"]')).not.toBeNull())
     expect(calls.map((c) => c.url)).toContain('/api/bao-cao/cong-no/hoa-don/3')
-    expect((ngan()!.querySelector('input[aria-label="Số tiền thu"]') as HTMLInputElement).value).toBe('2000000.00')
+    expect((ngan()!.querySelector('input[aria-label="Số tiền QR payOS"]') as HTMLInputElement).value).toBe('2000000')
   })
 
   it('Xuất Excel xuất danh sách đang lọc (CSV có BOM) bằng <a download>', async () => {
@@ -351,7 +292,7 @@ describe('ThuTien', () => {
     expect(JSON.parse(payosCalls[0].body!).hoaDonIds).toEqual([1, 2])
   })
 
-  it('payosBat=false: Chủ thấy banner Bật thanh toán tự động; chuyển khoản ghi tay bắt lý do ≥ 10 ký tự và không còn VietQR/STK', async () => {
+  it('payosBat=false: Chủ thấy banner Bật thanh toán tự động; ngăn Ghi thu chỉ hướng dẫn bật payOS, không còn ô ghi tay/POST', async () => {
     const gocFetch = globalThis.fetch
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       if (String(input) === '/api/toa-nha') return json([{ id: 3, ten: 'An Nhiên', maNganHang: '970422', tkNganHang: '000000000101', payosBat: false }])
@@ -362,15 +303,38 @@ describe('ThuTien', () => {
     expect(banner?.textContent).toBe('Bật thanh toán tự động')
     expect(banner?.getAttribute('href')).toBe('/thanh-toan-tu-dong')
     await bam(nutTheoNhan('Ghi thu Nguyễn Quang Huy'))
-    const selects = ngan()!.querySelectorAll('select')
-    const select = selects[selects.length - 1] as HTMLSelectElement
-    await act(async () => { select.value = 'CHUYEN_KHOAN'; select.dispatchEvent(new Event('change', { bubbles: true })) })
-    expect(ngan()!.querySelector('[data-thu-chuyen-khoan], img[data-thu-qr]')).toBeNull()
-    expect(nutNgan('Ghi thu 5.685.000 ₫').getAttribute('aria-disabled')).toBe('true')
-    const lyDoInput = ngan()!.querySelector<HTMLInputElement>('input[aria-label="Lý do ghi tay chuyển khoản"]')!
-    await nhap(lyDoInput, 'ngan')
-    expect(nutNgan('Ghi thu 5.685.000 ₫').getAttribute('aria-disabled')).toBe('true')
-    await nhap(lyDoInput, 'Khách chuyển thẳng cho chủ nhà')
-    expect(nutNgan('Ghi thu 5.685.000 ₫').getAttribute('aria-disabled')).toBeNull()
+    expect(ngan()!.querySelector('[data-thu-chua-bat-payos]')!.textContent).toContain('Tổ chức chưa bật thanh toán tự động (payOS)')
+    expect(ngan()!.querySelector('input[inputmode="numeric"], input[type="date"], [data-tao-qr-payos-gop]')).toBeNull()
+    expect(Array.from(ngan()!.querySelectorAll('button')).some((b) => /^Ghi thu/.test(b.textContent ?? ''))).toBe(false)
+    expect(post()).toHaveLength(0)
+  })
+
+  it('thu cọc chỉ bằng QR payOS: POST /coc/payos, không còn form ghi nhận thu cọc; payOS chưa bật thì báo hướng dẫn', async () => {
+    const gocFetch = globalThis.fetch
+    let chuaBat = false
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url === '/api/hop-dong/5/coc/payos') {
+        calls.push({ url, method: init?.method })
+        return chuaBat ? json({ thongBao: 'PAYOS_CHUA_CAU_HINH' }, 409) : json({ id: 78, trangThai: 'CHO', soTien: '4000000.00', qrCode: '000201010212', checkoutUrl: 'https://pay.payos.vn/78', hetHanLuc: new Date(Date.now() + 1_800_000).toISOString(), tenTkNhan: 'NGUYEN VAN A' })
+      }
+      if (url === '/api/payos/yeu-cau/78') return json({ trangThai: 'CHO' })
+      return gocFetch(input, init)
+    }))
+    window.history.replaceState({}, '', '/thu-tien?tab=coc')
+    await act(async () => { root = createRoot(container); root.render(<ThuTien token="t" vaiTro="CHU" />) })
+    await vi.waitFor(() => expect(nutTheoNhan('Thu cọc hợp đồng 5')).not.toBeNull())
+    await bam(nutTheoNhan('Thu cọc hợp đồng 5'))
+    await vi.waitFor(() => expect(container.textContent).toContain('Tiền cọc hợp đồng #5'))
+    expect(container.querySelector('input[aria-label="Số tiền cọc thu"]')).toBeNull()
+    expect(container.textContent).not.toContain('Ghi nhận thu cọc')
+    const qr = () => Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'QR payOS thu cọc')!
+    await bam(qr())
+    await vi.waitFor(() => expect(container.querySelector('[data-qr-payos] img[data-qr]')?.getAttribute('src')).toMatch(/^data:image\/svg\+xml/))
+    expect(post().map((c) => c.url)).toEqual(['/api/hop-dong/5/coc/payos'])
+    chuaBat = true
+    await bam(Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Đóng mã QR')!)
+    await bam(qr())
+    await vi.waitFor(() => expect(container.querySelector('[data-qr-payos-loi]')!.textContent).toContain('Tổ chức chưa bật thanh toán tự động (payOS)'))
   })
 })

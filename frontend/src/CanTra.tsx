@@ -172,7 +172,7 @@ function TraTien({ token, ds, onDaNhan }: { token?: string; ds: ThongTinHoaDonLi
       ) : (
         <section className="nt-khoi" aria-labelledby="can-tra-ck" data-tra-chua-bat-payos>
           <h2 className="nt-h2" id="can-tra-ck">Thanh toán</h2>
-          <p className="nt-phu" role="status">Chủ nhà chưa bật thanh toán online — vui lòng thanh toán trực tiếp cho quản lý.</p>
+          <p className="nt-phu" role="status">Chủ nhà chưa bật thanh toán QR nên hiện chưa thể thanh toán. Vui lòng liên hệ chủ nhà khi cần hỗ trợ.</p>
         </section>
       )}
     </>

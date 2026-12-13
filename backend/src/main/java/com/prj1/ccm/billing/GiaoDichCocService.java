@@ -124,6 +124,22 @@ public class GiaoDichCocService {
         return ThongTinGiaoDichCoc.tao(giaoDich);
     }
 
+    /**
+     * Cọc về qua payOS: ghi một khoản THU_COC không người thu (nguoi_thu_id NULL), như {@code ThanhToanService#ghiNhanTuPayos}.
+     * Ghi đúng số tiền thật đã về (kể cả vượt cọc: tiền thừa nằm trong sổ cọc và được hoàn khi quyết toán).
+     *
+     * @return số cọc còn thiếu sau khoản này (<= 0 là đã đủ)
+     */
+    @Transactional
+    public BigDecimal ghiThuCocTuPayos(Long hopDongId, BigDecimal soTien) {
+        GiaoDichCocRepository.HopDongTrongPhamVi hopDong = giaoDichCocRepository.timHopDongVaKhoa(hopDongId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        LocalDate ngay = LocalDate.now(clock);
+        giaoDichCocRepository.ghi(new GiaoDichCocRepository.GiaoDichCocMoi(hopDongId, LoaiGiaoDichCoc.THU_COC, soTien.setScale(MONEY_SCALE), ngay, null, null,
+                LocalDate.now(clock.withZone(java.time.ZoneId.of("Asia/Ho_Chi_Minh")))));
+        return hopDong.tienCoc().subtract(giaoDichCocRepository.tongThuCoc(hopDongId));
+    }
+
     /** FR-TNT-04, CR-009, and BR-07 expose the agreed deposit, the collected total, and its independent transactions. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public ThongTinTienCoc xem(Long hopDongId, NguoiDung nguoiDung) {

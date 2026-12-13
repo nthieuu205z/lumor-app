@@ -11,6 +11,7 @@ const NGUONG_NGUNG_HOI_MS = 10 * 60_000
 type Props = {
   taoYeuCau: () => Promise<YeuCauPayos>
   layTinhTrang: (id: number) => Promise<TinhTrangYeuCauPayos>
+  thuCoc?: boolean
   /** Gọi một lần khi tiền về (đủ hoặc một phần): nơi gọi tải lại hoá đơn/sổ. */
   onDaNhan?: (t: TinhTrangYeuCauPayos) => void
 }
@@ -19,7 +20,7 @@ const conLaiGiay = (hetHanLuc: string) => Math.max(0, Math.ceil((Date.parse(hetH
 const mmss = (giay: number) => `${String(Math.floor(giay / 60)).padStart(2, '0')}:${String(giay % 60).padStart(2, '0')}`
 
 /** QR payOS của một yêu cầu thanh toán: vẽ tại chỗ (data: SVG, không nới CSP), đếm ngược, hỏi trạng thái mỗi 3 giây. */
-export default function QrPayos({ taoYeuCau, layTinhTrang, onDaNhan }: Props) {
+export default function QrPayos({ taoYeuCau, layTinhTrang, onDaNhan, thuCoc = false }: Props) {
   const [yc, setYc] = useState<YeuCauPayos | null>(null)
   const [qr, setQr] = useState<string | null>(null)
   const [loi, setLoi] = useState<string | null>(null)
@@ -69,7 +70,7 @@ export default function QrPayos({ taoYeuCau, layTinhTrang, onDaNhan }: Props) {
   if (loi) return <div className="nt-qrpayos" data-qr-payos-loi><p className="nt-phu nt-tre" role="alert">{loi}</p><Button variant="secondary" onClick={taoMoi}>Thử lại</Button></div>
   if (!yc || !qr) return <p className="nt-phu" aria-busy="true" data-qr-payos-dang-tao>Đang tạo mã QR…</p>
 
-  if (ketQua?.trangThai === 'DA_NHAN') return <p className="nt-trangthai" role="status" data-qr-payos-xong>Đã nhận {dinhDangTien(ketQua.daNhan)} ₫ — hoá đơn đã thanh toán.</p>
+  if (ketQua?.trangThai === 'DA_NHAN') return <p className="nt-trangthai" role="status" data-qr-payos-xong>Đã nhận {dinhDangTien(ketQua.daNhan)} ₫{thuCoc ? ' tiền cọc — sổ cọc đã cập nhật.' : ' — hoá đơn đã thanh toán.'}</p>
   if (ketQua?.trangThai === 'DA_NHAN_MOT_PHAN') return (
     <div className="nt-qrpayos" data-qr-payos-mot-phan>
       <p className="nt-trangthai" role="status">Đã nhận {dinhDangTien(ketQua.daNhan)} ₫. Còn nợ {dinhDangTien(ketQua.conNo)} ₫.</p>

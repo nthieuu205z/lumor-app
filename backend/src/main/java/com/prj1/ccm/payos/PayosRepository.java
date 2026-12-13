@@ -19,8 +19,13 @@ class PayosRepository {
                    Instant webhookXacNhanLuc) {
     }
 
-    record YeuCau(long id, long orderCode, long toChucId, long hoaDonId, BigDecimal soTien, String paymentLinkId, String qrCode,
-                  String checkoutUrl, String tenTkNhan, String cuoi4TkNhan, String trangThai, Instant hetHanLuc, long nguoiTaoId) {
+    /** {@code hoaDonId} xor {@code hopDongId} (CHECK V73): yêu cầu cọc chỉ có hopDongId. */
+    record YeuCau(long id, long orderCode, long toChucId, Long hoaDonId, BigDecimal soTien, String paymentLinkId, String qrCode,
+                  String checkoutUrl, String tenTkNhan, String cuoi4TkNhan, String trangThai, Instant hetHanLuc, long nguoiTaoId, Long hopDongId) {
+    }
+
+    /** Hợp đồng nhìn từ phía thu cọc: cọc thoả thuận và tổng cọc đã thu (THU_COC). */
+    record HopDongCoc(long id, long toChucId, long toaNhaId, String trangThai, BigDecimal tienCoc, BigDecimal daThu) {
     }
 
     record HoaDon(long id, long toChucId, long toaNhaId, String maHoaDon, String soPhong, String trangThai, BigDecimal tongTien,
@@ -32,7 +37,7 @@ class PayosRepository {
     }
 
     private static final String COT_YEU_CAU = "id, order_code, to_chuc_id, hoa_don_id, so_tien, payment_link_id, chuoi_emv, checkout_url, "
-            + "ten_tk_nhan, cuoi4_tk_nhan, trang_thai, het_han_luc, nguoi_tao_id";
+            + "ten_tk_nhan, cuoi4_tk_nhan, trang_thai, het_han_luc, nguoi_tao_id, hop_dong_id";
     private static final String TU_HOA_DON = """
             SELECT hd.id, hd.to_chuc_id, p.toa_nha_id, hd.ma_hoa_don, p.so_phong, hd.trang_thai, hd.tong_tien, hd.da_thu,
                    hd.hop_dong_id, hd.han_thanh_toan
@@ -56,9 +61,9 @@ class PayosRepository {
             luc(rs, "kiem_tra_luc"), luc(rs, "webhook_xac_nhan_luc"));
 
     private static final RowMapper<YeuCau> YEU_CAU = (rs, i) -> new YeuCau(rs.getLong("id"), rs.getLong("order_code"),
-            rs.getLong("to_chuc_id"), rs.getLong("hoa_don_id"), rs.getBigDecimal("so_tien"), rs.getString("payment_link_id"),
+            rs.getLong("to_chuc_id"), rs.getObject("hoa_don_id", Long.class), rs.getBigDecimal("so_tien"), rs.getString("payment_link_id"),
             rs.getString("chuoi_emv"), rs.getString("checkout_url"), rs.getString("ten_tk_nhan"), rs.getString("cuoi4_tk_nhan"),
-            rs.getString("trang_thai"), luc(rs, "het_han_luc"), rs.getLong("nguoi_tao_id"));
+            rs.getString("trang_thai"), luc(rs, "het_han_luc"), rs.getLong("nguoi_tao_id"), rs.getObject("hop_dong_id", Long.class));
 
     private static final RowMapper<HoaDon> HOA_DON = (rs, i) -> new HoaDon(rs.getLong(1), rs.getLong(2), rs.getLong(3),
             rs.getString(4), rs.getString(5), rs.getString(6), rs.getBigDecimal(7), rs.getBigDecimal(8), rs.getLong(9),
@@ -110,6 +115,30 @@ class PayosRepository {
                 .stream().findFirst();
     }
 
+    /** Hoá đơn quyết toán (không kỳ) của đúng hợp đồng này. */
+    Optional<HoaDon> timHoaDonQuyetToan(long hopDongId, long hoaDonId) {
+        return jdbc.query(TU_HOA_DON + " WHERE hd.id = ? AND hd.hop_dong_id = ? AND hd.ky_id IS NULL", HOA_DON, hoaDonId, hopDongId).stream().findFirst();
+    }
+
+    Optional<HopDongCoc> timHopDongCoc(long hopDongId) {
+        return jdbc.query("""
+                SELECT h.id, t.to_chuc_id, p.toa_nha_id, h.trang_thai, h.tien_coc,
+                       COALESCE((SELECT SUM(g.so_tien) FROM GIAO_DICH_COC g WHERE g.hop_dong_id = h.id AND g.loai = 'THU_COC'), 0)
+                FROM HOP_DONG h JOIN PHONG p ON p.id = h.phong_id JOIN TOA_NHA t ON t.id = p.toa_nha_id WHERE h.id = ?
+                """, (rs, i) -> new HopDongCoc(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getString(4), rs.getBigDecimal(5), rs.getBigDecimal(6)),
+                hopDongId).stream().findFirst();
+    }
+
+    Optional<HopDongCoc> timHopDongCocCuaNguoiThue(long hopDongId, long nguoiThueId) {
+        return jdbc.query("""
+                SELECT h.id, t.to_chuc_id, p.toa_nha_id, h.trang_thai, h.tien_coc,
+                       COALESCE((SELECT SUM(g.so_tien) FROM GIAO_DICH_COC g WHERE g.hop_dong_id = h.id AND g.loai = 'THU_COC'), 0)
+                FROM HOP_DONG h JOIN PHONG p ON p.id = h.phong_id JOIN TOA_NHA t ON t.id = p.toa_nha_id
+                WHERE h.id = ? AND h.nguoi_thue_id = ?
+                """, (rs, i) -> new HopDongCoc(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getString(4), rs.getBigDecimal(5), rs.getBigDecimal(6)),
+                hopDongId, nguoiThueId).stream().findFirst();
+    }
+
     private static String dauHoi(int n) {
         return String.join(",", java.util.Collections.nCopies(n, "?"));
     }
@@ -151,6 +180,14 @@ class PayosRepository {
                 """, YEU_CAU, nguoiTaoId, soTien, tap).stream().findFirst();
     }
 
+    /** Yêu cầu cọc CHO còn hạn, cùng người tạo và số tiền. */
+    Optional<YeuCau> timDungLaiCoc(long hopDongId, long nguoiTaoId, BigDecimal soTien) {
+        return jdbc.query("SELECT " + COT_YEU_CAU + """
+                 FROM YEU_CAU_THANH_TOAN_PAYOS WHERE hop_dong_id = ? AND nguoi_tao_id = ? AND trang_thai = 'CHO' AND so_tien = ?
+                   AND het_han_luc >= now() + interval '2 minutes' ORDER BY id DESC LIMIT 1
+                """, YEU_CAU, hopDongId, nguoiTaoId, soTien).stream().findFirst();
+    }
+
     void themLienKet(long yeuCauId, long toChucId, long hoaDonId, BigDecimal soTienPhanBo) {
         jdbc.update("INSERT INTO YEU_CAU_PAYOS_HOA_DON(yeu_cau_id, to_chuc_id, hoa_don_id, so_tien_phan_bo) VALUES (?, ?, ?, ?)",
                 yeuCauId, toChucId, hoaDonId, soTienPhanBo);
@@ -172,14 +209,14 @@ class PayosRepository {
         return jdbc.queryForObject("SELECT nextval('seq_payos_order_code')", Long.class);
     }
 
-    YeuCau themYeuCau(long orderCode, long toChucId, long hoaDonId, BigDecimal soTien, String paymentLinkId, String qrCode,
+    YeuCau themYeuCau(long orderCode, long toChucId, Long hoaDonId, Long hopDongId, BigDecimal soTien, String paymentLinkId, String qrCode,
                       String checkoutUrl, String tenTk, String cuoi4Tk, Instant hetHan, long nguoiTaoId) {
         return jdbc.queryForObject("""
                 INSERT INTO YEU_CAU_THANH_TOAN_PAYOS(order_code, to_chuc_id, hoa_don_id, so_tien, payment_link_id, chuoi_emv, checkout_url,
-                    ten_tk_nhan, cuoi4_tk_nhan, het_han_luc, nguoi_tao_id, doi_soat_luc)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, now())
+                    ten_tk_nhan, cuoi4_tk_nhan, het_han_luc, nguoi_tao_id, doi_soat_luc, hop_dong_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, now(), ?)
                 RETURNING """ + " " + COT_YEU_CAU, YEU_CAU, orderCode, toChucId, hoaDonId, soTien, paymentLinkId, qrCode, checkoutUrl,
-                tenTk, cuoi4Tk, java.sql.Timestamp.from(hetHan), nguoiTaoId);
+                tenTk, cuoi4Tk, java.sql.Timestamp.from(hetHan), nguoiTaoId, hopDongId);
     }
 
     Optional<YeuCau> timYeuCau(long id) {
@@ -233,5 +270,12 @@ class PayosRepository {
         jdbc.update("INSERT INTO PAYOS_GIAO_DICH(to_chuc_id, ma_giao_dich, yeu_cau_id, order_code, so_tien, thoi_diem_ngan_hang, nguon, "
                 + "ket_qua, thanh_toan_id, du_lieu) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb) ON CONFLICT (to_chuc_id, ma_giao_dich) DO NOTHING",
                 toChucId, ma, yeuCauId, orderCode, soTien, thoiDiem, nguon, ketQua, thanhToanId, duLieuJson);
+    }
+
+    /** Giao dịch tiền cọc đã ghi GIAO_DICH_COC (không có THANH_TOAN). */
+    void themGiaoDichCoc(long toChucId, String ma, long yeuCauId, long orderCode, BigDecimal soTien, String thoiDiem, String nguon, String duLieuJson) {
+        jdbc.update("INSERT INTO PAYOS_GIAO_DICH(to_chuc_id, ma_giao_dich, yeu_cau_id, order_code, so_tien, thoi_diem_ngan_hang, nguon, "
+                + "ket_qua, du_lieu) VALUES (?, ?, ?, ?, ?, ?, ?, 'DA_GHI', ?::jsonb) ON CONFLICT (to_chuc_id, ma_giao_dich) DO NOTHING",
+                toChucId, ma, yeuCauId, orderCode, soTien, thoiDiem, nguon, duLieuJson);
     }
 }

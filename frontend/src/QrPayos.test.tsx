@@ -16,8 +16,8 @@ const tt = (trangThai: TinhTrangYeuCauPayos['trangThai'], x: Partial<TinhTrangYe
 
 let container: HTMLDivElement, root: Root
 const tien = async (ms: number) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms) }) }
-const ve = async (taoYeuCau: () => Promise<YeuCauPayos>, layTinhTrang: (id: number) => Promise<TinhTrangYeuCauPayos>, onDaNhan = vi.fn()) => {
-  await act(async () => root.render(<QrPayos taoYeuCau={taoYeuCau} layTinhTrang={layTinhTrang} onDaNhan={onDaNhan} />))
+const ve = async (taoYeuCau: () => Promise<YeuCauPayos>, layTinhTrang: (id: number) => Promise<TinhTrangYeuCauPayos>, onDaNhan = vi.fn(), thuCoc = false) => {
+  await act(async () => root.render(<QrPayos taoYeuCau={taoYeuCau} layTinhTrang={layTinhTrang} onDaNhan={onDaNhan} thuCoc={thuCoc} />))
   await tien(0)
   return onDaNhan
 }
@@ -60,6 +60,13 @@ describe('QrPayos', () => {
     await tien(30_000)
     expect(hoi).toHaveBeenCalledTimes(n)
     expect(onDaNhan).toHaveBeenCalledTimes(1)
+  })
+
+  it('DA_NHAN của QR cọc báo sổ cọc đã cập nhật, không gọi nhầm là hoá đơn', async () => {
+    const hoi = vi.fn(async () => tt('DA_NHAN', { daNhan: '3250000.00', conNo: '0.00' }))
+    await ve(async () => yeuCau(1800), hoi, vi.fn(), true)
+    await tien(3000)
+    expect(container.querySelector('[data-qr-payos-xong]')!.textContent).toBe('Đã nhận 3.250.000 ₫ tiền cọc — sổ cọc đã cập nhật.')
   })
 
   it('nhận một phần → báo còn nợ và cho tạo QR cho phần còn lại', async () => {

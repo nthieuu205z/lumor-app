@@ -29,13 +29,12 @@ public class ThanhToanService {
             "Hoá đơn đã thanh toán đủ; phần thu thêm sẽ thành số dư. Hãy xác nhận để tiếp tục.";
     private static final String THONG_BAO_HOA_DON_CHUA_PHAT_HANH = "Chỉ hoá đơn đã phát hành mới được ghi nhận thanh toán.";
     private static final String THONG_BAO_HOA_DON_DA_HUY = "Hoá đơn đã huỷ không được ghi nhận thanh toán.";
-    private static final int LY_DO_GHI_TAY_TOI_THIEU = 10;
-    private static final String THONG_BAO_GHI_TAY_CHUYEN_KHOAN_THIEU_LY_DO =
-            "Ghi tay chuyển khoản là ca ngoại lệ (khách chuyển thẳng cho chủ): nhập lý do ít nhất 10 ký tự.";
     private static final String THONG_BAO_CHUYEN_TRANG_THAI_KHONG_HOP_LE = "Không thể cập nhật trạng thái hoá đơn.";
     private static final String THONG_BAO_DOI_UNG_KHONG_HOP_LE = "Yêu cầu bút toán đối ứng không hợp lệ.";
     private static final String THONG_BAO_DOI_UNG_SO_TIEN_LON_HON_KHONG = "Số tiền đối ứng phải lớn hơn 0.";
     private static final String THONG_BAO_DOI_UNG_CUA_DOI_UNG = "Không được lập bút toán đối ứng cho một bút toán đối ứng.";
+    private static final int LY_DO_GHI_TAY_TOI_THIEU = 10;
+    private static final String THONG_BAO_GHI_TAY_CHUYEN_KHOAN_THIEU_LY_DO = "Ghi tay chuyển khoản cần nhập lý do ít nhất 10 ký tự.";
     private static final String THONG_BAO_QUAN_LY_QUA_HAN_DOI_UNG =
             "Đã quá 24 giờ kể từ khi ghi nhận; vui lòng nhờ Chủ sở hữu lập bút toán đối ứng.";
 
@@ -80,6 +79,24 @@ public class ThanhToanService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         return ghiNhanTrenHoaDon(hoaDon, hopLe, nguoiDung.id(), nguoiDung.id(), "GHI_NHAN_THANH_TOAN",
                 hopLe.hinhThuc() == HinhThucThanhToan.CHUYEN_KHOAN ? lyDo : null);
+    }
+
+    /** Preserve authorization and resource lookup before the manual-collection endpoint returns 410. */
+    public void kiemTraQuyenGhiNhanThuTay(Long toaNhaId, Long kyId, Long hoaDonId, NguoiDung nguoiDung) {
+        kiemTraVaiTro(nguoiDung);
+        phanQuyenToaService.layToaNhaNeuNhanVienDuocXem(nguoiDung, toaNhaId);
+        thanhToanRepository.timHoaDon(toaNhaId, kyId, hoaDonId, false)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    /** Preserve authorization and contract/invoice binding before manual settlement collection returns 410. */
+    public void kiemTraQuyenGhiNhanThuTayQuyetToan(Long hopDongId, Long hoaDonId, NguoiDung nguoiDung) {
+        kiemTraVaiTro(nguoiDung);
+        Long toaNhaId = thanhToanRepository.timToaNhaCuaHopDong(hopDongId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        phanQuyenToaService.layToaNhaNeuNhanVienDuocXem(nguoiDung, toaNhaId);
+        thanhToanRepository.timHoaDonQuyetToan(hopDongId, hoaDonId, false)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
     /** Kết quả ghi thu payOS: {@code tuChoi} khác null = không ghi (hoá đơn không còn nhận tiền), giao dịch chờ xử lý tay. */

@@ -189,8 +189,7 @@ class ThanhLyHopDongIntegrationTest {
                         .header("Authorization", "Bearer " + login(3L, "0900000003"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"soTien\": \"" + tongHoaDonKyCuoi.subtract(new BigDecimal("100.00")) + "\", \"hinhThuc\": \"TIEN_MAT\", \"ngayThu\": \"2026-09-07\"}"))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.trangThai").value("DA_THANH_TOAN"));
+                .andExpect(status().isGone());
 
         mockMvc.perform(post(thanhLyUrl(hopDongId))
                         .header("Authorization", "Bearer " + login(3L, "0900000003")))
@@ -220,7 +219,7 @@ class ThanhLyHopDongIntegrationTest {
                         .header("Authorization", "Bearer " + login(3L, "0900000003"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"soTien\":\"1.00\",\"hinhThuc\":\"TIEN_MAT\",\"ngayThu\":\"2026-09-07\"}"))
-                .andExpect(status().isConflict());
+                .andExpect(status().isGone());
     }
 
     @Test

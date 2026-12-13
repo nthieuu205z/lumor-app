@@ -2,6 +2,7 @@ package com.prj1.ccm.payos;
 
 import com.prj1.ccm.billing.ThanhToanService;
 import com.prj1.ccm.dongho.DongHoNghiepVu;
+import com.prj1.ccm.hopdong.HopDongService;
 import com.prj1.ccm.thongbao.ThongBaoService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,16 +38,18 @@ public class PayosXuLyService {
     private final PayosMaHoaKhoa maHoa;
     private final CauHinhPayosService cauHinh;
     private final ThanhToanService thanhToanService;
+    private final HopDongService hopDongService;
     private final ThongBaoService thongBaoService;
     private final ObjectMapper json;
     private final Clock clock;
 
-    PayosXuLyService(PayosRepository repo, PayosMaHoaKhoa maHoa, CauHinhPayosService cauHinh, ThanhToanService thanhToanService,
+    PayosXuLyService(PayosRepository repo, PayosMaHoaKhoa maHoa, CauHinhPayosService cauHinh, ThanhToanService thanhToanService, HopDongService hopDongService,
                      ThongBaoService thongBaoService, ObjectMapper json, Clock clock) {
         this.repo = repo;
         this.maHoa = maHoa;
         this.cauHinh = cauHinh;
         this.thanhToanService = thanhToanService;
+        this.hopDongService = hopDongService;
         this.thongBaoService = thongBaoService;
         this.json = json;
         this.clock = clock;
@@ -97,6 +100,10 @@ public class PayosXuLyService {
         var yc = repo.timYeuCau(yeuCauId).orElse(null);
         if (yc == null || !"CHO".equals(yc.trangThai())) return;
         repo.datTrangThai(yc.id(), "CAN_XU_LY");
+        if (yc.hoaDonId() == null) { // yêu cầu cọc: chưa có thông báo riêng, trạng thái CAN_XU_LY hiện trên màn thu tiền
+            LOG.error("payOS bao da thu {} cho coc hop_dong={} nhung khong tach duoc giao dich (yeu_cau={})", amountPaid, yc.hopDongId(), yc.id());
+            return;
+        }
         var hd = repo.timHoaDon(yc.hoaDonId()).orElseThrow();
         thongBaoService.taoKhiPayosCanXuLy(hd.id(), hd.toaNhaId(), hd.toChucId(),
                 "payOS báo đã nhận %s đ cho hoá đơn %s (phòng %s) nhưng Lumor không tách được giao dịch — xử lý tay."
@@ -120,6 +127,10 @@ public class PayosXuLyService {
             return;
         }
         var y = yc.get();
+        if (y.hopDongId() != null) {
+            ghiCoc(toChucId, y, g, ma, nguon);
+            return;
+        }
         var lienKet = repo.lienKet(y.id()); // cũ nhất trước
         repo.khoaHoaDon(lienKet.stream().map(PayosRepository.LienKet::hoaDonId).toList()); // id tăng dần, cùng thứ tự mọi luồng
         LocalDate ngayThu = LocalDate.now(clock);
@@ -160,6 +171,13 @@ public class PayosXuLyService {
                 ? "Phòng %s đã trả %s đ cho hoá đơn %s qua payOS".formatted(hdDau.soPhong(), tien(daGhi), hdDau.maHoaDon())
                 : "Phòng %s đã trả %s đ cho %d hoá đơn (%s) qua payOS".formatted(hdDau.soPhong(), tien(daGhi), maHdDaGhi.size(), String.join(", ", maHdDaGhi));
         thongBaoService.taoKhiPayosDaNhan(hdDau.id(), hdDau.toaNhaId(), hdDau.toChucId(), noiDung + (thua.signum() > 0 ? " (thừa %s đ, đã thành số dư)".formatted(tien(thua)) : ""));
+    }
+
+    /** Tiền cọc về: GIAO_DICH_COC không người thu; cọc đủ và hợp đồng CHO_KY thì tự DA_COC (xem {@code HopDongService#ghiNhanCocTuPayos}). */
+    private void ghiCoc(long toChucId, PayosRepository.YeuCau y, GiaoDich g, String ma, String nguon) {
+        hopDongService.ghiNhanCocTuPayos(y.hopDongId(), g.amount(), y.nguoiTaoId());
+        repo.themGiaoDichCoc(toChucId, ma, y.id(), g.orderCode(), g.amount(), g.thoiDiem(), nguon, g.duLieu().toString());
+        repo.datTrangThai(y.id(), repo.daNhan(y.id()).compareTo(y.soTien()) >= 0 ? "DA_NHAN" : "DA_NHAN_MOT_PHAN");
     }
 
     private void ghiBoQua(long toChucId, GiaoDich g, String nguon) {

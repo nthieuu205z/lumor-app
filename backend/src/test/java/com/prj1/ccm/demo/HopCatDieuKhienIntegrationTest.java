@@ -197,7 +197,7 @@ class HopCatDieuKhienIntegrationTest {
                 Map.of("soTien", "100000", "hinhThuc", "TIEN_MAT", "ngayThu", ngayThat().plusDays(10).toString()),
                 tokenHieuCu
         );
-        assertThat(ghiThu.getStatusCode().value()).isEqualTo(201);
+        assertThat(ghiThu.getStatusCode().value()).isEqualTo(410);
 
         var kp = postJson(urlDieuKhien("/dieu-khien/api/hop-cat/hop-cat-1/khoi-phuc"), null, null);
         assertThat(kp.getStatusCode().value()).isEqualTo(200);

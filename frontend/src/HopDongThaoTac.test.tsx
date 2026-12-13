@@ -754,6 +754,18 @@ describe('HopDongThaoTac Selection & Embedded Mode P1', () => {
     })
   })
 
+  it('hợp đồng chờ cọc chỉ mở QR payOS, không có thao tác chuyển đã cọc bằng tay', async () => {
+    setupFetchMock()
+
+    await act(async () => {
+      root?.render(<HopDongThaoTac token="test-token" embedded buildingId={1} selectedHopDongId={1} />)
+    })
+
+    await vi.waitFor(() => expect(container?.textContent).toContain('HỢP ĐỒNG #1'))
+    expect(container?.textContent).not.toContain('Chuyển sang đã cọc')
+    expect(Array.from(container!.querySelectorAll('button')).some((button) => button.textContent?.includes('Tạo QR thu cọc'))).toBe(true)
+  })
+
   it('Mở hợp đồng ở tòa nhà khác tòa đầu tiên: giữ đúng tòa và hợp đồng đã chọn', async () => {
     setupFetchMock()
 

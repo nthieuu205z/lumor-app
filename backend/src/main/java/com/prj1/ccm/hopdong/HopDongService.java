@@ -229,6 +229,18 @@ public class HopDongService {
         return chuyenTrangThai(hopDongId, TrangThaiHopDong.CHO_KY, TrangThaiHopDong.DA_COC, nguoiDung, false);
     }
 
+    /** Tiền cọc payOS về: ghi giao dịch cọc; cọc đủ và hợp đồng đang CHO_KY thì tự chuyển DA_COC (thay cho bấm tay nhận cọc). */
+    @Transactional
+    public void ghiNhanCocTuPayos(Long hopDongId, BigDecimal soTien, Long nguoiTaoYeuCauId) {
+        BigDecimal conThieu = giaoDichCocService.ghiThuCocTuPayos(hopDongId, soTien);
+        HopDong hopDong = hopDongRepository.findViewById(hopDongId).orElseThrow().hopDong();
+        if (conThieu.signum() <= 0 && hopDong.trangThai() == TrangThaiHopDong.CHO_KY) {
+            hopDongRepository.updateTrangThai(hopDongId, TrangThaiHopDong.DA_COC);
+            trangThaiPhongService.dongBoTheoPhongId(hopDong.phongId());
+            nhatKyThaoTacRepository.ghi(nguoiTaoYeuCauId, "NHAN_COC_PAYOS", "HOP_DONG:" + hopDongId, "CHO_KY", "DA_COC");
+        }
+    }
+
     @Transactional
     public ThongTinHopDong kichHoat(Long hopDongId, NguoiDung nguoiDung) {
         kiemTraVaiTro(nguoiDung);
@@ -479,7 +491,7 @@ public class HopDongService {
                         giaThue,
                         tienCoc,
                         yeuCau.soNgayBaoTruoc(),
-                        TrangThaiHopDong.CHO_KY
+                        tienCoc.signum() == 0 ? TrangThaiHopDong.DA_COC : TrangThaiHopDong.CHO_KY
                 ),
                 dichVuApDung
         );

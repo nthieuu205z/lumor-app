@@ -82,6 +82,24 @@ const HOP_DONG = [
     dichVuApDung: [],
     quyetToan: null,
   },
+  {
+    id: 5,
+    phongId: 105,
+    soPhong: '105',
+    nguoiThueId: 10,
+    hoTenNguoiThue: 'Người thuê A',
+    ngayBatDau: '2026-09-01',
+    ngayKetThuc: '2027-09-01',
+    giaThue: '3900000.00',
+    tienCoc: '3900000.00',
+    soNgayBaoTruoc: 30,
+    trangThai: 'CHO_KY',
+    tenTrangThai: 'Chờ cọc',
+    sapHetHan: false,
+    soNgayConLai: 262,
+    dichVuApDung: [],
+    quyetToan: null,
+  },
 ]
 
 describe('HopDongNguoiThue', () => {
@@ -116,7 +134,7 @@ describe('HopDongNguoiThue', () => {
 
     expect(container.querySelector('[data-layout-variant="mobile"]')).not.toBeNull()
     expect(container.querySelector('[data-contract-status="far"]')?.textContent).toBe('Còn 114 ngày. Muốn trả phòng, báo trước 30 ngày.')
-    expect(container.querySelectorAll('.btn-primary')).toHaveLength(0)
+    expect(container.querySelectorAll('[data-tenant-deposit-pay]')).toHaveLength(1)
     expect(container.textContent).toContain('Phòng tôi')
     expect(container.querySelector('[data-contract-status="warning"]')?.textContent).toContain('Hợp đồng còn 12 ngày (hết hạn 10/09/2026)')
     expect(container.querySelector('[data-contract-status="expired"]')?.textContent).toContain('Hợp đồng đã hết hạn ngày 01/09/2026')
@@ -137,5 +155,20 @@ describe('HopDongNguoiThue', () => {
     expect(container.textContent).toContain('3.500 ₫')
     expect(container.textContent).toContain('Tiền cọc thoả thuận')
     expect(container.textContent).not.toContain('Hoá đơn')
+  })
+
+  it('hợp đồng đang chờ cọc cho người thuê tạo QR payOS cho chính hợp đồng đó', async () => {
+    await act(async () => root.render(<HopDongNguoiThue token="tenant-token" mobile />))
+    await vi.waitFor(() => expect(container.querySelector('[data-contract-card="5"]')).not.toBeNull())
+    const calls: Array<{ url: string; method?: string; authorization?: string }> = []
+    vi.mocked(globalThis.fetch).mockImplementation(async (input, init) => {
+      const url = String(input)
+      calls.push({ url, method: init?.method, authorization: new Headers(init?.headers).get('Authorization') ?? undefined })
+      if (url === '/api/cong/hop-dong/5/coc/payos') return new Response(JSON.stringify({ id: 7, trangThai: 'CHO', soTien: '3900000.00', qrCode: '000201010212', checkoutUrl: 'https://pay.payos.vn/7', hetHanLuc: new Date(Date.now() + 1_800_000).toISOString() }), { status: 200 })
+      return new Response(JSON.stringify(HOP_DONG), { status: 200 })
+    })
+    await act(async () => Array.from(container.querySelectorAll('button')).find((button) => button.textContent?.includes('Tạo QR nộp cọc'))?.click())
+    await vi.waitFor(() => expect(container.querySelector('[data-qr-payos] img[data-qr]')).not.toBeNull())
+    expect(calls).toContainEqual({ url: '/api/cong/hop-dong/5/coc/payos', method: 'POST', authorization: 'Bearer tenant-token' })
   })
 })

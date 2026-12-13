@@ -31,7 +31,7 @@ export type Service = { id: number; toaNhaId: number; ten: string; cachTinh: str
 export type Occupant = { id: number; nguoiThueId: number; hoTen: string; quanHe: string; tuNgay: string; denNgay: string | null }
 export type Worker = { id: number; hoTen: string; soDienThoai: string }
 
-/** GET /api/cong/thanh-toan: toà của người thuê và tổ chức đã bật payOS chưa (không còn số tài khoản; false = thanh toán trực tiếp cho quản lý). */
+/** GET /api/cong/thanh-toan: toà của người thuê và tổ chức đã bật payOS chưa (không còn số tài khoản; false = chưa thể thu). */
 export type ThongTinThanhToanCong = { toaNhaId: number; tenToaNha: string; payosBat: boolean }
 export const fetchThanhToanCong = (token: string) => managementRequest<ThongTinThanhToanCong>(token, '/api/cong/thanh-toan')
 

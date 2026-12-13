@@ -21,6 +21,7 @@ GET /api/cong/hoa-don-moi-nhat
 GET /api/cong/hoa-don/{hoaDonId}
 GET /api/cong/hop-dong
 GET /api/cong/hop-dong/{hopDongId}
+POST /api/cong/hop-dong/{hopDongId}/coc/payos
 GET /api/cong/thanh-toan
 GET /api/cong/tieu-thu
 GET /api/cong/yeu-cau-sua-chua
@@ -105,6 +106,8 @@ POST /api/hop-dong/{hopDongId}/ho-so/chot
 POST /api/hop-dong/{hopDongId}/ho-so/ghi-nhan-ky
 POST /api/hop-dong/{hopDongId}/ho-so/mo-lai-draft
 POST /api/hop-dong/{hopDongId}/hoa-don-quyet-toan/{hoaDonId}/thanh-toan
+POST /api/hop-dong/{hopDongId}/hoa-don-quyet-toan/{hoaDonId}/payos
+POST /api/hop-dong/{hopDongId}/coc/payos
 POST /api/hop-dong/{hopDongId}/khoan-phat-sinh
 POST /api/hop-dong/{hopDongId}/kich-hoat
 POST /api/hop-dong/{hopDongId}/nguoi-o-cung

@@ -108,10 +108,10 @@ describe('CanTra (khách thuê)', () => {
     expect(container.textContent).not.toMatch(/\b[Kk]ỳ\b/)
   })
 
-  it('payosBat=false → hiện câu hướng dẫn thanh toán trực tiếp cho quản lý, không còn VietQR/số TK/"Tôi đã chuyển khoản"', async () => {
+  it('payosBat=false → báo chưa thể thanh toán khi chưa bật QR, không gợi ý thu tay', async () => {
     const f = gia({ 'GET /api/cong/thanh-toan': TT_TAT })
     await veTra('tat-ca', f)
-    expect(container.querySelector('[data-tra-chua-bat-payos]')?.textContent).toContain('Chủ nhà chưa bật thanh toán online — vui lòng thanh toán trực tiếp cho quản lý')
+    expect(container.querySelector('[data-tra-chua-bat-payos]')?.textContent).toContain('Chủ nhà chưa bật thanh toán QR nên hiện chưa thể thanh toán')
     expect(container.querySelector('img[data-qr], [data-toi-da-chuyen], [data-so-tai-khoan], [data-noi-dung-ck], [data-tra-payos]')).toBeNull()
     expect(f.mock.calls.some(([u]) => String(u).includes('/payos'))).toBe(false)
   })

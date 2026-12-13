@@ -8,7 +8,6 @@ export type LedgerEntry = { id: number; maBienLai: string; soTien: string; hinhT
 export type Ledger = { hoaDonId: number; hopDongId: number; kyId: number | null; toaNhaId: number; giaoDich: LedgerEntry[] }
 export type Deposit = { hopDongId: number; tienCocThoaThuan: string; tongDaThu: string; conLaiChuaThu: string; giaoDich: { id: number; loai: string; soTien: string; ngay: string; maBienLai: string; lyDo: string | null }[] }
 export type Settlement = { hoaDonCuoiId: number; tongHoaDonCuoi: string; daThuCoc: string; congNo: string; khauTru: string; hoanCoc: string; hoaDonQuyetToanId: number | null }
-export type PaymentCommand = { soTien: string; hinhThuc: 'TIEN_MAT' | 'CHUYEN_KHOAN'; ngayThu: string; xacNhanThuThem: boolean; lyDo?: string }
 
 /** FR-INV keeps submitted monetary values as decimal strings. */
 export async function financeRequest<T>(token: string, url: string, method = 'GET', body?: unknown): Promise<T> {
@@ -27,12 +26,8 @@ export const invoiceUrl = ({ toaNhaId, kyId, hoaDonId }: InvoiceScope) => `/api/
 export const bulkInvoice = (token: string, building: number, period: number, action: 'tao-hang-loat' | 'phat-hanh-hang-loat') => financeRequest<BulkResult>(token, `/api/toa-nha/${building}/ky-thanh-toan/${period}/hoa-don/${action}`, 'POST')
 export const invoiceAction = (token: string, scope: InvoiceScope, action: string, body?: unknown) => financeRequest<void>(token, `${invoiceUrl(scope)}/${action}`, 'POST', body)
 export const getLedger = (token: string, invoice: number) => financeRequest<Ledger>(token, `/api/hoa-don/${invoice}/thanh-toan`)
-export const recordPayment = (token: string, ledger: Ledger, command: PaymentCommand) => financeRequest<Payment>(token,
-  ledger.kyId === null ? `/api/hop-dong/${ledger.hopDongId}/hoa-don-quyet-toan/${ledger.hoaDonId}/thanh-toan`
-    : `${invoiceUrl({ toaNhaId: ledger.toaNhaId, kyId: ledger.kyId, hoaDonId: ledger.hoaDonId })}/thanh-toan`, 'POST', command)
 export const counterPayment = (token: string, id: number, soTien: string, lyDo: string) => financeRequest<Payment>(token, `/api/thanh-toan/${id}/doi-ung`, 'POST', { soTien, lyDo })
 export const getDeposit = (token: string, contract: number) => financeRequest<Deposit>(token, `/api/hop-dong/${contract}/giao-dich-coc`)
-export const collectDeposit = (token: string, contract: number, soTien: string, ngay: string, lyDo: string) => financeRequest(token, `/api/hop-dong/${contract}/giao-dich-coc`, 'POST', { soTien, ngay, lyDo })
 
 /** FR-RPT-04 and PDF downloads send the existing authorization token before creating a local download. */
 export async function downloadFinanceFile(token: string, url: string, filename: string): Promise<void> {
