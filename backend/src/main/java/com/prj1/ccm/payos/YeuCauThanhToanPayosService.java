@@ -1,11 +1,13 @@
 package com.prj1.ccm.payos;
 
+import com.prj1.ccm.dongho.DongHoNghiepVu;
 import com.prj1.ccm.hopdong.HopDongService;
 import com.prj1.ccm.nguoidung.NguoiDung;
 import com.prj1.ccm.nguoidung.VaiTro;
 import com.prj1.ccm.toanha.PhanQuyenToaService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -15,6 +17,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -37,10 +40,13 @@ public class YeuCauThanhToanPayosService {
     private final PhanQuyenToaService phanQuyenToa;
     private final PayosDoiSoatService doiSoat;
     private final HopDongService hopDongService;
+    private final ObjectProvider<PayosGiaLapService> giaLap;
+    private final Clock gioThat;
     private final String publicUrl;
 
     YeuCauThanhToanPayosService(PayosRepository repo, CauHinhPayosService cauHinh, PayosMaHoaKhoa maHoa, PayosClient client,
                                 PhanQuyenToaService phanQuyenToa, PayosDoiSoatService doiSoat, HopDongService hopDongService,
+                                ObjectProvider<PayosGiaLapService> giaLap, Clock clock,
                                 @Value("${app.lien-ket.public-url}") String publicUrl) {
         this.repo = repo;
         this.cauHinh = cauHinh;
@@ -49,12 +55,16 @@ public class YeuCauThanhToanPayosService {
         this.phanQuyenToa = phanQuyenToa;
         this.doiSoat = doiSoat;
         this.hopDongService = hopDongService;
+        this.giaLap = giaLap;
+        this.gioThat = DongHoNghiepVu.gioThat(clock);
         this.publicUrl = publicUrl.endsWith("/") ? publicUrl.substring(0, publicUrl.length() - 1) : publicUrl;
     }
 
     /** payOS bật cho tổ chức = máy chủ có khoá chủ và tổ chức đã lưu khoá. */
     public boolean bat(Long toChucId) {
-        return toChucId != null && maHoa.sanSang() && repo.timCauHinh(toChucId).isPresent();
+        if (toChucId == null) return false;
+        var moPhong = giaLap.getIfAvailable();
+        return moPhong != null ? moPhong.bat(toChucId) : maHoa.sanSang() && repo.timCauHinh(toChucId).isPresent();
     }
 
     /**
@@ -176,7 +186,7 @@ public class YeuCauThanhToanPayosService {
         BigDecimal conThieu = hd.tienCoc().subtract(hd.soDu());
         if (conThieu.signum() <= 0) {
             hopDongService.danhDauDaCocKhongCanThu(hd.id(), nguoiDung.id());
-            return new YeuCauPayosDto(null, "DA_COC", "0.00", null, null, null, null, null, 0);
+            return new YeuCauPayosDto(null, "DA_COC", "0.00", null, null, null, null, null, 0, null, null);
         }
         if (conThieu.stripTrailingZeros().scale() > 0) throw new ResponseStatusException(HttpStatus.CONFLICT, "Số tiền cọc có phần lẻ dưới 1 đồng, vui lòng yêu cầu chủ nhà điều chỉnh hợp đồng.");
         BigDecimal soTien = conThieu.setScale(2);
@@ -187,31 +197,37 @@ public class YeuCauThanhToanPayosService {
     private YeuCauPayosDto phatHanh(long toChucId, Long hoaDonId, Long hopDongId, BigDecimal soTien,
                                     java.util.function.Supplier<java.util.Optional<PayosRepository.YeuCau>> dungLaiYeuCau,
                                     List<PayosRepository.HoaDon> hds, List<BigDecimal> phanBo, NguoiDung nguoiDung, String duongQuayLai) {
-        var ch = repo.timCauHinh(toChucId).filter(c -> maHoa.sanSang())
+        var moPhong = giaLap.getIfAvailable();
+        boolean giaLapDon = moPhong != null && moPhong.bat(toChucId);
+        var ch = giaLapDon ? null : repo.timCauHinh(toChucId).filter(c -> maHoa.sanSang())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, CauHinhPayosService.CHUA_CAU_HINH));
-        var dungLai = dungLaiYeuCau.get();
+        var dungLai = dungLaiYeuCau.get().filter(y -> PayosGiaLapService.laDonGiaLap(y) == giaLapDon);
         if (dungLai.isPresent()) return dto(dungLai.get(), hds.size());
 
         long orderCode = repo.layOrderCodeMoi();
         String moTa = "TT" + orderCode;
         if (moTa.length() > 9) throw new IllegalStateException("Mô tả payOS tối đa 9 ký tự");
         // Giờ thật (không theo đồng hồ nghiệp vụ): hạn QR do payOS đếm bằng giờ thật.
-        Instant hetHan = Instant.now().plus(HAN_QR);
+        Instant hetHan = gioThat.instant().plus(HAN_QR);
         String quayLai = publicUrl + duongQuayLai;
         PayosClient.LinkMoi link;
         try {
-            link = client.taoLink(cauHinh.khoa(ch), orderCode, soTien.longValueExact(), moTa, quayLai, quayLai, hetHan.getEpochSecond());
+            link = giaLapDon ? moPhong.taoLink(orderCode)
+                    : client.taoLink(cauHinh.khoa(ch), orderCode, soTien.longValueExact(), moTa, quayLai, quayLai, hetHan.getEpochSecond());
         } catch (PayosClient.PayosLoi e) {
             LOG.warn("payOS tao link to_chuc={} HTTP {}", toChucId, e.httpStatus());
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Chưa tạo được mã QR payOS. Vui lòng thử lại sau.");
         }
         String soTk = link.accountNumber();
-        var yc = repo.themYeuCau(orderCode, toChucId, hoaDonId, hopDongId, soTien, link.paymentLinkId(), link.qrCode(), link.checkoutUrl(),
-                link.accountName() != null ? link.accountName() : ch.tenTkNhan(),
-                soTk != null && !soTk.isEmpty() ? soTk.substring(Math.max(0, soTk.length() - 4)) : ch.cuoi4TkNhan(),
-                hetHan, nguoiDung.id());
-        for (int i = 0; i < hds.size(); i++) repo.themLienKet(yc.id(), toChucId, hds.get(i).id(), phanBo.get(i));
-        return dto(yc, hds.size());
+        String tenTk = link.accountName() != null || ch == null ? link.accountName() : ch.tenTkNhan();
+        String cuoi4 = soTk != null && !soTk.isEmpty() ? soTk.substring(Math.max(0, soTk.length() - 4)) : ch == null ? null : ch.cuoi4TkNhan();
+        java.util.function.Supplier<YeuCauPayosDto> luu = () -> {
+            var yc = repo.themYeuCau(orderCode, toChucId, hoaDonId, hopDongId, soTien, link.paymentLinkId(), link.qrCode(), link.checkoutUrl(),
+                    tenTk, cuoi4, hetHan, nguoiDung.id());
+            for (int i = 0; i < hds.size(); i++) repo.themLienKet(yc.id(), toChucId, hds.get(i).id(), phanBo.get(i));
+            return dto(yc, hds.size());
+        };
+        return giaLapDon ? moPhong.luuDon(luu) : luu.get();
     }
 
     /** Người tạo, hoặc Chủ / QL có quyền toà của hoá đơn đó; người khác -> 404. Nếu còn CHO và đã lâu chưa hỏi payOS thì hỏi (đối soát lười). */
@@ -229,13 +245,16 @@ public class YeuCauThanhToanPayosService {
                     : repo.timHoaDon(yc.hoaDonId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)).toaNhaId();
             if (nguoiDung.vaiTro() == VaiTro.QUAN_LY) phanQuyenToa.layToaNhaNeuNhanVienDuocXem(nguoiDung, toaNhaId);
         }
-        if ("CHO".equals(yc.trangThai()) && repo.giaoQuyenDoiSoat(yc.id(), GIAY_GIUA_HAI_LAN_HOI)) doiSoat.doiSoatMot(yc.id());
+        boolean moPhong = PayosGiaLapService.laDonGiaLap(yc);
+        if (!moPhong && "CHO".equals(yc.trangThai()) && repo.giaoQuyenDoiSoat(yc.id(), GIAY_GIUA_HAI_LAN_HOI)) doiSoat.doiSoatMot(yc.id());
         var moi = repo.timYeuCau(id).orElseThrow();
+        String trangThaiDon = moPhong && "CHO".equals(moi.trangThai()) && !moi.hetHanLuc().isAfter(gioThat.instant())
+                ? "HET_HAN" : moi.trangThai();
         if (moi.hopDongId() != null) { // cọc: còn nợ = cọc thoả thuận - đã thu, trạng thái = của hợp đồng
             var hd = repo.timHopDongCoc(moi.hopDongId()).orElseThrow();
             BigDecimal conNo = hd.daChuyenCoc() || "DA_THANH_LY".equals(hd.trangThai()) ? BigDecimal.ZERO
                     : hd.tienCoc().subtract(hd.soDu()).max(BigDecimal.ZERO);
-            return new TinhTrangYeuCauPayosDto(moi.trangThai(), moi.soTien().toPlainString(), repo.daNhan(moi.id()).toPlainString(),
+            return new TinhTrangYeuCauPayosDto(trangThaiDon, moi.soTien().toPlainString(), repo.daNhan(moi.id()).toPlainString(),
                     hd.trangThai(), conNo.setScale(2).toPlainString(), moi.hetHanLuc());
         }
         // Nhiều hoá đơn: còn nợ = tổng; trạng thái hoá đơn = của hoá đơn cũ nhất còn nợ (hết nợ thì của hoá đơn cuối).
@@ -247,7 +266,7 @@ public class YeuCauThanhToanPayosService {
             if (trangThaiHd == null || conNo.signum() == 0) trangThaiHd = h.trangThai();
             conNo = conNo.add(no);
         }
-        return new TinhTrangYeuCauPayosDto(moi.trangThai(), moi.soTien().toPlainString(), repo.daNhan(moi.id()).toPlainString(),
+        return new TinhTrangYeuCauPayosDto(trangThaiDon, moi.soTien().toPlainString(), repo.daNhan(moi.id()).toPlainString(),
                 trangThaiHd, conNo.setScale(2).toPlainString(), moi.hetHanLuc());
     }
 
@@ -285,7 +304,8 @@ public class YeuCauThanhToanPayosService {
     }
 
     private static YeuCauPayosDto dto(PayosRepository.YeuCau y, int soHoaDon) {
-        return new YeuCauPayosDto(y.id(), y.trangThai(), y.soTien().toPlainString(), y.qrCode(), y.checkoutUrl(), y.hetHanLuc(),
-                y.tenTkNhan(), y.cuoi4TkNhan(), soHoaDon);
+        boolean moPhong = PayosGiaLapService.laDonGiaLap(y);
+        return new YeuCauPayosDto(y.id(), y.trangThai(), y.soTien().toPlainString(), y.qrCode(), moPhong ? null : y.checkoutUrl(), y.hetHanLuc(),
+                y.tenTkNhan(), y.cuoi4TkNhan(), soHoaDon, moPhong ? true : null, moPhong ? y.orderCode() : null);
     }
 }

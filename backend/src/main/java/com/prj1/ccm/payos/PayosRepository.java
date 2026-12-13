@@ -240,17 +240,21 @@ class PayosRepository {
         jdbc.update("UPDATE YEU_CAU_THANH_TOAN_PAYOS SET trang_thai = ? WHERE id = ?", trangThai, id);
     }
 
-    /** Chuyển yêu cầu CHO của hoá đơn sang HUY; trả (toChucId, orderCode) để gọi payOS huỷ sau commit. */
+    private static final String TRA_DON_HUY = " RETURNING to_chuc_id, order_code, (" + PayosGiaLapService.DAU_GIA_LAP_SQL + ")";
+    private static final RowMapper<long[]> DON_HUY = (rs, i) -> rs.getBoolean(3) ? null : new long[]{rs.getLong(1), rs.getLong(2)};
+
+    /** Chuyển yêu cầu CHO của hoá đơn sang HUY; chỉ trả đơn thật để gọi payOS huỷ sau commit. */
     List<long[]> huyChoCuaHoaDon(long hoaDonId) {
         return jdbc.query("UPDATE YEU_CAU_THANH_TOAN_PAYOS SET trang_thai = 'HUY' WHERE trang_thai = 'CHO' "
-                + "AND id IN (SELECT yeu_cau_id FROM YEU_CAU_PAYOS_HOA_DON WHERE hoa_don_id = ?) RETURNING to_chuc_id, order_code", (rs, i) -> new long[]{rs.getLong(1), rs.getLong(2)}, hoaDonId);
+                + "AND id IN (SELECT yeu_cau_id FROM YEU_CAU_PAYOS_HOA_DON WHERE hoa_don_id = ?)" + TRA_DON_HUY, DON_HUY, hoaDonId)
+                .stream().filter(java.util.Objects::nonNull).toList();
     }
 
     List<long[]> huyChoCuaHopDong(long hopDongId) {
         return jdbc.query("""
                 UPDATE YEU_CAU_THANH_TOAN_PAYOS SET trang_thai = 'HUY'
-                WHERE hop_dong_id = ? AND trang_thai IN ('CHO', 'DA_NHAN_MOT_PHAN') RETURNING to_chuc_id, order_code
-                """, (rs, i) -> new long[]{rs.getLong(1), rs.getLong(2)}, hopDongId);
+                WHERE hop_dong_id = ? AND trang_thai IN ('CHO', 'DA_NHAN_MOT_PHAN')
+                """ + TRA_DON_HUY, DON_HUY, hopDongId).stream().filter(java.util.Objects::nonNull).toList();
     }
 
     void huyChoCuaToChuc(long toChucId) {
@@ -259,6 +263,7 @@ class PayosRepository {
 
     List<Long> canDoiSoat(int phutChuaHoi) {
         return jdbc.queryForList("SELECT id FROM YEU_CAU_THANH_TOAN_PAYOS WHERE trang_thai = 'CHO' AND tao_luc > now() - interval '24 hours' "
+                + "AND NOT (" + PayosGiaLapService.DAU_GIA_LAP_SQL + ") "
                 + "AND (doi_soat_luc IS NULL OR doi_soat_luc < now() - make_interval(mins => ?)) ORDER BY id", Long.class, phutChuaHoi);
     }
 

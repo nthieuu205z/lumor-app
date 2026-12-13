@@ -1,6 +1,8 @@
 package com.prj1.ccm.demo;
 
 import com.prj1.ccm.dongho.DongHoNghiepVu;
+import com.prj1.ccm.payos.PayosClient;
+import com.prj1.ccm.payos.PayosDoiSoatService;
 import com.prj1.ccm.support.TestPostgres;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
@@ -14,6 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.web.client.RestClient;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -28,12 +31,16 @@ import java.time.LocalDate;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @Testcontainers
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
                 "lumor.demo.bat=true",
+                "lumor.demo.thanh-toan-gia-lap=true",
+                "app.payos.master-key=",
+                "app.payos.base-url=http://127.0.0.1:1",
                 "lumor.demo.nap-luc-khoi-dong=true",
                 "lumor.demo.ten-hop-cat=Hiếu,Đức",
                 "lumor.demo.mat-khau=MatKhauHopCatTest2026!",
@@ -67,6 +74,8 @@ class HopCatDieuKhienIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper json;
     @Autowired DongHoNghiepVu dongHo;
+    @Autowired PayosDoiSoatService doiSoat;
+    @MockitoBean PayosClient provider;
 
     private final RestClient http = RestClient.create();
 
@@ -97,6 +106,72 @@ class HopCatDieuKhienIntegrationTest {
         var res = postJson(urlApp("/api/auth/login"), Map.of("soDienThoai", sdt, "matKhau", "MatKhauHopCatTest2026!"), null);
         assertThat(res.getStatusCode().value()).isEqualTo(200);
         return json.readTree(res.getBody()).path("token").asText();
+    }
+
+    @Test
+    @Order(10)
+    void giaLapQuaCongRieng_ghiHoaDonVaBienLaiMotLan_roiKhoiPhuc() throws Exception {
+        var hd = jdbc.queryForMap("""
+                SELECT hd.id, hd.to_chuc_id, tk.so_dien_thoai, hd.tong_tien - hd.da_thu AS con_no
+                FROM hoa_don hd JOIN to_chuc tc ON tc.id = hd.to_chuc_id
+                JOIN hop_dong h ON h.id = hd.hop_dong_id JOIN nguoi_dung nd ON nd.nguoi_thue_id = h.nguoi_thue_id
+                JOIN tai_khoan tk ON tk.id = nd.tai_khoan_id
+                WHERE tc.ma = 'hop-cat-1' AND hd.trang_thai = 'DA_PHAT_HANH' AND hd.tong_tien > hd.da_thu
+                  AND nd.vai_tro = 'NGUOI_THUE' ORDER BY hd.id LIMIT 1
+                """);
+        long hoaDonId = ((Number) hd.get("id")).longValue();
+        String token = dangNhap((String) hd.get("so_dien_thoai"));
+        String path = "/dieu-khien/api/hop-cat/hop-cat-1/thanh-toan-gia-lap";
+        String path2 = path.replace("hop-cat-1", "hop-cat-2");
+        var res = postJson(urlApp("/api/cong/hoa-don/" + hoaDonId + "/payos"), null, token);
+        assertThat(res.getStatusCode().value()).isEqualTo(200);
+        var yc = json.readTree(res.getBody());
+        assertThat(yc.path("giaLap").asBoolean()).isTrue();
+        long code = yc.path("orderCode").asLong();
+        long id = yc.path("id").asLong();
+        assertThat(yc.path("qrCode").asText()).isEqualTo("LUMOR-DEMO:" + code);
+        assertThat(yc.path("checkoutUrl").isNull()).isTrue();
+        assertThat(yc.path("soTien").asText()).isEqualTo(hd.get("con_no").toString());
+        String status = "/api/payos/yeu-cau/" + id;
+        assertThat(json.readTree(get(urlApp(status), token).getBody()).path("trangThai").asText()).isEqualTo("CHO");
+        jdbc.update("UPDATE yeu_cau_thanh_toan_payos SET doi_soat_luc = NULL WHERE id = ?", id);
+        assertThat(doiSoat.doiSoatDenHan()).isZero();
+        assertThat(get(urlApp(path), null).getStatusCode().value()).isEqualTo(404);
+        var publicPost = http.post().uri(urlApp(path + "/" + code)).header("X-Dieu-Khien", "1")
+                .header("Forwarded", "host=localhost:" + CONG_DIEU_KHIEN)
+                .header("X-Forwarded-Port", Integer.toString(CONG_DIEU_KHIEN))
+                .exchange((req, resp) -> resp.getStatusCode().value());
+        assertThat(publicPost).isEqualTo(404);
+        int thieuHeader = http.post().uri(urlDieuKhien(path + "/" + code)).exchange((req, resp) -> resp.getStatusCode().value());
+        assertThat(thieuHeader).isEqualTo(403);
+        assertThat(postJson(urlDieuKhien(path2 + "/" + code), null, null).getStatusCode().value()).isEqualTo(404);
+        assertThat(get(urlDieuKhien(path.replace("hop-cat-1", "hop-cat-1-extra")), null).getStatusCode().value()).isEqualTo(404);
+        assertThat(json.readTree(get(urlDieuKhien(path2), null).getBody())).isEmpty();
+        var listed = json.readTree(get(urlDieuKhien(path), null).getBody()).get(0);
+        assertThat(listed.path("orderCode").asLong()).isEqualTo(code);
+        assertThat(listed.path("soTien").asText()).isEqualTo(yc.path("soTien").asText());
+        assertThat(listed.path("phamVi").asText()).isNotBlank();
+
+        for (int lan = 0; lan < 2; lan++) {
+            var xacNhan = postJson(urlDieuKhien(path + "/" + code), Map.of("soTien", 1), null);
+            assertThat(xacNhan.getStatusCode().value()).isEqualTo(200);
+            assertThat(json.readTree(xacNhan.getBody()).path("trangThai").asText()).isEqualTo("DA_NHAN");
+        }
+        var kq = json.readTree(get(urlApp(status), token).getBody());
+        assertThat(kq.path("trangThai").asText()).isEqualTo("DA_NHAN");
+        assertThat(kq.path("daNhan").asText()).isEqualTo(yc.path("soTien").asText());
+        assertThat(kq.path("conNo").asText()).isEqualTo("0.00");
+        assertThat(jdbc.queryForObject("SELECT trang_thai FROM hoa_don WHERE id = ?", String.class, hoaDonId)).isEqualTo("DA_THANH_TOAN");
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM payos_giao_dich gd JOIN thanh_toan tt ON tt.id = gd.thanh_toan_id
+                WHERE gd.yeu_cau_id = ? AND tt.hoa_don_id = ? AND tt.so_tien = gd.so_tien AND tt.ma_bien_lai <> ''
+                """, Long.class, id, hoaDonId)).isEqualTo(1L);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM payos_giao_dich WHERE yeu_cau_id = ?", Long.class, id)).isEqualTo(1L);
+        assertThat(postJson(urlDieuKhien("/dieu-khien/api/hop-cat/hop-cat-1/khoi-phuc"), null, null).getStatusCode().value()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM payos_giao_dich WHERE order_code = ?", Long.class, code)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM yeu_cau_thanh_toan_payos WHERE id = ?", Long.class, id)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM thanh_toan WHERE hoa_don_id = ?", Long.class, hoaDonId)).isZero();
+        verifyNoInteractions(provider);
     }
 
     private LocalDate ngayThat() {

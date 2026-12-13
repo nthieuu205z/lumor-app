@@ -94,11 +94,18 @@ public class PayosXuLyService {
         ghi(toChucId, g, "DOI_SOAT");
     }
 
+    /** Chỉ gọi trong transaction của simulator sau khi đã khoá và kiểm tra đơn. */
+    void ghiGiaLap(PayosRepository.YeuCau y) {
+        // V69 chỉ có hai nguồn; đánh dấu rõ provenance nội bộ trong reference và JSON.
+        ghi(y.toChucId(), new GiaoDich(y.orderCode(), y.paymentLinkId(), y.soTien(), PayosGiaLapService.dau(y.orderCode()),
+                null, json.createObjectNode().put("giaLap", true)), "DOI_SOAT", true);
+    }
+
     /** payOS báo đã thu tiền nhưng không tách được giao dịch: không im lặng, chuyển CẦN XỬ LÝ và báo Chủ/QL. */
     @Transactional
     public void canXuLyKhongTachDuoc(long yeuCauId, BigDecimal amountPaid) {
         var yc = repo.timYeuCau(yeuCauId).orElse(null);
-        if (yc == null || !"CHO".equals(yc.trangThai())) return;
+        if (yc == null || PayosGiaLapService.laDonGiaLap(yc) || !"CHO".equals(yc.trangThai())) return;
         repo.datTrangThai(yc.id(), "CAN_XU_LY");
         if (yc.hoaDonId() == null) { // yêu cầu cọc: chưa có thông báo riêng, trạng thái CAN_XU_LY hiện trên màn thu tiền
             LOG.error("payOS bao da thu {} cho coc hop_dong={} nhung khong tach duoc giao dich (yeu_cau={})", amountPaid, yc.hopDongId(), yc.id());
@@ -111,16 +118,21 @@ public class PayosXuLyService {
     }
 
     private void ghi(long toChucId, GiaoDich g, String nguon) {
+        ghi(toChucId, g, nguon, false);
+    }
+
+    private void ghi(long toChucId, GiaoDich g, String nguon, boolean giaLap) {
         // Webhook không đi qua AuthInterceptor: tự đặt tổ chức để ngày thu và trạng thái hoá đơn theo đồng hồ nghiệp vụ của tổ chức.
         DongHoNghiepVu.trongToChuc(toChucId, () -> {
-            ghiTrongDongHo(toChucId, g, nguon);
+            ghiTrongDongHo(toChucId, g, nguon, giaLap);
             return null;
         });
     }
 
-    private void ghiTrongDongHo(long toChucId, GiaoDich g, String nguon) {
+    private void ghiTrongDongHo(long toChucId, GiaoDich g, String nguon, boolean giaLap) {
         String ma = g.reference() == null || g.reference().isBlank() ? bam(g.orderCode() + "|" + g.amount().toPlainString() + "|" + g.thoiDiem()) : g.reference();
         var yc = repo.khoaYeuCau(toChucId, g.orderCode()).filter(y -> y.paymentLinkId().equals(g.paymentLinkId()));
+        if (yc.isPresent() && PayosGiaLapService.laDonGiaLap(yc.get()) != giaLap) return;
         if (repo.daCoGiaoDich(toChucId, ma)) return; // idempotent: payOS gửi lặp / webhook và đối soát cùng giao dịch
         if (yc.isEmpty()) { // webhook mẫu của confirm-webhook, hoặc orderCode của tổ chức khác
             repo.themGiaoDich(toChucId, ma, null, g.orderCode(), g.amount(), g.thoiDiem(), nguon, "BO_QUA", null, g.duLieu().toString());
