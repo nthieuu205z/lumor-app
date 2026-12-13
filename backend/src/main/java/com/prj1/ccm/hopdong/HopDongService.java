@@ -163,12 +163,16 @@ public class HopDongService {
                 phanQuyenToaService, trangThaiPhongService, null, null, null, null, clock);
     }
 
+    /** Hợp đồng cọc 0 khởi tạo ở DA_COC; không ghi giao dịch thu. */
     @Transactional
     public ThongTinHopDong tao(YeuCauHopDong yeuCau, NguoiDung nguoiDung) {
         kiemTraVaiTro(nguoiDung);
         HopDongDaChuanHoa hopDongDaChuanHoa = chuanHoa(yeuCau, nguoiDung);
         try {
             Long hopDongId = hopDongRepository.insert(hopDongDaChuanHoa.hopDong());
+            if (hopDongDaChuanHoa.hopDong().tienCoc().signum() == 0) {
+                nhatKyThaoTacRepository.ghi(nguoiDung.id(), "TAO_HOP_DONG_KHONG_COC", "HOP_DONG:" + hopDongId, null, "DA_COC;tienCoc=0.00");
+            }
             hopDongRepository.insertDichVuApDung(
                     hopDongDaChuanHoa.dichVuApDung().stream()
                             .map(item -> new HopDongDichVu(hopDongId, item.dichVuId(), item.donGiaApDung()))

@@ -224,6 +224,8 @@ class HopDongIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.tienCoc").value("0.00"))
                 .andExpect(jsonPath("$.trangThai").value("DA_COC"));
+
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM NHAT_KY_THAO_TAC WHERE hanh_dong = 'TAO_HOP_DONG_KHONG_COC'", Integer.class)).isEqualTo(1);
     }
 
     @Test
