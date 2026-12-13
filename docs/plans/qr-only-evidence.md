@@ -32,6 +32,8 @@ Kết quả: build image backend/frontend thành công; cả 3 container `lumor-
 
 ## Điểm lệch / giới hạn
 
+- Review #5 — hoãn theo quyết định đã chốt: seeder demo vẫn gọi service ghi thu trực tiếp để dựng dữ liệu mẫu, không đi qua HTTP. Không mở lại đường thu tay cho người dùng; chuyển seeder sang payOS ở vòng sau.
+
 - Quyết định sản phẩm được ưu tiên khi khác hành vi cũ: endpoint thu tay hoá đơn/cọc bị chặn HTTP 410 sau kiểm tra quyền/phạm vi; `TIEN_MAT` vẫn giữ để đọc lịch sử; dữ liệu cũ không bị xoá. Cọc payOS dùng bảng `GIAO_DICH_COC`, `nguoi_thu_id = NULL` để đánh dấu giao dịch từ webhook.
 - “Chạy thật” ở đây là stack demo local + webhook payOS giả có chữ ký được kiểm trong Testcontainers. Chưa thử tạo giao dịch với tài khoản payOS thật, không deploy, không SSH, không tác động production.
 - `/actuator/health` không mở trên port local; dùng trạng thái healthcheck của Compose và HTTP 200 ở frontend làm smoke check.
