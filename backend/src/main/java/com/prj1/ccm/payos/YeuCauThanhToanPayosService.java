@@ -214,7 +214,7 @@ public class YeuCauThanhToanPayosService {
         return dto(yc, hds.size());
     }
 
-    /** Người tạo, hoặc Chủ / QL có quyền toà của hoá đơn đó; người khác -> 404. Nếu còn CHO và đã lâu chưa hỏi payOS thì hỏi (đối soát lười). */
+    /** Khách tạo đơn hoặc đứng tên hợp đồng cọc; Chủ/QL phải có quyền toà, kể cả khi là người tạo đơn. */
     public TinhTrangYeuCauPayosDto tinhTrang(Long id, NguoiDung nguoiDung) {
         var yc = repo.timYeuCau(id).filter(y -> Objects.equals(y.toChucId(), nguoiDung.toChucId()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
@@ -222,12 +222,13 @@ public class YeuCauThanhToanPayosService {
             if (nguoiDung.nguoiThueId() == null || repo.timHopDongCocCuaNguoiThue(yc.hopDongId(), nguoiDung.nguoiThueId()).isEmpty()) {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND);
             }
-        } else if (yc.nguoiTaoId() != nguoiDung.id()) {
-            if (nguoiDung.vaiTro() != VaiTro.CHU && nguoiDung.vaiTro() != VaiTro.QUAN_LY) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        } else if (nguoiDung.vaiTro() == VaiTro.CHU || nguoiDung.vaiTro() == VaiTro.QUAN_LY) {
             long toaNhaId = yc.hopDongId() != null
                     ? repo.timHopDongCoc(yc.hopDongId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)).toaNhaId()
                     : repo.timHoaDon(yc.hoaDonId()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)).toaNhaId();
-            if (nguoiDung.vaiTro() == VaiTro.QUAN_LY) phanQuyenToa.layToaNhaNeuNhanVienDuocXem(nguoiDung, toaNhaId);
+            phanQuyenToa.layToaNhaNeuNhanVienDuocXem(nguoiDung, toaNhaId);
+        } else if (nguoiDung.vaiTro() != VaiTro.NGUOI_THUE || yc.nguoiTaoId() != nguoiDung.id()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
         if ("CHO".equals(yc.trangThai()) && repo.giaoQuyenDoiSoat(yc.id(), GIAY_GIUA_HAI_LAN_HOI)) doiSoat.doiSoatMot(yc.id());
         var moi = repo.timYeuCau(id).orElseThrow();
@@ -236,19 +237,68 @@ public class YeuCauThanhToanPayosService {
             BigDecimal conNo = hd.daChuyenCoc() || "DA_THANH_LY".equals(hd.trangThai()) ? BigDecimal.ZERO
                     : hd.tienCoc().subtract(hd.soDu()).max(BigDecimal.ZERO);
             return new TinhTrangYeuCauPayosDto(moi.trangThai(), moi.soTien().toPlainString(), repo.daNhan(moi.id()).toPlainString(),
-                    hd.trangThai(), conNo.setScale(2).toPlainString(), moi.hetHanLuc());
+                    hd.trangThai(), conNo.setScale(2).toPlainString(), moi.hetHanLuc(), moi.orderCode(),
+                    repo.lyDoCanXuLy(moi.id()), null, false, List.of(), List.of());
         }
+        var hoaDonThongTin = repo.hoaDonTrongYeuCau(moi.id());
+        var chiTietList = repo.chiTietPhanBo(moi.id());
+        boolean coChiTietXacMinh = !chiTietList.isEmpty();
+        var daGhiTheoHd = new java.util.HashMap<Long, BigDecimal>();
+        var thanhToanTheoHd = new java.util.HashMap<Long, PayosRepository.ChiTietPhanBo>();
+        for (var ct : chiTietList) {
+            if ("DA_GHI".equals(ct.trangThai())) {
+                daGhiTheoHd.merge(ct.hoaDonId(), ct.soTienDaGhi(), BigDecimal::add);
+                thanhToanTheoHd.put(ct.hoaDonId(), ct);
+            }
+        }
+
+
         // Nhiều hoá đơn: còn nợ = tổng; trạng thái hoá đơn = của hoá đơn cũ nhất còn nợ (hết nợ thì của hoá đơn cuối).
         BigDecimal conNo = BigDecimal.ZERO;
         String trangThaiHd = null;
-        for (var l : repo.lienKet(moi.id())) {
-            var h = repo.timHoaDon(l.hoaDonId()).orElseThrow();
+        var hoaDonKetQua = new ArrayList<TinhTrangYeuCauPayosDto.HoaDonKetQua>();
+        for (var h : hoaDonThongTin) {
             BigDecimal no = h.tongTien().subtract(h.daThu()).max(BigDecimal.ZERO);
             if (trangThaiHd == null || conNo.signum() == 0) trangThaiHd = h.trangThai();
             conNo = conNo.add(no);
+            BigDecimal daGhi = coChiTietXacMinh ? daGhiTheoHd.getOrDefault(h.id(), BigDecimal.ZERO) : null;
+            var ct = thanhToanTheoHd.get(h.id());
+            hoaDonKetQua.add(new TinhTrangYeuCauPayosDto.HoaDonKetQua(
+                    h.id(),
+                    h.maHoaDon(),
+                    h.thang(),
+                    h.nam(),
+                    h.trangThai(),
+                    h.soTienDuThu().setScale(2).toPlainString(),
+                    daGhi == null ? null : daGhi.setScale(2).toPlainString(),
+                    no.setScale(2).toPlainString(),
+                    ct == null ? null : ct.thanhToanId(),
+                    ct == null ? null : ct.maBienLai()
+            ));
         }
-        return new TinhTrangYeuCauPayosDto(moi.trangThai(), moi.soTien().toPlainString(), repo.daNhan(moi.id()).toPlainString(),
-                trangThaiHd, conNo.setScale(2).toPlainString(), moi.hetHanLuc());
+
+        List<PayosRepository.BienLaiXacMinh> bienLaiNguon = coChiTietXacMinh
+                ? repo.bienLaiTuChiTiet(moi.id())
+                : (hoaDonThongTin.size() == 1 ? repo.bienLaiDonCuMotHoaDon(moi.id()) : List.of());
+        var bienLai = bienLaiNguon.stream()
+                .map(b -> new TinhTrangYeuCauPayosDto.BienLaiNgan(
+                        b.thanhToanId(), b.maBienLai(), b.maHoaDon(), b.soTien().setScale(2).toPlainString()))
+                .toList();
+
+        return new TinhTrangYeuCauPayosDto(
+                moi.trangThai(),
+                moi.soTien().toPlainString(),
+                repo.daNhan(moi.id()).toPlainString(),
+                trangThaiHd,
+                conNo.setScale(2).toPlainString(),
+                moi.hetHanLuc(),
+                moi.orderCode(),
+                repo.lyDoCanXuLy(moi.id()),
+                PayosRepository.tongVaoSoDu(chiTietList),
+                coChiTietXacMinh,
+                hoaDonKetQua,
+                bienLai
+        );
     }
 
     /**

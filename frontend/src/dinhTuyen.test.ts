@@ -112,4 +112,11 @@ describe('nhóm tab', () => {
     for (const v of ['QTHT', 'NGUOI_THUE']) expect(timTuyen(v, '/thanh-toan-tu-dong').loai).toBe('khong-co-quyen')
     expect(timTuyen('THO', '/thanh-toan-tu-dong').loai).toBe('chuyen')
   })
+
+  it('/don-thanh-toan chỉ Chủ và Quản lý mở được; Khách, QTHT, Thợ không', () => {
+    expect(timTuyen('CHU', '/don-thanh-toan')).toMatchObject({ loai: 'trang', khoa: 'don-thanh-toan' })
+    expect(timTuyen('QUAN_LY', '/don-thanh-toan')).toMatchObject({ loai: 'trang', khoa: 'don-thanh-toan' })
+    for (const v of ['QTHT', 'NGUOI_THUE']) expect(timTuyen(v, '/don-thanh-toan').loai).toBe('khong-co-quyen')
+    expect(timTuyen('THO', '/don-thanh-toan').loai).toBe('chuyen')
+  })
 })

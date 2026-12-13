@@ -108,11 +108,40 @@ describe('CanTra (khách thuê)', () => {
     expect(container.textContent).not.toMatch(/\b[Kk]ỳ\b/)
   })
 
+  it('trả đủ đơn gộp: giữ biên lai thật, không còn tiêu đề quét mã hoặc tháng còn nợ', async () => {
+    const f = gia({
+      'GET /api/cong/thanh-toan': TT_BAT,
+      'POST /api/cong/payos/gop': { id: 5, trangThai: 'CHO', soTien: '7580000.00', qrCode: '000201010212', hetHanLuc: new Date(Date.now() + 1_800_000).toISOString() },
+      'GET /api/payos/yeu-cau/5': { trangThai: 'DA_NHAN', orderCode: 123, daNhan: '7580000.00', conNo: '0.00', bienLai: [{ thanhToanId: 8, maBienLai: 'BL-8', soTien: '7580000.00' }] },
+    })
+    await veTra('tat-ca', f)
+    await act(async () => { await new Promise((r) => setTimeout(r, 3100)) })
+    expect(container.querySelector('[data-xem-bien-lai]')?.textContent ?? '').toContain('BL-8')
+    expect(container.textContent).not.toMatch(/Quét mã để trả|tháng còn nợ/)
+  })
+
   it('payosBat=false → báo chưa thể thanh toán khi chưa bật QR, không gợi ý thu tay', async () => {
     const f = gia({ 'GET /api/cong/thanh-toan': TT_TAT })
     await veTra('tat-ca', f)
     expect(container.querySelector('[data-tra-chua-bat-payos]')?.textContent).toContain('Chủ nhà chưa bật thanh toán QR nên hiện chưa thể thanh toán')
     expect(container.querySelector('img[data-qr], [data-toi-da-chuyen], [data-so-tai-khoan], [data-noi-dung-ck], [data-tra-payos]')).toBeNull()
     expect(f.mock.calls.some(([u]) => String(u).includes('/payos'))).toBe(false)
+  })
+
+  it('sau khi trả gộp thiếu, QR tiếp theo chỉ gồm hoá đơn còn nợ', async () => {
+    const yc = { id: 5, trangThai: 'CHO', soTien: '3790000.00', qrCode: '000201010212', hetHanLuc: new Date(Date.now() + 1_800_000).toISOString() }
+    const f = gia({
+      'GET /api/cong/thanh-toan': TT_BAT,
+      'POST /api/cong/payos/gop': yc,
+      'POST /api/cong/hoa-don/31/payos': { ...yc, id: 6, soTien: '1895000.00' },
+      'GET /api/payos/yeu-cau/5': { trangThai: 'DA_NHAN_MOT_PHAN', daNhan: '1895000.00', conNo: '1895000.00', hoaDon: [
+        { hoaDonId: 21, maHoaDon: 'DEMO-9', soTienDaGhi: '1895000.00', conNo: '0.00' },
+        { hoaDonId: 31, maHoaDon: 'DEMO-10', soTienDaGhi: '0.00', conNo: '1895000.00' },
+      ] },
+    })
+    await veTra('tat-ca', f, bonKy.slice(0, 2))
+    await act(async () => { await new Promise((r) => setTimeout(r, 3100)) })
+    await act(async () => container.querySelector<HTMLButtonElement>('[data-qr-payos-mot-phan] button')!.click())
+    expect(f.mock.calls.filter(([, i]) => i?.method === 'POST').map(([u]) => u)).toEqual(['/api/cong/payos/gop', '/api/cong/hoa-don/31/payos'])
   })
 })

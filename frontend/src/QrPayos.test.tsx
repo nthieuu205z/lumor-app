@@ -128,4 +128,47 @@ describe('QrPayos', () => {
     expect(container.querySelector('img[data-qr]')).not.toBeNull()
     await tien(3000); expect(hoi).toHaveBeenCalledTimes(2)
   })
+
+  it('DA_NHAN trả gộp nhiều hoá đơn → hiện mã đơn, các hoá đơn và nút Xem biên lai cho từng phiếu', async () => {
+    const ttGop = tt('DA_NHAN', {
+      daNhan: '7040000.00',
+      conNo: '0.00',
+      orderCode: 100245,
+      coChiTietPhanBoXacMinh: true,
+      hoaDon: [
+        { hoaDonId: 1, maHoaDon: 'HD-103-10', thang: 10, nam: 2026, trangThaiHoaDon: 'DA_THANH_TOAN', soTienYeuCau: '2300000.00', soTienDaGhi: '2300000.00', conNo: '0.00', thanhToanId: 11, maBienLai: 'BL-11' },
+        { hoaDonId: 2, maHoaDon: 'HD-103-11', thang: 11, nam: 2026, trangThaiHoaDon: 'DA_THANH_TOAN', soTienYeuCau: '4740000.00', soTienDaGhi: '4740000.00', conNo: '0.00', thanhToanId: 12, maBienLai: 'BL-12' },
+      ],
+      bienLai: [
+        { thanhToanId: 11, maBienLai: 'BL-11', maHoaDon: 'HD-103-10', soTien: '2300000.00' },
+        { thanhToanId: 12, maBienLai: 'BL-12', maHoaDon: 'HD-103-11', soTien: '4740000.00' },
+      ],
+    })
+    await act(async () => root.render(<QrPayos token="t" taoYeuCau={async () => yeuCau(1800)} layTinhTrang={async () => ttGop} />))
+    await tien(0)
+    await tien(3000)
+    expect(container.querySelector('[data-qr-payos-ma-don]')!.textContent).toContain('#100245')
+    expect(container.querySelector('[data-qr-payos-hoa-don]')!.textContent).toContain('HD-103-10')
+    expect(container.querySelector('[data-qr-payos-hoa-don]')!.textContent).toContain('HD-103-11')
+    const btn = container.querySelector<HTMLButtonElement>('[data-xem-bien-lai]')!
+    expect(btn.textContent).toContain('Xem biên lai (2 phiếu)')
+    await act(async () => { btn.click() })
+    expect(container.querySelector('[data-ds-bien-lai]')!.textContent).toContain('BL-11')
+    expect(container.querySelector('[data-ds-bien-lai]')!.textContent).toContain('BL-12')
+  })
+
+  it('CAN_XU_LY → báo Cần xử lý kèm mã đơn và lý do thật, không bảo chuyển lại', async () => {
+    const ttCanXuLy = tt('CAN_XU_LY', {
+      daNhan: '3300000.00',
+      orderCode: 100242,
+      lyDoCanXuLy: 'Hoá đơn HD-302-12 đã huỷ khi tiền về (3.300.000 đ)',
+    })
+    await ve(async () => yeuCau(1800), async () => ttCanXuLy)
+    await tien(3000)
+    const box = container.querySelector('[data-qr-payos-can-xu-ly]')!
+    expect(box.textContent).toContain('Cần xử lý')
+    expect(box.textContent).toContain('#100242')
+    expect(box.textContent).toContain('không cần chuyển lại')
+    expect(box.textContent).toContain('HD-302-12 đã huỷ')
+  })
 })

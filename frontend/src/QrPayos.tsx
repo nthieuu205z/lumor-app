@@ -3,24 +3,30 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from './design/core/Button'
 import { dinhDangTien } from './design/core/format'
 import { Icon } from './design/core/Icon'
+import { StatusTag } from './design/core/StatusTag'
+import { downloadFinanceFile } from './financeApi'
 import type { KetQuaTaoQrCoc, TinhTrangYeuCauPayos, YeuCauPayos } from './managementApi'
 
 const CHU_KY_HOI_MS = 3000
 const NGUONG_NGUNG_HOI_MS = 10 * 60_000
 
 type Props = {
+  token?: string
   taoYeuCau: () => Promise<KetQuaTaoQrCoc>
   layTinhTrang: (id: number) => Promise<TinhTrangYeuCauPayos>
   thuCoc?: boolean
   /** Gọi một lần khi tiền về (đủ hoặc một phần): nơi gọi tải lại hoá đơn/sổ. */
   onDaNhan?: (t: TinhTrangYeuCauPayos) => void
+  /** Hiện link về Tiền nhà sau khi đã nhận tiền. */
+  veTienNhaHref?: string
+  onVeTienNha?: () => void
 }
 
 const conLaiGiay = (hetHanLuc: string) => Math.max(0, Math.ceil((Date.parse(hetHanLuc) - Date.now()) / 1000))
 const mmss = (giay: number) => `${String(Math.floor(giay / 60)).padStart(2, '0')}:${String(giay % 60).padStart(2, '0')}`
 
-/** QR payOS của một yêu cầu thanh toán: vẽ tại chỗ (data: SVG, không nới CSP), đếm ngược, hỏi trạng thái mỗi 3 giây. */
-export default function QrPayos({ taoYeuCau, layTinhTrang, onDaNhan, thuCoc = false }: Props) {
+/** QR payOS của một yêu cầu thanh toán: vẽ tại chỗ (data: SVG, không nới CSP), đếm ngược, hỏi trạng thái mỗi 3 giây và hiển thị kết quả ngay tại màn QR. */
+export default function QrPayos({ token, taoYeuCau, layTinhTrang, onDaNhan, thuCoc = false, veTienNhaHref, onVeTienNha }: Props) {
   const [yc, setYc] = useState<YeuCauPayos | null>(null)
   const [qr, setQr] = useState<string | null>(null)
   const [loi, setLoi] = useState<string | null>(null)
@@ -29,13 +35,15 @@ export default function QrPayos({ taoYeuCau, layTinhTrang, onDaNhan, thuCoc = fa
   const [giay, setGiay] = useState(0)
   const [ngungHoi, setNgungHoi] = useState(false)
   const [lanTao, setLanTao] = useState(0)
+  const [moDanhSachBienLai, setMoDanhSachBienLai] = useState(false)
+  const [loiBienLai, setLoiBienLai] = useState<string | null>(null)
   const onDaNhanRef = useRef(onDaNhan)
   onDaNhanRef.current = onDaNhan
 
   useEffect(() => {
     let song = true
-    setYc(null); setQr(null); setLoi(null); setKetQua(null); setNgungHoi(false)
     setDaDuCoc(false)
+    setYc(null); setQr(null); setLoi(null); setKetQua(null); setNgungHoi(false); setMoDanhSachBienLai(false); setLoiBienLai(null)
     taoYeuCau().then(async (r) => {
       if (!song) return
       if (r.trangThai === 'DA_COC') {
@@ -74,19 +82,137 @@ export default function QrPayos({ taoYeuCau, layTinhTrang, onDaNhan, thuCoc = fa
   }, [hoi, yc, layTinhTrang])
 
   const taoMoi = useCallback(() => setLanTao((n) => n + 1), [])
+  const taiBienLai = (thanhToanId: number, maBienLai: string) => {
+    if (!token) return
+    setLoiBienLai(null)
+    void downloadFinanceFile(token, `/api/thanh-toan/${thanhToanId}/bien-lai-pdf`, `${maBienLai}.pdf`)
+      .catch((e: unknown) => setLoiBienLai(e instanceof Error ? e.message : 'Chưa tải được biên lai.'))
+  }
 
   if (loi) return <div className="nt-qrpayos" data-qr-payos-loi><p className="nt-phu nt-tre" role="alert">{loi}</p><Button variant="secondary" onClick={taoMoi}>Thử lại</Button></div>
   if (daDuCoc) return <p role="status">Đã đủ cọc, không cần thanh toán thêm.</p>
   if (!yc || !qr) return <p className="nt-phu" aria-busy="true" data-qr-payos-dang-tao>Đang tạo mã QR…</p>
 
-  if (ketQua?.trangThai === 'DA_NHAN') return <p className="nt-trangthai" role="status" data-qr-payos-xong>Đã nhận {dinhDangTien(ketQua.daNhan)} ₫{thuCoc ? ' tiền cọc — sổ cọc đã cập nhật.' : ' — hoá đơn đã thanh toán.'}</p>
-  if (ketQua?.trangThai === 'DA_NHAN_MOT_PHAN') return (
-    <div className="nt-qrpayos" data-qr-payos-mot-phan>
-      <p className="nt-trangthai" role="status">Đã nhận {dinhDangTien(ketQua.daNhan)} ₫. Còn nợ {dinhDangTien(ketQua.conNo)} ₫.</p>
-      <Button variant="secondary" onClick={taoMoi}>Tạo QR cho phần còn lại</Button>
-    </div>
-  )
-  if (ketQua?.trangThai === 'CAN_XU_LY') return <p className="nt-trangthai" role="alert" data-qr-payos-can-xu-ly>Tiền đã về nhưng chưa ghi được vào hoá đơn. Quản lý sẽ xử lý, bạn không cần chuyển lại.</p>
+
+  const hoaDon = ketQua?.hoaDon ?? []
+  const bienLai = ketQua?.bienLai ?? []
+  const tienVaoSoDu = ketQua?.soTienVaoSoDu ?? '0'
+  const soDu = Number(tienVaoSoDu) > 0 ? <p className="nt-phu">Vào số dư: {dinhDangTien(tienVaoSoDu)} ₫</p> : null
+
+  if (ketQua?.trangThai === 'DA_NHAN') {
+    return (
+      <div className="nt-qrpayos" data-qr-payos-ket-qua="DA_NHAN" style={{ display: 'grid', gap: 10, width: '100%', justifyItems: 'stretch', textAlign: 'left', minWidth: 0 }}>
+        <div><StatusTag tone="done">Đã nhận</StatusTag></div>
+        <p className="nt-trangthai" role="status" data-qr-payos-xong>Đã nhận {dinhDangTien(ketQua.daNhan)} ₫{thuCoc ? ' tiền cọc — sổ cọc đã cập nhật.' : Number(ketQua.conNo) > 0 ? '.' : ' — hoá đơn đã thanh toán.'}</p>
+        {soDu}
+        {ketQua.orderCode ? (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--ma-line-200)' }} data-qr-payos-ma-don>
+            <span>Mã đơn</span>
+            <b>#{ketQua.orderCode}</b>
+          </div>
+        ) : null}
+        {hoaDon.length > 0 ? (
+          <div data-qr-payos-hoa-don style={{ display: 'grid' }}>
+            {hoaDon.map((h) => (
+              <div key={h.hoaDonId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: '1px solid var(--ma-line-200)' }}>
+                <span className="nt-dong-trai" style={{ minWidth: 0 }}>
+                  <span className="nt-ten">{h.maHoaDon}{h.thang && h.nam ? ` · ${h.thang}/${h.nam}` : ''}</span>
+                  <span className="nt-phu">{h.trangThaiHoaDon === 'DA_THANH_TOAN' ? 'Đã thanh toán' : `Còn nợ ${dinhDangTien(h.conNo)} ₫`}</span>
+                </span>
+                <span className="nt-tien" style={{ flexShrink: 0 }}>{h.soTienDaGhi != null ? `${dinhDangTien(h.soTienDaGhi)} ₫` : '—'}</span>
+              </div>
+            ))}
+          </div>
+        ) : null}
+        {token && bienLai.length === 1 ? (
+          <Button variant="primary" className="btn-block" data-xem-bien-lai onClick={() => taiBienLai(bienLai[0].thanhToanId, bienLai[0].maBienLai)}>
+            Xem biên lai ({bienLai[0].maBienLai})
+          </Button>
+        ) : token && bienLai.length > 1 ? (
+          <div style={{ display: 'grid', gap: 8 }}>
+            <Button variant="primary" className="btn-block" data-xem-bien-lai onClick={() => setMoDanhSachBienLai((m) => !m)}>
+              {moDanhSachBienLai ? 'Ẩn danh sách biên lai' : `Xem biên lai (${bienLai.length} phiếu)`}
+            </Button>
+            {moDanhSachBienLai ? (
+              <div data-ds-bien-lai style={{ display: 'grid', gap: 6 }}>
+                {bienLai.map((b) => (
+                  <Button key={b.thanhToanId} variant="secondary" size="sm" style={{ whiteSpace: 'normal', height: 'auto', minHeight: 40, textAlign: 'left' }} onClick={() => taiBienLai(b.thanhToanId, b.maBienLai)}>
+                    {b.maBienLai} · {b.maHoaDon} ({dinhDangTien(b.soTien)} ₫)
+                  </Button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+        {loiBienLai ? <p className="nt-phu nt-tre" role="alert">{loiBienLai}</p> : null}
+        {veTienNhaHref ? <a className="btn btn-secondary btn-block" href={veTienNhaHref} onClick={() => onVeTienNha?.()}>Về Tiền nhà</a> : null}
+      </div>
+    )
+  }
+
+  if (ketQua?.trangThai === 'DA_NHAN_MOT_PHAN') {
+    return (
+      <div className="nt-qrpayos" data-qr-payos-mot-phan style={{ display: 'grid', gap: 10, width: '100%', justifyItems: 'stretch', textAlign: 'left', minWidth: 0 }}>
+        <div><StatusTag tone="waiting">Nhận một phần</StatusTag></div>
+        <p className="nt-trangthai" role="status">Đã nhận {dinhDangTien(ketQua.daNhan)} ₫. Còn nợ {dinhDangTien(ketQua.conNo)} ₫.</p>
+        {soDu}
+        {ketQua.orderCode ? (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--ma-line-200)' }} data-qr-payos-ma-don>
+            <span>Mã đơn</span>
+            <b>#{ketQua.orderCode}</b>
+          </div>
+        ) : null}
+        {hoaDon.length > 0 ? (
+          <div data-qr-payos-hoa-don style={{ display: 'grid' }}>
+            {hoaDon.map((h) => (
+              <div key={h.hoaDonId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: '1px solid var(--ma-line-200)' }}>
+                <span className="nt-dong-trai" style={{ minWidth: 0 }}>
+                  <span className="nt-ten">{h.maHoaDon}{h.thang && h.nam ? ` · ${h.thang}/${h.nam}` : ''}</span>
+                  <span className="nt-phu">Còn nợ {dinhDangTien(h.conNo)} ₫</span>
+                </span>
+                <span className="nt-tien" style={{ flexShrink: 0 }}>{h.soTienDaGhi ? `${dinhDangTien(h.soTienDaGhi)} ₫` : '—'}</span>
+              </div>
+            ))}
+          </div>
+        ) : null}
+        {Number(ketQua.conNo) > 0 ? <Button variant="secondary" onClick={taoMoi}>Tạo QR cho phần còn lại</Button> : null}
+        {token && bienLai.length > 0 ? (
+          <div data-ds-bien-lai style={{ display: 'grid', gap: 6 }}>
+            {bienLai.map((b) => (
+              <Button key={b.thanhToanId} variant="text" size="sm" onClick={() => taiBienLai(b.thanhToanId, b.maBienLai)}>
+                Tải biên lai {b.maBienLai}
+              </Button>
+            ))}
+          </div>
+        ) : null}
+        {loiBienLai ? <p className="nt-phu nt-tre" role="alert">{loiBienLai}</p> : null}
+      </div>
+    )
+  }
+
+  if (ketQua?.trangThai === 'CAN_XU_LY') {
+    return (
+      <div className="nt-qrpayos" data-qr-payos-can-xu-ly style={{ display: 'grid', gap: 8, width: '100%', justifyItems: 'stretch', textAlign: 'left', minWidth: 0 }}>
+        <div><StatusTag tone="waiting">Cần xử lý</StatusTag></div>
+        {ketQua.orderCode ? (
+          <div className="nt-dong" data-qr-payos-ma-don>
+            <span>Mã đơn</span>
+            <b>#{ketQua.orderCode}</b>
+          </div>
+        ) : null}
+        <p className="nt-trangthai" role="alert">Tiền đã về nhưng chưa ghi được vào {thuCoc ? 'sổ cọc' : 'hoá đơn'}. Quản lý sẽ xử lý, bạn không cần chuyển lại.</p>
+        {ketQua.lyDoCanXuLy ? <p className="nt-phu">{ketQua.lyDoCanXuLy}</p> : null}
+        {soDu}
+        {token && bienLai.map((b) => (
+          <Button key={b.thanhToanId} variant="text" size="sm" onClick={() => taiBienLai(b.thanhToanId, b.maBienLai)}>
+            Tải biên lai {b.maBienLai}
+          </Button>
+        ))}
+        {loiBienLai ? <p className="nt-phu nt-tre" role="alert">{loiBienLai}</p> : null}
+      </div>
+    )
+  }
+
 
   const hetHan = giay <= 0 || ketQua?.trangThai === 'HET_HAN' || ketQua?.trangThai === 'HUY'
   return (

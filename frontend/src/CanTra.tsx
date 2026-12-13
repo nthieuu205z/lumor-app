@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import './CanTra.css'
 import type { ThongTinHoaDonChiTiet, ThongTinHoaDonLichSu } from './api'
 import { bayGio } from './dongHo'
@@ -33,7 +33,8 @@ function nhanPhamVi(ds: ThongTinHoaDonLichSu[]) {
 }
 
 export default function CanTra({ token, mobile = false, hoaDon, lichSu, tra, taiLai }: Props) {
-  const [daNhan, setDaNhan] = useState<string | null>(null)
+  const [daTraDu, setDaTraDu] = useState<string | null>(null)
+  const hienKetQua = tra !== null && daTraDu === tra
   const chuaTra = lichSu.filter((h) => Number(h.conLai) > 0 && !h.trangThai.includes('HUY'))
   const dangTra = tra === 'tat-ca' ? chuaTra : chuaTra.filter((h) => String(h.hoaDonId) === tra)
   const moi = lichSu[0]
@@ -44,12 +45,11 @@ export default function CanTra({ token, mobile = false, hoaDon, lichSu, tra, tai
     <div className={`invoice-screen invoice-screen--mobile nt${mobile ? '' : ' can-tra-rong'}${dangTraTien ? ' can-tra-tra' : ''}`} data-testid="invoice-detail" data-layout-variant="mobile" data-can-tra role="region" aria-labelledby="can-tra-tieu-de">
       <header className="nt-dau">
         {dangTraTien ? <a className="btn btn-ghost nt-quay" href="/hoa-don-cua-toi">← Quay lại</a> : null}
-        <Tieu mobile={mobile} id="can-tra-tieu-de" className="nt-h1">{dangTraTien ? 'Trả tiền' : `Phòng ${hoaDon.soPhong}`}</Tieu>
-        <div className="nt-phu">{dangTraTien ? (dangTra.length > 1 ? `${dangTra.length} tháng còn nợ` : nhanPhamVi(dangTra)) : toa}</div>
+        <Tieu mobile={mobile} id="can-tra-tieu-de" className="nt-h1">{hienKetQua ? 'Kết quả thanh toán' : dangTraTien ? 'Trả tiền' : `Phòng ${hoaDon.soPhong}`}</Tieu>
+        <div className="nt-phu">{dangTraTien && !hienKetQua ? (dangTra.length > 1 ? `${dangTra.length} tháng còn nợ` : nhanPhamVi(dangTra)) : toa}</div>
       </header>
       <div className="nt-than">
-        {daNhan !== null ? <section className="nt-khoi nt-hero" data-tra-xong><p className="nt-trangthai" role="status">Đã nhận {dinhDangTien(daNhan)} ₫.</p><a className="btn btn-primary btn-block" href="/hoa-don-cua-toi" onClick={() => taiLai?.()}>Về Tiền nhà</a></section>
-          : dangTraTien ? <TraTien token={token} ds={dangTra} onDaNhan={(t) => setDaNhan(t.daNhan)} /> : <TongQuan hoaDon={hoaDon} chuaTra={chuaTra} moi={moi} />}
+        {dangTraTien ? <TraTien key={tra} token={token} ds={dangTra} taiLai={taiLai} hienKetQua={hienKetQua} onTraDu={() => setDaTraDu(tra)} /> : <TongQuan hoaDon={hoaDon} chuaTra={chuaTra} moi={moi} />}
       </div>
     </div>
   )
@@ -131,14 +131,16 @@ function TongQuan({ hoaDon, chuaTra, moi }: { hoaDon: ThongTinHoaDonChiTiet; chu
   )
 }
 
-function TraTien({ token, ds, onDaNhan }: { token?: string; ds: ThongTinHoaDonLichSu[]; onDaNhan: (t: { daNhan: string }) => void }) {
+function TraTien({ token, ds, taiLai, hienKetQua, onTraDu }: { token?: string; ds: ThongTinHoaDonLichSu[]; taiLai?: () => void; hienKetQua: boolean; onTraDu: () => void }) {
   const [tt, setTt] = useState<ThongTinThanhToanCong | null | 'loi'>(null)
   const co = tt && tt !== 'loi' ? tt : null
   const payos = Boolean(co?.payosBat) && Boolean(token)
   const ids = useMemo(() => [...ds].sort((a, b) => a.hanThanhToan.localeCompare(b.hanThanhToan)).map((h) => h.hoaDonId), [ds])
   const idsKey = ids.join(',')
+  const conNoIds = useRef<number[] | null>(null)
   const taoYeuCau = useCallback(() => {
-    const dsId = idsKey.split(',').map(Number)
+    const dsId = conNoIds.current ?? idsKey.split(',').map(Number)
+    if (dsId.length === 0) return Promise.reject(new Error('Không còn hoá đơn cần thanh toán.'))
     return dsId.length > 1 ? taoYeuCauPayosGopCong(token!, dsId) : taoYeuCauPayosCong(token!, dsId[0])
   }, [token, idsKey])
   const layTinhTrang = useCallback((id: number) => fetchYeuCauPayos(token!, id), [token])
@@ -153,16 +155,19 @@ function TraTien({ token, ds, onDaNhan }: { token?: string; ds: ThongTinHoaDonLi
 
   return (
     <>
-      <section className="nt-khoi nt-hero" data-tra-tien>
+      {!hienKetQua && <section className="nt-khoi nt-hero" data-tra-tien>
         <div className="nt-nhan">Số tiền</div>
         <div className="nt-so nt-no" data-tra-so-tien>{dinhDangTien(soTien)} ₫</div>
         <p className="nt-phu">{nhanPhamVi(ds)}</p>
-      </section>
+      </section>}
       {payos ? (
         <section className="nt-khoi" aria-labelledby="can-tra-ck" data-tra-payos>
-          <h2 className="nt-h2" id="can-tra-ck">Quét mã để trả</h2>
-          {ds.length > 1 ? <p className="nt-phu" data-tra-payos-gop>Một mã QR trả gộp {ds.length} tháng; tiền về tự chia từ tháng cũ nhất.</p> : null}
-          <QrPayos taoYeuCau={taoYeuCau} layTinhTrang={layTinhTrang} onDaNhan={onDaNhan} />
+          <h2 className="nt-h2" id="can-tra-ck">{hienKetQua ? 'Thông tin giao dịch' : 'Quét mã để trả'}</h2>
+          {!hienKetQua && ds.length > 1 ? <p className="nt-phu" data-tra-payos-gop>Một mã QR trả gộp {ds.length} tháng; tiền về tự chia từ tháng cũ nhất.</p> : null}
+          <QrPayos token={token} taoYeuCau={taoYeuCau} layTinhTrang={layTinhTrang} onDaNhan={(t) => {
+            if (t.trangThai === 'DA_NHAN') onTraDu()
+            else if (t.hoaDon?.length) conNoIds.current = t.hoaDon.filter((h) => Number(h.conNo) > 0).map((h) => h.hoaDonId)
+          }} veTienNhaHref="/hoa-don-cua-toi" onVeTienNha={taiLai} />
         </section>
       ) : token && tt === null ? (
         <section className="nt-khoi" aria-labelledby="can-tra-ck" data-tra-dang-tai>

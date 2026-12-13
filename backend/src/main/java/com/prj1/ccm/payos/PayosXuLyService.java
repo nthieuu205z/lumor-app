@@ -100,14 +100,15 @@ public class PayosXuLyService {
         var yc = repo.timYeuCau(yeuCauId).orElse(null);
         if (yc == null || !"CHO".equals(yc.trangThai())) return;
         repo.datTrangThai(yc.id(), "CAN_XU_LY");
-        if (yc.hoaDonId() == null) { // yêu cầu cọc: chưa có thông báo riêng, trạng thái CAN_XU_LY hiện trên màn thu tiền
+        if (yc.hoaDonId() == null) {
             LOG.error("payOS bao da thu {} cho coc hop_dong={} nhung khong tach duoc giao dich (yeu_cau={})", amountPaid, yc.hopDongId(), yc.id());
             return;
         }
         var hd = repo.timHoaDon(yc.hoaDonId()).orElseThrow();
-        thongBaoService.taoKhiPayosCanXuLy(hd.id(), hd.toaNhaId(), hd.toChucId(),
-                "payOS báo đã nhận %s đ cho hoá đơn %s (phòng %s) nhưng Lumor không tách được giao dịch — xử lý tay."
-                        .formatted(tien(amountPaid), hd.maHoaDon(), hd.soPhong()));
+        String lyDo = "payOS báo đã nhận %s đ cho hoá đơn %s (phòng %s) nhưng Lumor không tách được giao dịch — xử lý tay."
+                .formatted(tien(amountPaid), hd.maHoaDon(), hd.soPhong());
+        repo.datLyDoCanXuLy(yc.id(), lyDo);
+        thongBaoService.taoKhiPayosCanXuLy(hd.id(), hd.toaNhaId(), hd.toChucId(), lyDo);
     }
 
     private void ghi(long toChucId, GiaoDich g, String nguon) {
@@ -139,6 +140,9 @@ public class PayosXuLyService {
         Long thanhToanDau = null;
         PayosRepository.HoaDon hdDau = null;
         var maHdDaGhi = new ArrayList<String>();
+        var lyDoCanXuLyList = new ArrayList<String>();
+        record ChiTietTam(long hoaDonId, BigDecimal soTienYeuCau, BigDecimal soTienDaGhi, Long thanhToanId, String trangThai, String lyDo) {}
+        var chiTietList = new ArrayList<ChiTietTam>();
         boolean canXuLy = false;
         for (int i = 0; i < lienKet.size() && conLai.signum() > 0; i++) {
             var l = lienKet.get(i);
@@ -152,6 +156,9 @@ public class PayosXuLyService {
             if (ket.tuChoi() != null) {
                 canXuLy = true;
                 String lyDo = ThanhToanService.KetQuaGhiNhanPayos.HOA_DON_DA_HUY.equals(ket.tuChoi()) ? "đã huỷ" : "đã quyết toán";
+                String chiTietLyDo = "Hoá đơn %s %s khi tiền về (%s đ)".formatted(hd.maHoaDon(), lyDo, tien(phan));
+                lyDoCanXuLyList.add(chiTietLyDo);
+                chiTietList.add(new ChiTietTam(l.hoaDonId(), phan, BigDecimal.ZERO, null, ket.tuChoi(), chiTietLyDo));
                 thongBaoService.taoKhiPayosCanXuLy(hd.id(), hd.toaNhaId(), hd.toChucId(),
                         "Tiền đã về nhưng hoá đơn %s (phòng %s) %s: %s đ đang chờ — xử lý tay (mã giao dịch %s)."
                                 .formatted(hd.maHoaDon(), hd.soPhong(), lyDo, tien(phan), ma));
@@ -160,11 +167,21 @@ public class PayosXuLyService {
             var tt = ket.thanhToan();
             if (thanhToanDau == null) { thanhToanDau = tt.thanhToanId(); hdDau = hd; }
             maHdDaGhi.add(hd.maHoaDon());
-            daGhi = daGhi.add(phan);
             BigDecimal daThuSau = new BigDecimal(tt.daThu()), tong = new BigDecimal(tt.tongTien());
-            thua = thua.add(daThuSau.subtract(tong).max(BigDecimal.ZERO).subtract(daThuSau.subtract(phan).subtract(tong).max(BigDecimal.ZERO)));
+            BigDecimal vaoSoDu = daThuSau.subtract(tong).max(BigDecimal.ZERO)
+                    .subtract(daThuSau.subtract(phan).subtract(tong).max(BigDecimal.ZERO));
+            BigDecimal apVaoHoaDon = phan.subtract(vaoSoDu);
+            daGhi = daGhi.add(apVaoHoaDon);
+            thua = thua.add(vaoSoDu);
+            chiTietList.add(new ChiTietTam(l.hoaDonId(), phan, apVaoHoaDon, tt.thanhToanId(), "DA_GHI", null));
         }
-        repo.themGiaoDich(toChucId, ma, y.id(), g.orderCode(), g.amount(), g.thoiDiem(), nguon, thanhToanDau == null ? "CAN_XU_LY" : "DA_GHI", thanhToanDau, g.duLieu().toString());
+        Long giaoDichId = repo.themGiaoDich(toChucId, ma, y.id(), g.orderCode(), g.amount(), g.thoiDiem(), nguon, thanhToanDau == null ? "CAN_XU_LY" : "DA_GHI", thanhToanDau, g.duLieu().toString());
+        for (var ct : chiTietList) {
+            repo.themChiTietPhanBo(y.id(), giaoDichId, ct.hoaDonId(), toChucId, ct.soTienYeuCau(), ct.soTienDaGhi(), ct.thanhToanId(), ct.trangThai(), ct.lyDo());
+        }
+        if (!lyDoCanXuLyList.isEmpty()) {
+            repo.datLyDoCanXuLy(y.id(), String.join("; ", lyDoCanXuLyList));
+        }
         repo.datTrangThai(y.id(), canXuLy ? "CAN_XU_LY" : repo.daNhan(y.id()).compareTo(y.soTien()) >= 0 ? "DA_NHAN" : "DA_NHAN_MOT_PHAN");
         if (hdDau == null) return;
         String noiDung = maHdDaGhi.size() == 1
