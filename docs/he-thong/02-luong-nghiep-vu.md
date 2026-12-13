@@ -256,7 +256,8 @@ Trạng thái yêu cầu (`YEU_CAU_SUA_CHUA.trang_thai`): `MOI_TIEP_NHAN` → `D
 
 | Bước | Ai | API | Ghi chú |
 |---|---|---|---|
-| Báo hỏng | Khách thuê (cũng Chủ/Quản lý tạo hộ) | `POST /api/yeu-cau-sua-chua` (kèm tối đa 5 ảnh) | Khách thuê phải có hợp đồng hiệu lực cho phòng đó, không thì 403; tạo thông báo cho quản lý toà |
+| Báo hỏng | Khách thuê (cũng Chủ/Quản lý tạo hộ) | `POST /api/yeu-cau-sua-chua` (multipart, tối đa 5 ảnh) | Khách thuê phải có hợp đồng hiệu lực cho phòng đó, không thì 403. Không gửi `thoId`: tạo phiếu `MOI_TIEP_NHAN`, báo cho quản lý toà. |
+| Tạo và giao thợ ngay | Chủ/Quản lý có quyền trên toà | Cùng API tạo phiếu, thêm trường multipart `thoId` (danh sách thợ: `GET /api/yeu-cau-sua-chua/tho`) | Trả 201 và phiếu `DA_PHAN_CONG`, ghi tiếp nhận và phân công, báo cho thợ. Khách thuê gửi `thoId`: 403. Chọn thợ không hợp lệ: 400, không tạo phiếu. |
 | Tiếp nhận | Quản lý/Chủ | `POST .../{id}/tiep-nhan` | |
 | Phân công thợ | Quản lý/Chủ | `POST .../{id}/phan-cong {thoId}` | Thợ phải `THO`, đang hoạt động, cùng tổ chức (400 nếu không) |
 | Bắt đầu xử lý | Thợ được giao | `POST .../{id}/bat-dau-xu-ly` | Chỉ thợ được giao |

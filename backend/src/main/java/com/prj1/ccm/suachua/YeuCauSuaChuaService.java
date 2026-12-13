@@ -83,6 +83,9 @@ public class YeuCauSuaChuaService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, THONG_BAO_QUA_NAM_ANH);
         }
         kiemTraYeuCau(yeuCau);
+        if (yeuCau.thoId() != null) {
+            kiemTraVaiTroQuanLy(nguoiDung);
+        }
 
         Phong phong = phongRepository.findById(yeuCau.phongId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
@@ -110,8 +113,6 @@ public class YeuCauSuaChuaService {
                 clock.instant()
         ));
 
-        List<Long> anhIds = anhDinhKemService.taiLenAnhYeuCauSuaChua(yeuCauId, danhSachAnh);
-        dongBoTrangThaiPhong(phong.id());
         nhatKyThaoTacRepository.ghi(
                 nguoiDung.id(),
                 "TAO_YEU_CAU_SUA_CHUA",
@@ -120,10 +121,15 @@ public class YeuCauSuaChuaService {
                 TrangThaiYeuCau.MOI_TIEP_NHAN.name()
         );
 
-        YeuCauSuaChuaRepository.YeuCauSuaChuaView daLuu = yeuCauSuaChuaRepository.findById(yeuCauId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        thongBaoService.taoKhiTaoYeuCau(yeuCauId);
-        return ThongTinYeuCauSuaChua.tu(daLuu, anhIds);
+        if (yeuCau.thoId() != null) {
+            tiepNhan(yeuCauId, nguoiDung);
+            phanCong(yeuCauId, yeuCau.thoId(), nguoiDung);
+        } else {
+            dongBoTrangThaiPhong(phong.id());
+            thongBaoService.taoKhiTaoYeuCau(yeuCauId);
+        }
+        List<Long> anhIds = anhDinhKemService.taiLenAnhYeuCauSuaChua(yeuCauId, danhSachAnh);
+        return ThongTinYeuCauSuaChua.tu(timYeuCau(yeuCauId), anhIds);
     }
 
     /** FR-MNT-03 lists requests inside the buildings visible to the owner or manager. */

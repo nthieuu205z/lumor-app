@@ -37,6 +37,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -211,6 +212,60 @@ class YeuCauSuaChuaIntegrationTest {
                 .andExpect(jsonPath("$.trangThai").value("DA_HUY"));
 
         assertThat(trangThaiPhong(phongId)).isEqualTo("TRONG");
+    }
+
+    @Test
+    void chuVaQuanLyTaoYeuCauKemThoChiCanMotLanGui() throws Exception {
+        Long phongId = themPhong(1L, "9801");
+        String workerToken = login(4L, "0900000004");
+        for (var actor : Map.of(2L, "0900000002", 3L, "0900000003").entrySet()) {
+            String staffToken = login(actor.getKey(), actor.getValue());
+            JsonNode response = objectMapper.readTree(mockMvc.perform(multipart("/api/yeu-cau-sua-chua")
+                            .file(anh("giao-tho.png"))
+                            .param("phongId", phongId.toString())
+                            .param("hangMuc", "Nước")
+                            .param("moTa", "Giao thợ ngay khi ghi sự cố")
+                            .param("mucDo", "THUONG")
+                            .param("thoId", "4")
+                            .header("Authorization", "Bearer " + staffToken))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.trangThai").value("DA_PHAN_CONG"))
+                    .andExpect(jsonPath("$.nguoiTiepNhanId").value(actor.getKey().intValue()))
+                    .andExpect(jsonPath("$.nguoiXuLyId").value(4))
+                    .andExpect(jsonPath("$.anh[0].id").isNumber())
+                    .andReturn().getResponse().getContentAsString());
+            long id = response.path("id").longValue();
+            mockMvc.perform(get("/api/yeu-cau-sua-chua/" + id)
+                            .header("Authorization", "Bearer " + workerToken))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.trangThai").value("DA_PHAN_CONG"));
+            assertThat(jdbcTemplate.queryForObject("""
+                    SELECT count(*) FROM THONG_BAO
+                    WHERE doi_tuong_id = ? AND doi_tuong_loai = 'YEU_CAU_SUA_CHUA' AND nguoi_nhan_id = 4
+                    """, Integer.class, id)).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void khongTaoPhieuNeuNguoiThueTuGiaoThoHoacNhanVienChonSaiVaiTroTho() throws Exception {
+        Long phongId = themPhong(1L, "9802");
+        Long nguoiThueId = themNguoiThue("Người thuê kiểm tra giao thợ", "0907000198");
+        themHopDongHieuLuc(phongId, nguoiThueId);
+        ganTaiKhoanNguoiThue(nguoiThueId);
+        String tenantToken = login(5L, "0900000006");
+        String managerToken = login(3L, "0900000003");
+        mockMvc.perform(multipart("/api/yeu-cau-sua-chua")
+                        .param("phongId", phongId.toString()).param("hangMuc", "Nước")
+                        .param("moTa", "Cần sửa").param("mucDo", "THUONG").param("thoId", "4")
+                        .header("Authorization", "Bearer " + tenantToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(multipart("/api/yeu-cau-sua-chua")
+                        .param("phongId", phongId.toString()).param("hangMuc", "Nước")
+                        .param("moTa", "Cần sửa").param("mucDo", "THUONG").param("thoId", "3")
+                        .header("Authorization", "Bearer " + managerToken))
+                .andExpect(status().isBadRequest());
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM YEU_CAU_SUA_CHUA WHERE phong_id = ?",
+                Integer.class, phongId)).isZero();
     }
 
     @Test

@@ -72,13 +72,14 @@ public class YeuCauSuaChuaController {
             @RequestParam String hangMuc,
             @RequestParam String moTa,
             @RequestParam String mucDo,
+            @RequestParam(required = false) Long thoId,
             @RequestParam(name = "anh", required = false) List<MultipartFile> anh,
             @RequestParam(name = "tep", required = false) List<MultipartFile> tep,
             HttpServletRequest request
     ) {
         return ResponseEntity.status(HttpStatus.CREATED).body(
                 yeuCauSuaChuaService.tao(
-                        new YeuCauTaoSuaChua(phongId, hangMuc, moTa, chuyenMucDo(mucDo)),
+                        new YeuCauTaoSuaChua(phongId, hangMuc, moTa, chuyenMucDo(mucDo), thoId),
                         gopAnh(anh, tep),
                         nguoiDungHienTai(request)
                 )
