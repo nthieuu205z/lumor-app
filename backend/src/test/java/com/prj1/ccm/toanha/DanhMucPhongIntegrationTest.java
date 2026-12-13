@@ -136,6 +136,21 @@ class DanhMucPhongIntegrationTest {
     }
 
     @Test
+    void rejectsRoomCreationForUnassignedBuildingAndReadOnlyRole() throws Exception {
+        String manager = login(3L, "0900000003");
+        String platformAdmin = login(1L, "0900000001");
+        String payload = phongPayload("709", 1, "20.00", 3, "3000000.00", "Studio");
+        mockMvc.perform(post("/api/toa-nha/2/phong").header("Authorization", "Bearer " + manager)
+                        .contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/toa-nha/1/phong").header("Authorization", "Bearer " + platformAdmin)
+                        .contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isForbidden());
+        org.assertj.core.api.Assertions.assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM PHONG WHERE so_phong='709'", Integer.class)).isZero();
+    }
+
+    @Test
     void FR_BLD_02_rejectsNonPositiveCapacity() throws Exception {
         ganToaChoNguoiDung(2L, 1L);
         String ownerToken = login(2L, "0900000002");

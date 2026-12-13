@@ -203,15 +203,16 @@ public class PresentationDemoSeeder implements CommandLineRunner {
                         equipment.name(),equipment.category(),1,"HOAT_DONG_TOT",equipment.value(),"Đã kiểm tra khi bố trí phòng"),manager);
                 if (r==12) { rooms.add(new RoomContract(room,null,null,rent,null,r)); continue; }
                 int person = b*11+r;
-                Long tenant = tenant(person,ref,tienTo);
                 boolean draft=r==10, settlement=r==11;
                 LocalDate start = draft ? ref.plusDays(7) : ref.minusMonths(6).withDayOfMonth(1);
+                Long tenant = tenant(person, ref, tienTo,
+                        r == 1 ? "DA_DANG_KY_TAM_TRU" : r == 2 ? "DA_THONG_BAO_LUU_TRU" : "CHUA_KHAI_BAO", start);
                 LocalDate end = r==9 ? ref.plusDays(12) : ref.plusMonths(6);
                 List<YeuCauHopDongDichVu> selected = services.stream().filter(s -> s.applied()).map(s -> new YeuCauHopDongDichVu(s.id(),s.price())).toList();
                 Long contract = contracts.tao(new YeuCauHopDong(room,tenant,start,end,rent,rent.multiply(BigDecimal.valueOf(2)),30,selected),manager).id();
                 if (!draft) {
                     if (r<=5) {
-                        Long co = tenant(66+b*5+r,ref,tienTo);
+                        Long co = tenant(66+b*5+r, ref, tienTo, r == 1 ? "DA_THONG_BAO_LUU_TRU" : "CHUA_KHAI_BAO", start);
                         occupants.tao(contract,new YeuCauNguoiOCung(co,null,start,null,"NGUOI_O"),manager);
                     }
                     Long handover = r<=6 || settlement ? handover(contract,room,"NHAN_PHONG",start,manager,false) : null;
@@ -374,11 +375,12 @@ public class PresentationDemoSeeder implements CommandLineRunner {
         return assets.lapBienBan(contract,new YeuCauLapBienBan(type,day,"Biên bản mô phỏng phục vụ trình diễn",lines),manager);
     }
 
-    private Long tenant(int n,LocalDate ref,String tienTo) {
-        return id("INSERT INTO NGUOI_THUE(to_chuc_id,ho_ten,ngay_sinh,so_dien_thoai,so_giay_to,que_quan,dia_chi_thuong_tru,dia_chi_lien_he,email) VALUES (?,?,?,?,?,?,?,?,?) RETURNING id",
+    private Long tenant(int n,LocalDate ref,String tienTo,String trangThaiCuTru,LocalDate ngayVaoO) {
+        return id("INSERT INTO NGUOI_THUE(to_chuc_id,ho_ten,ngay_sinh,so_dien_thoai,so_giay_to,que_quan,dia_chi_thuong_tru,dia_chi_lien_he,email,trang_thai_luu_tru,ngay_khai_bao) VALUES (?,?,?,?,?,?,?,?,?,?,?) RETURNING id",
                 toChuc,personName(n),ref.minusYears(22+n%18).withDayOfMonth(10),phone(tienTo,n),"DEMO-PERSON-"+n,
                 new String[]{"Hà Nam","Nam Định","Thanh Hóa","Nghệ An","Đà Nẵng","Đồng Nai"}[n%6],
-                "Địa chỉ thường trú giả lập số "+n,"Địa chỉ liên hệ giả lập số "+n,"cu-dan"+n+"@example.invalid");
+                "Địa chỉ thường trú giả lập số "+n,"Địa chỉ liên hệ giả lập số "+n,"cu-dan"+n+"@example.invalid",
+                trangThaiCuTru,"CHUA_KHAI_BAO".equals(trangThaiCuTru)?null:ngayVaoO);
     }
     private NguoiDung account(String name,String phone,VaiTro role,Long tenant,String hash) {
         Long taiKhoan=id("INSERT INTO TAI_KHOAN(ho_ten,so_dien_thoai,mat_khau_hash,trang_thai) VALUES (?,?,?,'HOAT_DONG') RETURNING id",name,phone,hash);

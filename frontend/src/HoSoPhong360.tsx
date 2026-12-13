@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { fetchChiSoDichVu, fetchHoaDonQuanLy, fetchHopDongQuanLy, fetchKyThanhToan, fetchPhong, type ThongTinGhiChiSo, type ThongTinKyThanhToan, type ThongTinPhong, type ThongTinToaNha, type ThongTinYeuCauSuaChua } from './api'
+import { fetchChiSoDichVu, fetchHoaDonQuanLy, fetchHopDongQuanLy, fetchKyThanhToan, fetchPhong, type ThongTinGhiChiSo, type ThongTinKyThanhToan, type ThongTinNguoiOCungDto, type ThongTinPhong, type ThongTinToaNha, type ThongTinYeuCauSuaChua } from './api'
+import { homNayIso } from './dongHo'
 import { DauTrang } from './design/layout/DauTrang'
 import { KhoiSo } from './design/layout/KhoiSo'
 import { ChanDinh } from './design/layout/ChanDinh'
@@ -64,18 +65,47 @@ function KhoiTaiSan({ token, phongId, soPhong, mobile }: { token: string; phongI
   )
 }
 
-export default function HoSoPhong360({ token, mobile, thamSo }: TrangProps) {
-  const id = Number(thamSo.id)
-  const { buildings } = useBuildings(token)
-  const toaUrl = Number(new URLSearchParams(window.location.search).get('toaNhaId')) || null
-  const ung = toaUrl ? buildings.filter((b) => b.id === toaUrl) : buildings
-  const { du, loi, lai } = useTai(() => taiPhong(token, id, ung), `${token}|${id}|${ung.map((b) => b.id).join(',')}`, ung.length > 0)
+function NguoiTrongPhong({ token, hopDong, ngay }: { token: string; hopDong?: HopDongToa; ngay: string }) {
+  const { du, loi, lai } = useTai(() => managementRequest<ThongTinNguoiOCungDto[]>(token, `/api/hop-dong/${hopDong!.id}/nguoi-o-cung`), `${token}|${hopDong?.id}`, !!hopDong)
+  const nguoiOCung = (du ?? []).filter((n) => n.hopDongId === hopDong?.id && n.nguoiThueId !== hopDong?.nguoiThueId)
+  const dangO = nguoiOCung.filter((n) => n.trangThai === 'DA_DUYET' && n.tuNgay && n.tuNgay <= ngay && (!n.denNgay || n.denNgay >= ngay))
+  const choDuyet = nguoiOCung.filter((n) => n.trangThai === 'CHO_DUYET')
+  return (
+    <section className="card" aria-labelledby="hs-nguoi-o">
+      <div className="blk-h"><h2 id="hs-nguoi-o">Người ở trong phòng</h2></div>
+      {!hopDong ? <p className="t-sm t-2">Chưa có hợp đồng đang hiệu lực trong kỳ ở.</p> : <>
+        <p className="t-sm">Người thuê chính: <a className="hs-hang-link" href={`/nguoi-thue/${hopDong.nguoiThueId}`}>{hopDong.hoTenNguoiThue}</a></p>
+        {loi ? <p className="t-sm" role="status">Chưa tải được danh sách người ở cùng. <button type="button" className="nt-phu-nut" onClick={lai}>Tải lại</button></p>
+          : !du ? <p className="t-sm" role="status">Đang tải người ở cùng…</p>
+            : <>
+                {dangO.length ? <><h3 className="h3">Đang ở · Đã duyệt</h3><ul>{dangO.map((n) => <li key={n.id}>{n.hoTenNguoiThue}</li>)}</ul></> : <p className="t-sm t-2">Không có người ở cùng đã duyệt đang ở.</p>}
+                {choDuyet.length > 0 && <><h3 className="h3">Chờ duyệt</h3><ul>{choDuyet.map((n) => <li key={n.id}>{n.hoTenNguoiThue}</li>)}</ul></>}
+              </>}
+      </>}
+    </section>
+  )
+}
 
-  if (!Number.isSafeInteger(id) || id <= 0) return <EmptyState kind="error" title="Không có phòng này" body="Đường dẫn không đúng. Dữ liệu chưa bị thay đổi." />
+export default function HoSoPhong360(props: TrangProps) {
+  const toaUrl = new URLSearchParams(window.location.search).get('toaNhaId')
+  return <HoSoPhong key={`${props.token}|${props.thamSo.id}|${toaUrl}`} {...props} toaUrl={toaUrl} />
+}
+
+function HoSoPhong({ token, mobile, thamSo, toaUrl }: TrangProps & { toaUrl: string | null }) {
+  const id = Number(thamSo.id)
+  const { buildings, dangTai, error } = useBuildings(token, false, true)
+  const ung = toaUrl === null ? buildings : buildings.filter((b) => String(b.id) === toaUrl)
+  const idHopLe = Number.isSafeInteger(id) && id > 0
+  const { du, loi, lai } = useTai(() => taiPhong(token, id, ung), `${token}|${id}|${ung.map((b) => b.id).join(',')}`, idHopLe && ung.length > 0)
+
+  if (!idHopLe) return <EmptyState kind="error" title="Không có phòng này" body="Đường dẫn không đúng. Dữ liệu chưa bị thay đổi." />
+  if (!dangTai && !ung.length) return <EmptyState kind="error" title={error ? 'Không tải được danh sách toà nhà' : 'Ngoài phạm vi được phép xem phòng'} />
   if (!du) return <section className="hs-khoi"><TrangThaiTai loi={loi} lai={lai} ten="hồ sơ phòng" /></section>
 
   const { phong, toa, hopDong, hoaDon, suCo, ky, chiSo, noTheoTen } = du
   const hienTai = hopDong.find((h) => h.trangThai === 'HIEU_LUC')
+  const ngay = homNayIso()
+  const hopDongDangO = hopDong.find((h) => h.trangThai === 'HIEU_LUC' && h.ngayBatDau <= ngay && h.ngayKetThuc >= ngay)
   const trong = phong.trangThai === 'TRONG'
   const tongNo = hienTai ? noTheoTen.get(hienTai.hoTenNguoiThue) ?? 0 : 0
   // Nút chính theo trạng thái: phòng trống → tạo hợp đồng; có nợ → ghi thu; còn lại không có.
@@ -100,6 +130,7 @@ export default function HoSoPhong360({ token, mobile, thamSo }: TrangProps) {
         { nhan: 'Còn nợ', giaTri: tien(tongNo), tone: tongNo > 0 ? 'no' : 'thuong' },
         { nhan: 'Hợp đồng đến', giaTri: hienTai ? dinhDangNgayIso(hienTai.ngayKetThuc) : '—', phu: hienTai ? `còn ${hienTai.soNgayConLai} ngày` : undefined, anKhiHep: true },
       ]} />
+      <NguoiTrongPhong key={hopDongDangO?.id} token={token} hopDong={hopDongDangO} ngay={ngay} />
       {du.khongTai.length ? <p className="banner banner-info" role="status"><Icon name="info" />Chưa tải được: {du.khongTai.join(', ')}. Phần còn lại vẫn đúng. <button type="button" className="nt-phu-nut" onClick={lai}>Tải lại</button></p> : null}
       <div className="cols">
         <div className="side">

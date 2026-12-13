@@ -103,6 +103,26 @@ class PresentationDemoSeederIntegrationTest {
         for(String table:tables()) report.append(table).append('=').append(count(table)).append('\n');
         Files.writeString(Path.of("build/presentation-demo-verification.txt"),report.toString());
     }
+    @Test void demoBuildingsHaveDistinctResidenceAndInvoiceExamples() {
+        var statuses = jdbc.queryForList("""
+                SELECT DISTINCT n.trang_thai_luu_tru FROM PHONG p
+                JOIN TOA_NHA t ON t.id=p.toa_nha_id JOIN HOP_DONG h ON h.phong_id=p.id
+                JOIN NGUOI_THUE n ON n.id=h.nguoi_thue_id
+                WHERE t.ma_toa='DEMO-P1' AND h.trang_thai='HIEU_LUC'
+                  AND (n.trang_thai_luu_tru='CHUA_KHAI_BAO' AND n.ngay_khai_bao IS NULL
+                    OR n.ngay_khai_bao BETWEEN h.ngay_bat_dau AND CAST(? AS date))
+                """, String.class, REF);
+        assertThat(statuses).containsExactlyInAnyOrder("CHUA_KHAI_BAO", "DA_THONG_BAO_LUU_TRU", "DA_DANG_KY_TAM_TRU");
+        var invoices = jdbc.queryForList("""
+                SELECT DISTINCT CASE WHEN i.da_thu=0 THEN 'unpaid'
+                                     WHEN i.da_thu<i.tong_tien THEN 'partial' ELSE 'paid' END
+                FROM HOA_DON i JOIN HOP_DONG h ON h.id=i.hop_dong_id JOIN PHONG p ON p.id=h.phong_id
+                JOIN TOA_NHA t ON t.id=p.toa_nha_id
+                WHERE t.ma_toa='DEMO-P1' AND i.trang_thai NOT IN ('NHAP','DA_HUY') AND i.tong_tien>0
+                """, String.class);
+        assertThat(invoices).containsExactlyInAnyOrder("paid", "partial", "unpaid");
+    }
+
     @Test void repeatSeedDoesNotChangeCountsOrMoney() {
         Map<String,Long> before=new LinkedHashMap<>();
         for(String table:tables()) before.put(table,count(table));
