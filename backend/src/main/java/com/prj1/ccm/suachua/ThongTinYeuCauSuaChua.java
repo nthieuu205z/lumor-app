@@ -30,7 +30,9 @@ public record ThongTinYeuCauSuaChua(
         BigDecimal chiPhi,
         BenChiuChiPhi benChiuChiPhi,
         Instant taoLuc,
-        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean coTheHuy
+        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean coTheHuy,
+        @JsonInclude(JsonInclude.Include.NON_NULL) YeuCauSuaChuaRepository.LoiMoi loiMoi,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean coTheDoiTho
 ) {
     static ThongTinYeuCauSuaChua tu(YeuCauSuaChuaRepository.YeuCauSuaChuaView view, List<Long> anhIds) {
         YeuCauSuaChua yeuCau = view.yeuCau();
@@ -74,7 +76,9 @@ public record ThongTinYeuCauSuaChua(
                 yeuCau.chiPhi(),
                 yeuCau.benChiuChiPhi(),
                 yeuCau.taoLuc(),
-                coTheHuy
+                coTheHuy,
+                xemThongTinTho ? view.loiMoi() : null,
+                xemThongTinTho ? view.coTheDoiTho() : null
         );
     }
 

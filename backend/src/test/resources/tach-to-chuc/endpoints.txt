@@ -56,6 +56,7 @@ GET /api/thanh-toan/{thanhToanId}/bien-lai-pdf
 GET /api/tho/chung-tu/{id}
 GET /api/tho/cong-viec
 GET /api/tho/cong-viec/{id}
+GET /api/tho/loi-moi-sua-chua
 GET /api/tho/tong-quan
 GET /api/tho/viec-cua-toi
 GET /api/thong-bao
@@ -125,6 +126,7 @@ POST /api/tho/cong-viec/{id}/bao-gia
 POST /api/tho/cong-viec/{id}/bao-gia/{baoGiaId}/gui-duyet
 POST /api/tho/cong-viec/{id}/bao-xong
 POST /api/tho/cong-viec/{id}/khao-sat
+POST /api/tho/cong-viec/{id}/phan-hoi-loi-moi
 POST /api/thong-bao/chung
 POST /api/thong-bao/chung/xem-truoc
 POST /api/thong-bao/{thongBaoThamChieu}/da-doc

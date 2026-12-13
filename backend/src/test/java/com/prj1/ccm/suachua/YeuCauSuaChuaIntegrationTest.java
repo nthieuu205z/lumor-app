@@ -428,20 +428,15 @@ class YeuCauSuaChuaIntegrationTest {
                 .andExpect(jsonPath("$.trangThai").value("DA_TIEP_NHAN"))
                 .andExpect(jsonPath("$.nguoiTiepNhanId").value(3));
 
-        mockMvc.perform(post("/api/yeu-cau-sua-chua/" + yeuCauId + "/phan-cong")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"thoId\":4}")
-                        .header("Authorization", "Bearer " + managerToken))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.trangThai").value("DA_PHAN_CONG"))
-                .andExpect(jsonPath("$.nguoiXuLyId").value(4));
+        String moi = moiTho(yeuCauId, 4L, managerToken);
+        String workerToken = login(4L, "0900000004");
+        phanHoiLoiMoi(yeuCauId, moi, true, workerToken).andExpect(status().isNoContent());
 
         assertThat(jdbcTemplate.queryForMap(
                 "SELECT nguoi_tiep_nhan_id, nguoi_xu_ly_id, tiep_nhan_luc, phan_cong_luc FROM YEU_CAU_SUA_CHUA WHERE id = ?",
                 yeuCauId
         )).containsEntry("nguoi_tiep_nhan_id", 3L).containsEntry("nguoi_xu_ly_id", 4L);
 
-        String workerToken = login(4L, "0900000004");
         mockMvc.perform(get("/api/tho/viec-cua-toi")
                         .header("Authorization", "Bearer " + workerToken))
                 .andExpect(status().isOk())
@@ -535,13 +530,9 @@ class YeuCauSuaChuaIntegrationTest {
         mockMvc.perform(post("/api/yeu-cau-sua-chua/" + yeuCauId + "/tiep-nhan")
                         .header("Authorization", "Bearer " + managerToken))
                 .andExpect(status().isOk());
-        mockMvc.perform(post("/api/yeu-cau-sua-chua/" + yeuCauId + "/phan-cong")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"thoId\":4}")
-                        .header("Authorization", "Bearer " + managerToken))
-                .andExpect(status().isOk());
-
+        String moi = moiTho(yeuCauId, 4L, managerToken);
         String workerToken = login(4L, "0900000004");
+        phanHoiLoiMoi(yeuCauId, moi, true, workerToken).andExpect(status().isNoContent());
         mockMvc.perform(post("/api/yeu-cau-sua-chua/" + yeuCauId + "/bat-dau-xu-ly")
                         .header("Authorization", "Bearer " + workerToken))
                 .andExpect(status().isOk());
@@ -1217,6 +1208,78 @@ class YeuCauSuaChuaIntegrationTest {
                         .header("Authorization", "Bearer " + login(3L, "0900000003")))
                 .andExpect(status().isOk());
         cancelRepair(daTiepNhan, tenant).andExpect(status().isConflict());
+    }
+
+    @Test
+    void loiMoiDoiThoTuChoiVaChiMotLanNhanDongThoi() throws Exception {
+        long phong = themPhong(1L, "901");
+        String ql = login(3L, "0900000003");
+        String tho = login(4L, "0900000004");
+        long thoMoiId = themTho("Thợ mời thay", "0907000117");
+        String thoMoi = login(thoMoiId, "0907000117");
+        long id = taoYeuCauKhongAnh(phong, "Kiểm thử lời mời", ql);
+        mockMvc.perform(post("/api/yeu-cau-sua-chua/" + id + "/tiep-nhan")
+                .header("Authorization", "Bearer " + ql)).andExpect(status().isOk());
+        String moiDau = moiTho(id, 4L, ql);
+        mockMvc.perform(get("/api/tho/loi-moi-sua-chua").header("Authorization", "Bearer " + tho))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].loiMoi.ma").value(moiDau));
+        mockMvc.perform(post("/api/yeu-cau-sua-chua/" + id + "/bat-dau-xu-ly")
+                .header("Authorization", "Bearer " + tho)).andExpect(status().isForbidden());
+        phanHoiLoiMoi(id, moiDau, true, thoMoi).andExpect(status().isForbidden());
+        phanHoiLoiMoi(id, moiDau, true, ql).andExpect(status().isForbidden());
+        phanHoiLoiMoi(id, moiDau, false, tho).andExpect(status().isNoContent());
+        phanHoiLoiMoi(id, moiDau, true, tho).andExpect(status().isConflict());
+        String moiCu = moiTho(id, 4L, ql);
+        moiTho(id, thoMoiId, ql);
+        phanHoiLoiMoi(id, moiCu, true, tho).andExpect(status().isForbidden());
+        String moiLai = moiTho(id, 4L, ql);
+        phanHoiLoiMoi(id, moiCu, true, tho).andExpect(status().isConflict());
+
+        var exec = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            var cungLuc = new java.util.concurrent.CyclicBarrier(2);
+            java.util.concurrent.Callable<Integer> nhan = () -> {
+                cungLuc.await(10, java.util.concurrent.TimeUnit.SECONDS);
+                return phanHoiLoiMoi(id, moiLai, true, tho).andReturn().getResponse().getStatus();
+            };
+            var lan1 = exec.submit(nhan);
+            var lan2 = exec.submit(nhan);
+            assertThat(List.of(lan1.get(10, java.util.concurrent.TimeUnit.SECONDS), lan2.get(10, java.util.concurrent.TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(204, 409);
+        } finally {
+            exec.shutdownNow();
+        }
+        assertThat(jdbcTemplate.queryForObject("SELECT nguoi_xu_ly_id FROM YEU_CAU_SUA_CHUA WHERE id = ?", Long.class, id)).isEqualTo(4L);
+        mockMvc.perform(post("/api/yeu-cau-sua-chua/" + id + "/bat-dau-xu-ly")
+                .header("Authorization", "Bearer " + tho)).andExpect(status().isOk());
+        mockMvc.perform(post("/api/yeu-cau-sua-chua/" + id + "/phan-cong").header("Authorization", "Bearer " + ql)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"thoId\":" + thoMoiId + "}"))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void taoPhieuKemThoCungChoXacNhanLoiMoi() throws Exception {
+        long phong = themPhong(1L, "901");
+        String ql = login(3L, "0900000003");
+        mockMvc.perform(multipart("/api/yeu-cau-sua-chua").param("phongId", Long.toString(phong))
+                        .param("hangMuc", "Điện").param("moTa", "Có lời mời ngay lúc tạo").param("mucDo", "THUONG").param("thoId", "4")
+                        .header("Authorization", "Bearer " + ql))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.trangThai").value("DA_TIEP_NHAN"))
+                .andExpect(jsonPath("$.loiMoi.ma").isString()).andExpect(jsonPath("$.nguoiXuLyId").doesNotExist());
+    }
+
+    private String moiTho(long id, long thoId, String ql) throws Exception {
+        return objectMapper.readTree(mockMvc.perform(post("/api/yeu-cau-sua-chua/" + id + "/phan-cong")
+                        .header("Authorization", "Bearer " + ql).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"thoId\":" + thoId + "}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.trangThai").value("DA_TIEP_NHAN"))
+                .andExpect(jsonPath("$.loiMoi.ma").isString()).andReturn().getResponse().getContentAsString())
+                .path("loiMoi").path("ma").asText();
+    }
+
+    private org.springframework.test.web.servlet.ResultActions phanHoiLoiMoi(long id, String ma, boolean nhan, String token) throws Exception {
+        return mockMvc.perform(post("/api/tho/cong-viec/" + id + "/phan-hoi-loi-moi").header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(java.util.Map.of("ma", ma, "nhan", nhan))));
     }
 
     private long repairWithContract(String token) throws Exception {

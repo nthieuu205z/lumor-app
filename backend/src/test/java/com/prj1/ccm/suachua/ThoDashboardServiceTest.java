@@ -114,7 +114,7 @@ class ThoDashboardServiceTest {
                 null, null, null, null, NOW
         );
         var view = new YeuCauSuaChuaRepository.YeuCauSuaChuaView(yc, 1L, "Toà A", "101", 1, "0999100001", null);
-        when(yeuCauRepo.findById(100L)).thenReturn(Optional.of(view));
+        when(yeuCauRepo.findByIdForUpdate(100L)).thenReturn(Optional.of(view));
 
         // Empty items
         var emptyReq = new ThoDashboardDto.YeuCauTaoBaoGia("Mô tả", "Ghi chú", List.of(), false);

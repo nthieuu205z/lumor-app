@@ -12,6 +12,7 @@ import {
   type ChungTuThanhToanTho,
 } from './workerDashboardApi'
 import { fetchCurrentUser, fetchLienKetAnh } from './api'
+import { managementRequest } from './managementApi'
 import { dinhDangTien } from './design/core/format'
 import { dinhDangSdt } from './tienTheoNguoi'
 import { Button } from './design/core/Button'
@@ -32,6 +33,8 @@ export type ThoCongViecProps = {
   initialTicketId?: number | null
 }
 
+type LoiMoiTho = { id: number; toaNha: string; soPhong: string; hangMuc: string; loiMoi: { ma: string } }
+
 type DongForm = { tenHangMuc: string; soLuong: string; donGia: string }
 // Cỡ chữ ≥ 16 của mật độ "thoang" nằm ở components.css; ở đây chỉ còn bố cục riêng của màn Thợ.
 export const CSS_THO = `
@@ -47,6 +50,8 @@ const docId = () => { const v = thamSo('yeuCauId'); return v ? Number(v) : null 
 export function ThoCongViec({ token, mobile = false, initialTicketId }: ThoCongViecProps): React.ReactElement {
   const [danhSach, setDanhSach] = useState<ThongTinViecThoRow[]>([])
   const [dangTai, setDangTai] = useState(true)
+  const [loiMoi, setLoiMoi] = useState<LoiMoiTho[]>([])
+  const [loiTaiMoi, setLoiTaiMoi] = useState(false)
   const [loiTai, setLoiTai] = useState<string | null>(null)
   const [tuKhoa, setTuKhoa] = useState('')
   const [hoTen, setHoTen] = useState<string>()
@@ -101,6 +106,16 @@ export function ThoCongViec({ token, mobile = false, initialTicketId }: ThoCongV
   }, [token, tuKhoa])
   useEffect(() => { void taiDanhSach() }, [taiDanhSach])
 
+  const taiLoiMoi = useCallback(async () => {
+    try {
+      setLoiMoi(await managementRequest<LoiMoiTho[]>(token, '/api/tho/loi-moi-sua-chua'))
+      setLoiTaiMoi(false)
+    } catch {
+      setLoiTaiMoi(true)
+    }
+  }, [token])
+  useEffect(() => { if (!chiTietId) void taiLoiMoi() }, [chiTietId, taiLoiMoi])
+
   const taiChiTiet = useCallback(async (id: number) => {
     const d = await fetchThoChiTietCongViec(token, id)
     setChiTiet(d)
@@ -154,6 +169,18 @@ export function ThoCongViec({ token, mobile = false, initialTicketId }: ThoCongV
     } finally {
       setDangGui(false)
     }
+  }
+
+  async function phanHoiMoi(moi: LoiMoiTho, nhan: boolean) {
+    if (dangGui) return
+    await chay(async () => {
+      try {
+        await managementRequest(token, `/api/tho/cong-viec/${moi.id}/phan-hoi-loi-moi`, 'POST', { ma: moi.loiMoi.ma, nhan })
+        setLoiMoi((ds) => ds.filter((r) => r.id !== moi.id))
+      } finally {
+        await Promise.all([taiLoiMoi(), taiDanhSach()])
+      }
+    }, 'Không thể phản hồi lời mời')
   }
 
   const lamMoi = async (id: number) => { await taiChiTiet(id); void taiDanhSach() }
@@ -363,6 +390,22 @@ export function ThoCongViec({ token, mobile = false, initialTicketId }: ThoCongV
           <a key={k} href={`?loc=${k}`} aria-current={tab === k ? 'true' : undefined} onClick={(e) => { e.preventDefault(); chonTab(k) }}>{nhan}</a>
         ))}
       </nav>
+      {tab === 'dang-lam' && loiMoi.length > 0 && (
+        <Card title="Lời mời sửa chữa" style={styleLuoi}>
+          {loiMoi.map((moi) => (
+            <div key={moi.loiMoi.ma} style={styleLuoi}>
+              <strong>{moi.hangMuc} · phòng {phongCua(moi.soPhong)}</strong>
+              <span>{moi.toaNha}</span>
+              <div style={styleHang}>
+                <Button variant="secondary" blocked={dangGui || loiTaiMoi} onClick={() => void phanHoiMoi(moi, true)}>Nhận lời mời</Button>
+                <Button variant="text" blocked={dangGui || loiTaiMoi} onClick={() => void phanHoiMoi(moi, false)}>Từ chối lời mời</Button>
+              </div>
+            </div>
+          ))}
+        </Card>
+      )}
+      {loiTaiMoi && tab === 'dang-lam' && <p role="alert" style={styleLoi}>Không tải được lời mời. <Button variant="text" onClick={() => void taiLoiMoi()}>Tải lại lời mời</Button></p>}
+      {loiHanhDong && <p role="alert" style={styleLoi}>{loiHanhDong}</p>}
       {danhSach.length > 12 || tuKhoa ? (
         <Field label="Tìm việc"><Input type="search" value={tuKhoa} placeholder="Phòng, mã việc, hạng mục" onChange={(e) => setTuKhoa(e.target.value)} /></Field>
       ) : null}
@@ -392,7 +435,6 @@ export function ThoCongViec({ token, mobile = false, initialTicketId }: ThoCongV
                 }}>{hanhDong.nhan}</Button>
               ) : null}
             </div>
-            {loiHanhDong ? <p role="alert" style={styleLoi}>{loiHanhDong}</p> : null}
           </Card>
           {khac.length > 0 ? (
             <Card title={`Việc khác (${khac.length} việc)`}>{khac.map((r) => <HangViec key={r.id} r={r} mo={() => dieuHuong(r.id)} />)}</Card>

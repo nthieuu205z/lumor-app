@@ -121,7 +121,7 @@ describe('TrangSuCo (3 nhóm + chi tiết 8 bước)', () => {
   })
 
   // Mỗi trạng thái đúng ≤ 1 nút chính, đúng nhãn.
-  it.each<[number, string | null]>([[1, 'Giao thợ'], [2, 'Giao thợ'], [3, null], [7, null], [4, 'Nghiệm thu'], [5, null], [8, 'Duyệt 450.000 ₫']])('sự cố %i → nút chính %s', async (id, nhan) => {
+  it.each<[number, string | null]>([[1, 'Mời thợ'], [2, 'Mời thợ'], [3, null], [7, null], [4, 'Nghiệm thu'], [5, null], [8, 'Duyệt 450.000 ₫']])('sự cố %i → nút chính %s', async (id, nhan) => {
     await mo(id)
     const chinh = Array.from(container.querySelectorAll('.sc-ct .btn-primary')).map((b) => b.textContent)
     expect(chinh).toEqual(nhan ? [nhan] : [])
@@ -153,10 +153,10 @@ describe('TrangSuCo (3 nhóm + chi tiết 8 bước)', () => {
 
   it('Giao thợ bị chặn tới khi chọn thợ; mới báo thì tiếp nhận rồi mới phân công', async () => {
     await mo(1)
-    expect(container.textContent).toContain('Thợ nhận tin ngay trên điện thoại.')
-    expect(nut('Giao thợ')!.getAttribute('aria-disabled')).toBe('true')
+    expect(container.textContent).toContain('Thợ nhận thông báo và cần xác nhận trước khi được giao.')
+    expect(nut('Mời thợ')!.getAttribute('aria-disabled')).toBe('true')
     await chonThoMoi()
-    await act(async () => nut('Giao thợ')!.click())
+    await act(async () => nut('Mời thợ')!.click())
     const duong = calls.filter(([, i]) => i?.method === 'POST').map(([u]) => u)
     expect(duong).toEqual(['/api/yeu-cau-sua-chua/1/tiep-nhan', '/api/yeu-cau-sua-chua/1/phan-cong'])
     expect(JSON.parse(String(calls.find(([u]) => u.endsWith('/phan-cong'))![1]!.body))).toEqual({ thoId: 4 })
@@ -165,7 +165,7 @@ describe('TrangSuCo (3 nhóm + chi tiết 8 bước)', () => {
   it('đã nhận → Giao thợ chỉ gọi phan-cong', async () => {
     await mo(2)
     await chonThoMoi()
-    await act(async () => nut('Giao thợ')!.click())
+    await act(async () => nut('Mời thợ')!.click())
     expect(calls.filter(([, i]) => i?.method === 'POST').map(([u]) => u)).toEqual(['/api/yeu-cau-sua-chua/2/phan-cong'])
   })
 

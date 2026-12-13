@@ -27,7 +27,7 @@ import java.util.UUID;
 public class ThongBaoService {
     private static final String THONG_BAO_KHONG_HOP_LE = "Thông báo không còn hợp lệ";
     private static final String THONG_BAO_YEU_CAU_MOI = "Yêu cầu sửa chữa mới";
-    private static final String THONG_BAO_PHAN_CONG = "Việc sửa chữa mới được phân công";
+    private static final String THONG_BAO_LOI_MOI = "Lời mời sửa chữa mới";
     private static final String THONG_BAO_HOA_DON = "Hoá đơn mới";
     public static final String TIEU_DE_PAYOS_DA_NHAN = "Đã nhận tiền qua payOS";
     public static final String TIEU_DE_PAYOS_CAN_XU_LY = "Tiền payOS cần xử lý";
@@ -191,23 +191,17 @@ public class ThongBaoService {
         }
     }
 
-    /** FR-MNT-04 creates an in-app notification for the exact worker assigned to the repair. */
     @Transactional
-    public void taoKhiPhanCong(Long yeuCauId) {
+    public void taoKhiMoiTho(Long yeuCauId, Long thoId) {
         ThongBaoRepository.YeuCauSuaChuaThongBao yeuCau = yeuCau(yeuCauId);
-        if (yeuCau.nguoiXuLyId() == null) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, THONG_BAO_KHONG_HOP_LE);
-        }
         thongBaoRepository.insert(new ThongBao(
                 null,
                 null,
-                yeuCau.nguoiXuLyId(),
+                thoId,
                 LoaiDoiTuongThongBao.YEU_CAU_SUA_CHUA,
                 yeuCauId,
-                THONG_BAO_PHAN_CONG,
-                "Bạn được phân công sửa chữa phòng %s: %s — %s".formatted(
-                        yeuCau.soPhong(), yeuCau.moTa(), tenMucDo(yeuCau.mucDo())
-                ),
+                THONG_BAO_LOI_MOI,
+                "Bạn được mời sửa chữa phòng %s. Vào Việc của tôi để phản hồi.".formatted(yeuCau.soPhong()),
                 false,
                 null,
                 clock.instant()

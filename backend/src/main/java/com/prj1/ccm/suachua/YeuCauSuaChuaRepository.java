@@ -9,6 +9,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.UUID;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -186,6 +187,28 @@ public class YeuCauSuaChuaRepository {
         );
     }
 
+    public int ghiLoiMoi(Long yeuCauId, Long thoId, UUID ma) {
+        return jdbcTemplate.update("""
+                UPDATE YEU_CAU_SUA_CHUA yc
+                SET tho_duoc_moi_id = ?, ma_loi_moi = ?, trang_thai = 'DA_TIEP_NHAN',
+                    nguoi_xu_ly_id = NULL, phan_cong_luc = NULL
+                WHERE yc.id = ? AND yc.trang_thai IN ('DA_TIEP_NHAN', 'DA_PHAN_CONG')
+                  AND NOT EXISTS (SELECT 1 FROM BAO_GIA_SUA_CHUA bg WHERE bg.yeu_cau_id = yc.id)
+                """, thoId, ma, yeuCauId);
+    }
+
+    public List<YeuCauSuaChuaView> findLoiMoiChoTho(Long thoId, Long toChucId) {
+        return jdbcTemplate.query(cauLenhView() + """
+                WHERE yc.tho_duoc_moi_id = ? AND tn.to_chuc_id = ? AND yc.ma_loi_moi IS NOT NULL
+                  AND yc.trang_thai = 'DA_TIEP_NHAN'
+                ORDER BY yc.tao_luc DESC, yc.id DESC
+                """, (rs, n) -> mapView(rs), thoId, toChucId);
+    }
+
+    public int tuChoiLoiMoi(Long yeuCauId) {
+        return jdbcTemplate.update("UPDATE YEU_CAU_SUA_CHUA SET ma_loi_moi = NULL WHERE id = ?", yeuCauId);
+    }
+
     public int capNhatPhanCong(
             Long yeuCauId,
             Long nguoiXuLyId,
@@ -195,7 +218,8 @@ public class YeuCauSuaChuaRepository {
         return jdbcTemplate.update(
                 """
                         UPDATE YEU_CAU_SUA_CHUA
-                        SET trang_thai = 'DA_PHAN_CONG', nguoi_xu_ly_id = ?, phan_cong_luc = ?
+                        SET trang_thai = 'DA_PHAN_CONG', nguoi_xu_ly_id = ?, phan_cong_luc = ?,
+                            ma_loi_moi = NULL, tho_duoc_moi_id = NULL
                         WHERE id = ? AND trang_thai = ?
                         """,
                 nguoiXuLyId, Timestamp.from(thoiDiem), yeuCauId, trangThaiCu.name()
@@ -222,7 +246,7 @@ public class YeuCauSuaChuaRepository {
 
     public int capNhatHuy(Long yeuCauId, String lyDo, TrangThaiYeuCau trangThaiCu) {
         return jdbcTemplate.update(
-                "UPDATE YEU_CAU_SUA_CHUA SET trang_thai = 'DA_HUY', ly_do_huy = ? WHERE id = ? AND trang_thai = ?",
+                "UPDATE YEU_CAU_SUA_CHUA SET trang_thai = 'DA_HUY', ly_do_huy = ?, ma_loi_moi = NULL, tho_duoc_moi_id = NULL WHERE id = ? AND trang_thai = ?",
                 lyDo, yeuCauId, trangThaiCu.name()
         );
     }
@@ -338,7 +362,11 @@ public class YeuCauSuaChuaRepository {
                 resultSet.getString("so_phong"),
                 resultSet.getInt("tang"),
                 resultSet.getString("so_dien_thoai_lien_he"),
-                resultSet.getString("ten_nguoi_xu_ly")
+                resultSet.getString("ten_nguoi_xu_ly"),
+                resultSet.getObject("tho_duoc_moi_id", Long.class) == null ? null : new LoiMoi(
+                        resultSet.getLong("tho_duoc_moi_id"), resultSet.getString("ten_tho_duoc_moi"),
+                        resultSet.getObject("ma_loi_moi", UUID.class)),
+                resultSet.getBoolean("co_the_doi_tho")
         );
     }
 
@@ -351,11 +379,15 @@ public class YeuCauSuaChuaRepository {
                        yc.ben_chiu_chi_phi, yc.cho_xac_nhan_luc, yc.ly_do_huy, yc.tao_luc,
                        p.toa_nha_id, tn.ten AS toa_nha, p.so_phong, p.tang,
                        nguoi_thue.so_dien_thoai AS so_dien_thoai_lien_he,
-                       tho.ho_ten AS ten_nguoi_xu_ly
+                       tho.ho_ten AS ten_nguoi_xu_ly, yc.tho_duoc_moi_id, yc.ma_loi_moi, moi.ho_ten AS ten_tho_duoc_moi,
+                       yc.trang_thai = 'DA_PHAN_CONG' AND NOT EXISTS (
+                           SELECT 1 FROM BAO_GIA_SUA_CHUA bg WHERE bg.yeu_cau_id = yc.id
+                       ) AS co_the_doi_tho
                 FROM YEU_CAU_SUA_CHUA yc
                 JOIN PHONG p ON p.id = yc.phong_id
                 JOIN TOA_NHA tn ON tn.id = p.toa_nha_id
                 LEFT JOIN NGUOI_DUNG tho ON tho.id = yc.nguoi_xu_ly_id AND tho.to_chuc_id = tn.to_chuc_id
+                LEFT JOIN NGUOI_DUNG moi ON moi.id = yc.tho_duoc_moi_id AND moi.to_chuc_id = tn.to_chuc_id
                 LEFT JOIN LATERAL (
                     SELECT nt.so_dien_thoai
                     FROM HOP_DONG hd
@@ -390,8 +422,17 @@ public class YeuCauSuaChuaRepository {
             String soPhong,
             int tang,
             String soDienThoaiLienHe,
-            String tenNguoiXuLy
+            String tenNguoiXuLy,
+            LoiMoi loiMoi,
+            boolean coTheDoiTho
     ) {
+        YeuCauSuaChuaView(YeuCauSuaChua yeuCau, Long toaNhaId, String toaNha, String soPhong, int tang,
+                          String soDienThoaiLienHe, String tenNguoiXuLy) {
+            this(yeuCau, toaNhaId, toaNha, soPhong, tang, soDienThoaiLienHe, tenNguoiXuLy, null, false);
+        }
+    }
+
+    public record LoiMoi(Long thoId, String tenTho, UUID ma) {
     }
 
     public record PhamViAnh(

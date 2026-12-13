@@ -691,7 +691,8 @@ public class ThoDashboardService {
     // --- HELPER METHODS ---
 
     private YeuCauSuaChuaRepository.YeuCauSuaChuaView kiemTraVaLayViec(NguoiDung tho, Long yeuCauId) {
-        var viewOpt = yeuCauSuaChuaRepository.findById(yeuCauId);
+        // Khoá cùng hàng với thao tác đổi thợ, trước khi đọc quyền và ghi báo giá.
+        var viewOpt = yeuCauSuaChuaRepository.findByIdForUpdate(yeuCauId);
         if (viewOpt.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy yêu cầu sửa chữa");
         }
