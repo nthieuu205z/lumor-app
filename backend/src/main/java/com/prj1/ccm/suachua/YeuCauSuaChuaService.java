@@ -146,7 +146,11 @@ public class YeuCauSuaChuaService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         return yeuCauSuaChuaRepository.findByNguoiThue(nguoiDung.nguoiThueId(), nguoiDung.id()).stream()
-                .map(this::thongTin).filter(item -> trangThai == null || item.trangThai() == trangThai).toList();
+                .map(view -> ThongTinYeuCauSuaChua.tu(view,
+                        yeuCauSuaChuaRepository.findAnhIds(view.yeuCau().id()), trangThaiHieuLuc(view), false,
+                        Objects.equals(nguoiDung.id(), view.yeuCau().nguoiTaoId())
+                                && view.yeuCau().trangThai() == TrangThaiYeuCau.MOI_TIEP_NHAN))
+                .filter(item -> trangThai == null || item.trangThai() == trangThai).toList();
     }
 
     /** FR-MNT-08 reads repair history and cost totals only within the owner's or manager's assigned buildings. */
@@ -296,7 +300,18 @@ public class YeuCauSuaChuaService {
     /** FR-MNT-03 cancels an open request with a mandatory reason and an audit row. */
     @Transactional
     public ThongTinYeuCauSuaChua huy(Long yeuCauId, String lyDo, NguoiDung nguoiDung) {
-        YeuCauSuaChuaRepository.YeuCauSuaChuaView view = timTrongPhamViQuanLyDeCapNhat(yeuCauId, nguoiDung);
+        boolean khach = nguoiDung != null && nguoiDung.vaiTro() == VaiTro.NGUOI_THUE;
+        YeuCauSuaChuaRepository.YeuCauSuaChuaView view;
+        if (khach) {
+            view = yeuCauSuaChuaRepository.findByIdVaToChucForUpdate(yeuCauId, nguoiDung.toChucId())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+            kiemTraQuyenDong(view, nguoiDung);
+            if (view.yeuCau().trangThai() != TrangThaiYeuCau.MOI_TIEP_NHAN) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Chỉ huỷ được yêu cầu khi chưa tiếp nhận");
+            }
+        } else {
+            view = timTrongPhamViQuanLyDeCapNhat(yeuCauId, nguoiDung);
+        }
         if (lyDo == null || lyDo.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, THONG_BAO_LY_DO_HUY_BAT_BUOC);
         }
@@ -307,7 +322,7 @@ public class YeuCauSuaChuaService {
         );
         TrangThaiYeuCau trangThaiMoi = chuyenHuy(trangThaiHieuLuc, lyDo);
         String lyDoDaChuanHoa = lyDo.trim();
-        khoanPhatSinhSuaChuaService.voHieu(yeuCauId);
+        if (!khach) khoanPhatSinhSuaChuaService.voHieu(yeuCauId);
         kiemTraCapNhat(yeuCauSuaChuaRepository.capNhatHuy(
                 yeuCauId, lyDoDaChuanHoa, view.yeuCau().trangThai()
         ));

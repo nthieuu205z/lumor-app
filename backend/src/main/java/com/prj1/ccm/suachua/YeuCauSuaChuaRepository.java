@@ -60,6 +60,11 @@ public class YeuCauSuaChuaRepository {
                 .findFirst();
     }
 
+    public Optional<YeuCauSuaChuaView> findByIdVaToChucForUpdate(Long id, Long toChucId) {
+        return jdbcTemplate.query(cauLenhView() + " WHERE yc.id = ? AND tn.to_chuc_id = ? FOR UPDATE OF yc",
+                        (resultSet, rowNum) -> mapView(resultSet), id, toChucId).stream().findFirst();
+    }
+
     public List<YeuCauSuaChuaView> findByToaNhaId(Long toaNhaId, TrangThaiYeuCau trangThai) {
         String sql = cauLenhView() + " WHERE p.toa_nha_id = ?";
         if (trangThai != null) {

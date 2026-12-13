@@ -1189,6 +1189,36 @@ class YeuCauSuaChuaIntegrationTest {
                 Long.class, id)).containsExactly(2L);
     }
 
+    @Test
+    void chiKhachTaoDuocHuyYeuCauConMoi() throws Exception {
+        long phong = themPhong(1L, "901");
+        long khach = themNguoiThue("Khách kiểm thử", "0907000101");
+        themHopDongHieuLuc(phong, khach);
+        ganTaiKhoanNguoiThue(khach);
+        String tenant = login(5L, "0900000006");
+        long id = taoYeuCauKhongAnh(phong, "Hủy khi còn mới", tenant);
+        long nham = themTaiKhoanNguoiThue(null, "Khách khác", "0907000115");
+        cancelRepair(id, login(nham, "0907000115")).andExpect(status().isForbidden());
+        long org = jdbcTemplate.queryForObject("INSERT INTO TO_CHUC(ma, ten, trang_thai) VALUES ('qa-huy-khac', 'QA', 'HOAT_DONG') RETURNING id", Long.class);
+        long tk = com.prj1.ccm.support.TaiKhoanThu.taoTaiKhoan(jdbcTemplate, "Khách org khác", "0907000116", passwordHasher.hash("tenant-seed-password"));
+        long ngoai = com.prj1.ccm.support.TaiKhoanThu.them(jdbcTemplate, tk, "NGUOI_THUE", org, null);
+        cancelRepair(id, login(ngoai, "0907000116")).andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/cong/yeu-cau-sua-chua").header("Authorization", "Bearer " + tenant))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].coTheHuy").value(true));
+        mockMvc.perform(post("/api/yeu-cau-sua-chua/" + id + "/huy").header("Authorization", "Bearer " + tenant)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"lyDo\":\"   \"}"))
+                .andExpect(status().isBadRequest());
+        cancelRepair(id, tenant).andExpect(status().isOk())
+                .andExpect(jsonPath("$.trangThai").value("DA_HUY"))
+                .andExpect(jsonPath("$.lyDoHuy").value("Không cần sửa"));
+        cancelRepair(id, tenant).andExpect(status().isConflict());
+        long daTiepNhan = taoYeuCauKhongAnh(phong, "Không được hủy sau tiếp nhận", tenant);
+        mockMvc.perform(post("/api/yeu-cau-sua-chua/" + daTiepNhan + "/tiep-nhan")
+                        .header("Authorization", "Bearer " + login(3L, "0900000003")))
+                .andExpect(status().isOk());
+        cancelRepair(daTiepNhan, tenant).andExpect(status().isConflict());
+    }
+
     private long repairWithContract(String token) throws Exception {
         return repairWithContract(token, "0907000991", "997");
     }
