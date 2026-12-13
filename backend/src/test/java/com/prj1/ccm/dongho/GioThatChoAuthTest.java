@@ -19,7 +19,6 @@ class GioThatChoAuthTest {
             "auth/DonDepDangKyBoDo",
             "config/RateLimitFilter",
             "nguoithue/AnhDinhKemService",
-            "billing/MaQrChuyenKhoanService",
             "thamgia/MaThamGiaService",
             "thanhvien/ThanhVienService",
             "thanhvien/NhanLoiMoiSauXacThuc",

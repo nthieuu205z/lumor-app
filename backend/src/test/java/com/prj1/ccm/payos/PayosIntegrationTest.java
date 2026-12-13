@@ -480,7 +480,156 @@ class PayosIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT da_thu FROM HOA_DON WHERE id = ?", java.math.BigDecimal.class, f.a.hoaDonId())).isEqualByComparingTo("3000000");
     }
 
+    // ---------------------------------------------------------------- v2: trả gộp, ghi tay, migrate
+
+    @Test
+    void traGop3HoaDon_traDu_ca3DaThanhToan_webhookLapMotLan_vaDungLaiYeuCau() throws Exception {
+        caiDat(f.a, kA);
+        long h2 = hoaDonThem(f.a, 2, 1_000_000), h3 = hoaDonThem(f.a, 3, 2_000_000);
+        String ids = ids(f.a.hoaDonId(), h2, h3);
+        Res tao = goi(post("/api/cong/payos/gop"), tok(f.a, "NT"), "{\"hoaDonIds\":" + ids + ",\"soTien\":1}");
+        assertThat(tao.status).as(tao.body).isEqualTo(200);
+        assertThat(tao.json().path("soTien").asString()).isEqualTo("6000000.00");
+        assertThat(tao.json().path("soHoaDon").asInt()).isEqualTo(3);
+        JsonNode gui = PAYOS.taoLink.getLast();
+        assertThat(gui.path("amount").asLong()).isEqualTo(6_000_000);
+        assertThat(gui.path("description").asString()).hasSizeLessThanOrEqualTo(9);
+        assertThat(goi(post("/api/cong/payos/gop"), tok(f.a, "NT"), "{\"hoaDonIds\":" + ids(h3, h2, f.a.hoaDonId()) + "}").json().path("id").asLong())
+                .isEqualTo(tao.json().path("id").asLong());
+        long id = tao.json().path("id").asLong(), oc = orderCode(id);
+        for (int i = 0; i < 3; i++) webhook(kA, f.a, oc, 6_000_000, "TF-GOP-1");
+        for (long h : List.of(f.a.hoaDonId(), h2, h3)) {
+            assertThat(jdbc.queryForObject("SELECT trang_thai FROM HOA_DON WHERE id = ?", String.class, h)).isEqualTo("DA_THANH_TOAN");
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM THANH_TOAN WHERE hoa_don_id = ?", Integer.class, h)).isEqualTo(1);
+        }
+        assertThat(trangThaiYeuCau(id)).isEqualTo("DA_NHAN");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM PAYOS_GIAO_DICH WHERE yeu_cau_id = ? AND ket_qua = 'DA_GHI'", Integer.class, id)).isEqualTo(1);
+        Res tt = goi(get("/api/payos/yeu-cau/" + id), tok(f.a, "NT"));
+        assertThat(tt.json().path("conNo").asString()).isEqualTo("0.00");
+        assertThat(tt.json().path("hoaDonTrangThai").asString()).isEqualTo("DA_THANH_TOAN");
+    }
+
+    @Test
+    void traGopThieu_phanBoHoaDonCuNhatTruoc() throws Exception {
+        caiDat(f.a, kA);
+        long h2 = hoaDonThem(f.a, 2, 1_000_000), h3 = hoaDonThem(f.a, 3, 2_000_000);
+        long id = goi(post("/api/cong/payos/gop"), tok(f.a, "NT"), "{\"hoaDonIds\":" + ids(h3, f.a.hoaDonId(), h2) + "}").json().path("id").asLong();
+        webhook(kA, f.a, orderCode(id), 3_500_000, "TF-GOP-2");
+        assertThat(daThu(f.a.hoaDonId())).isEqualByComparingTo("3000000");
+        assertThat(daThu(h2)).isEqualByComparingTo("500000");
+        assertThat(daThu(h3)).isEqualByComparingTo("0");
+        assertThat(trangThaiYeuCau(id)).isEqualTo("DA_NHAN_MOT_PHAN");
+        assertThat(goi(get("/api/payos/yeu-cau/" + id), tok(f.a, "NT")).json().path("conNo").asString()).isEqualTo("2500000.00");
+    }
+
+    @Test
+    void traGop_motHoaDonBiThuTienMatTrongLucCho_phanDoVaoSoDu_hoaDonKiaKhongHong() throws Exception {
+        caiDat(f.a, kA);
+        long h2 = hoaDonThem(f.a, 2, 1_000_000);
+        long id = goi(post("/api/cong/payos/gop"), tok(f.a, "NT"), "{\"hoaDonIds\":" + ids(f.a.hoaDonId(), h2) + "}").json().path("id").asLong();
+        assertThat(goi(post("/api/toa-nha/" + f.a.toaNhaId() + "/ky-thanh-toan/" + f.a.kyId() + "/hoa-don/" + f.a.hoaDonId() + "/thanh-toan"),
+                tok(f.a, "QL"), "{\"soTien\":3000000,\"hinhThuc\":\"TIEN_MAT\",\"ngayThu\":\"2040-01-06\",\"xacNhanThuThem\":false}").status).isEqualTo(201);
+        webhook(kA, f.a, orderCode(id), 4_000_000, "TF-GOP-3");
+        assertThat(daThu(h2)).isEqualByComparingTo("1000000");
+        assertThat(jdbc.queryForObject("SELECT trang_thai FROM HOA_DON WHERE id = ?", String.class, h2)).isEqualTo("DA_THANH_TOAN");
+        assertThat(jdbc.queryForObject("SELECT COALESCE(SUM(so_tien), 0) FROM SO_DU_KHA_DUNG WHERE hop_dong_id = ?", java.math.BigDecimal.class, f.a.hopDongId()))
+                .isEqualByComparingTo("3000000");
+        assertThat(trangThaiYeuCau(id)).isEqualTo("DA_NHAN");
+    }
+
+    @Test
+    void traGop_hoaDonBiHuyTrongLucCho_phanDoCanXuLy_hoaDonKiaVanGhi() throws Exception {
+        caiDat(f.a, kA);
+        long h2 = hoaDonThem(f.a, 2, 1_000_000);
+        long id = goi(post("/api/cong/payos/gop"), tok(f.a, "NT"), "{\"hoaDonIds\":" + ids(f.a.hoaDonId(), h2) + "}").json().path("id").asLong();
+        jdbc.update("UPDATE HOA_DON SET trang_thai = 'DA_HUY' WHERE id = ?", f.a.hoaDonId());
+        webhook(kA, f.a, orderCode(id), 4_000_000, "TF-GOP-4");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM THANH_TOAN WHERE hoa_don_id = ?", Integer.class, f.a.hoaDonId())).isZero();
+        assertThat(daThu(h2)).isEqualByComparingTo("1000000");
+        assertThat(trangThaiYeuCau(id)).isEqualTo("CAN_XU_LY");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM THONG_BAO WHERE nguoi_nhan_id = ? AND tieu_de = 'Tiền payOS cần xử lý'", Integer.class,
+                f.a.thanhVien().get("CHU"))).isEqualTo(1);
+    }
+
+    @Test
+    void traGop_khachGopHoaDonNguoiKhacHoacHopDongKhac_404Hoac400_qlGopNgoaiToa_403Hoac404() throws Exception {
+        caiDat(f.a, kA);
+        long h2 = hoaDonThem(f.a, 2, 1_000_000);
+        String khach = tok(f.a, "NT");
+        // hoá đơn của tổ chức khác / của khách khác cùng tổ chức (phòng 2 do M3 thuê) -> 404
+        assertThat(goi(post("/api/cong/payos/gop"), khach, "{\"hoaDonIds\":" + ids(f.a.hoaDonId(), f.b.hoaDonId()) + "}").status).isEqualTo(404);
+        long ky = jdbc.queryForObject("SELECT id FROM KY_THANH_TOAN WHERE toa_nha_id = ? AND thang = 2", Long.class, f.a.toaNhaId());
+        long hdKhac = jdbc.queryForObject("INSERT INTO HOA_DON(to_chuc_id, ma_hoa_don, ky_id, hop_dong_id, ngay_phat_hanh, han_thanh_toan, tong_tien, trang_thai) "
+                + "SELECT ?, ?, ?, h.id, DATE '2040-02-05', DATE '2040-02-12', 700000, 'DA_PHAT_HANH' FROM HOP_DONG h WHERE h.phong_id = ? RETURNING id",
+                Long.class, f.a.id(), "HD-KHAC-" + UUID.randomUUID(), ky, f.a.phong2Id());
+        assertThat(goi(post("/api/cong/payos/gop"), khach, "{\"hoaDonIds\":" + ids(f.a.hoaDonId(), hdKhac) + "}").status).isEqualTo(404);
+        // cùng khách nhưng hợp đồng khác (đã thanh lý) -> 400
+        long hdCu = jdbc.queryForObject("INSERT INTO HOP_DONG(phong_id, nguoi_thue_id, ngay_bat_dau, ngay_ket_thuc, gia_thue, tien_coc, so_ngay_bao_truoc, trang_thai) "
+                + "VALUES (?, ?, DATE '2030-01-01', DATE '2031-01-01', 1, 1, 30, 'DA_THANH_LY') RETURNING id", Long.class, f.a.phongId(), f.a.nguoiThueId());
+        long hdCuHoaDon = jdbc.queryForObject("INSERT INTO HOA_DON(to_chuc_id, ma_hoa_don, ky_id, hop_dong_id, ngay_phat_hanh, han_thanh_toan, tong_tien, trang_thai) "
+                + "VALUES (?, ?, ?, ?, DATE '2040-02-05', DATE '2040-02-12', 500000, 'DA_PHAT_HANH') RETURNING id", Long.class, f.a.id(), "HD-CU-" + UUID.randomUUID(), ky, hdCu);
+        assertThat(goi(post("/api/cong/payos/gop"), khach, "{\"hoaDonIds\":" + ids(h2, hdCuHoaDon) + "}").status).isEqualTo(400);
+        assertThat(goi(post("/api/cong/payos/gop"), khach, "{\"hoaDonIds\":[]}").status).isEqualTo(400);
+        assertThat(goi(post("/api/cong/payos/gop"), tok(f.a, "QL"), "{\"hoaDonIds\":" + ids(h2) + "}").status).isEqualTo(403);
+        // QL
+        String url = "/api/toa-nha/" + f.a.toaNhaId() + "/payos/gop";
+        Res ok = goi(post(url), tok(f.a, "QL"), "{\"hoaDonIds\":" + ids(f.a.hoaDonId(), h2) + "}");
+        assertThat(ok.status).as(ok.body).isEqualTo(200);
+        assertThat(ok.json().path("soTien").asString()).isEqualTo("4000000.00");
+        assertThat(PAYOS.taoLink.getLast().path("returnUrl").asString()).endsWith("/thu-tien");
+        assertThat(goi(post(url), tok(f.a, "QL"), "{\"hoaDonIds\":" + ids(f.a.hoaDonId(), f.b.hoaDonId()) + "}").status).isEqualTo(404);
+        long qlKhongQuyen = TaiKhoanThu.tao(jdbc, "QUAN_LY", f.a.id());
+        assertThat(goi(post(url), f.token(qlKhongQuyen), "{\"hoaDonIds\":" + ids(h2) + "}").status).isEqualTo(403);
+        assertThat(goi(post(url), tok(f.b, "QL"), "{\"hoaDonIds\":" + ids(h2) + "}").status).isEqualTo(404);
+        assertThat(goi(post(url), tok(f.a, "NT"), "{\"hoaDonIds\":" + ids(h2) + "}").status).isEqualTo(403);
+    }
+
+    @Test
+    void ghiTay_chuyenKhoanBatBuocLyDo10KyTu_tienMatKhongCan() throws Exception {
+        String url = "/api/toa-nha/" + f.a.toaNhaId() + "/ky-thanh-toan/" + f.a.kyId() + "/hoa-don/" + f.a.hoaDonId() + "/thanh-toan";
+        String ck = "{\"soTien\":1000,\"hinhThuc\":\"CHUYEN_KHOAN\",\"ngayThu\":\"2040-01-06\",\"xacNhanThuThem\":false";
+        assertThat(goi(post(url), tok(f.a, "QL"), ck + "}").status).isEqualTo(400);
+        assertThat(goi(post(url), tok(f.a, "QL"), ck + ",\"lyDo\":\"   ngan  \"}").status).isEqualTo(400);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM THANH_TOAN WHERE hoa_don_id = ?", Integer.class, f.a.hoaDonId())).isZero();
+        assertThat(goi(post(url), tok(f.a, "QL"), ck + ",\"lyDo\":\"Khách chuyển thẳng cho chủ nhà\"}").status).isEqualTo(201);
+        assertThat(jdbc.queryForObject("SELECT ly_do FROM NHAT_KY_THAO_TAC WHERE hanh_dong = 'GHI_NHAN_THANH_TOAN' AND doi_tuong = ?", String.class,
+                "HOA_DON:" + f.a.hoaDonId())).isEqualTo("Khách chuyển thẳng cho chủ nhà");
+        assertThat(goi(post(url), tok(f.a, "QL"), "{\"soTien\":1000,\"hinhThuc\":\"TIEN_MAT\",\"ngayThu\":\"2040-01-06\",\"xacNhanThuThem\":false}").status).isEqualTo(201);
+    }
+
+    @Test
+    void duLieuV69Cu_migrateThanhMotDongNoi_daNhanTinhTuGiaoDich() throws Exception {
+        caiDat(f.a, kA);
+        long id = taoQrKhach(f.a).path("id").asLong();
+        webhook(kA, f.a, orderCode(id), 1_000_000, "TF-V69-1");
+        jdbc.update("DELETE FROM YEU_CAU_PAYOS_HOA_DON WHERE yeu_cau_id = ?", id);
+        String sql = new String(getClass().getResourceAsStream("/db/migration/V72__payos_tra_gop.sql").readAllBytes(), StandardCharsets.UTF_8);
+        int a = sql.indexOf("INSERT INTO YEU_CAU_PAYOS_HOA_DON");
+        String insert = sql.substring(a, sql.indexOf(";", a)) + " WHERE y.id = " + id;
+        jdbc.execute(insert);
+        Map<String, Object> d = jdbc.queryForMap("SELECT hoa_don_id, so_tien_phan_bo, da_phan_bo FROM YEU_CAU_PAYOS_HOA_DON WHERE yeu_cau_id = ?", id);
+        assertThat(d.get("hoa_don_id")).isEqualTo(f.a.hoaDonId());
+        assertThat((java.math.BigDecimal) d.get("so_tien_phan_bo")).isEqualByComparingTo("3000000");
+        assertThat((java.math.BigDecimal) d.get("da_phan_bo")).isEqualByComparingTo("1000000");
+    }
+
     // ---------------------------------------------------------------- helpers
+    private long hoaDonThem(ToChuc t, int thang, long tong) {
+        long ky = jdbc.queryForObject("INSERT INTO KY_THANH_TOAN(toa_nha_id, nam, thang, ngay_bat_dau, ngay_ket_thuc, trang_thai) "
+                + "VALUES (?, 2040, ?, make_date(2040, ?, 1), make_date(2040, ?, 20), 'DA_CHOT') RETURNING id", Long.class, t.toaNhaId(), thang, thang, thang);
+        return jdbc.queryForObject("INSERT INTO HOA_DON(to_chuc_id, ma_hoa_don, ky_id, hop_dong_id, ngay_phat_hanh, han_thanh_toan, tong_tien, trang_thai) "
+                + "VALUES (?, ?, ?, ?, make_date(2040, ?, 5), make_date(2040, ?, 12), ?, 'DA_PHAT_HANH') RETURNING id", Long.class,
+                t.id(), "HD-" + UUID.randomUUID(), ky, t.hopDongId(), thang, thang, tong);
+    }
+
+    private static String ids(long... v) {
+        return java.util.Arrays.toString(v);
+    }
+
+    private java.math.BigDecimal daThu(long hoaDonId) {
+        return jdbc.queryForObject("SELECT da_thu FROM HOA_DON WHERE id = ?", java.math.BigDecimal.class, hoaDonId);
+    }
+
 
     private void caiDat(ToChuc t, Khoa k) throws Exception {
         PAYOS.dangKy(k);

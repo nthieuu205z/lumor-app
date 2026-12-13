@@ -1,19 +1,10 @@
 package com.prj1.ccm.portal;
 
-/** Dữ liệu chuyển khoản của toà người thuê đang ở; chỉ gồm trường cần để chuyển tiền/QR. */
+/** Toà người thuê đang ở và cờ payOS; khách chỉ trả qua QR payOS nên không còn số tài khoản / nội dung chuyển khoản. */
 public record ThongTinThanhToanCong(
         Long toaNhaId,
         String tenToaNha,
-        String maNganHang,
-        String tenNganHang,
-        String soTaiKhoan,
-        String chuTaiKhoan,
-        String noiDungMau,
-        /** true = tổ chức đã bật payOS (có khoá + máy chủ có khoá chủ); false = chỉ VietQR tĩnh + "Báo đã chuyển". */
+        /** true = tổ chức đã bật payOS (có khoá + máy chủ có khoá chủ); false = khách thanh toán trực tiếp cho quản lý. */
         boolean payosBat
 ) {
-    public ThongTinThanhToanCong(Long toaNhaId, String tenToaNha, String maNganHang, String tenNganHang, String soTaiKhoan,
-                                 String chuTaiKhoan, String noiDungMau) {
-        this(toaNhaId, tenToaNha, maNganHang, tenNganHang, soTaiKhoan, chuTaiKhoan, noiDungMau, false);
-    }
 }

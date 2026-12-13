@@ -29,6 +29,15 @@ public class YeuCauThanhToanPayosController {
         return service.taoChoNhanVien(toaNhaId, kyId, hoaDonId, yeuCau == null ? null : yeuCau.soTien(), nguoiDung(request));
     }
 
+    public record YeuCauGop(java.util.List<Long> hoaDonIds) {
+    }
+
+    /** QR gộp nhiều hoá đơn còn nợ của một khách trong toà; số tiền do server tính. */
+    @PostMapping("/api/toa-nha/{toaNhaId}/payos/gop")
+    public YeuCauPayosDto taoGopChoNhanVien(@PathVariable Long toaNhaId, @RequestBody YeuCauGop yeuCau, HttpServletRequest request) {
+        return service.taoGopChoNhanVien(toaNhaId, yeuCau.hoaDonIds(), nguoiDung(request));
+    }
+
     @GetMapping("/api/payos/yeu-cau/{id}")
     public TinhTrangYeuCauPayosDto tinhTrang(@PathVariable Long id, HttpServletRequest request) {
         return service.tinhTrang(id, nguoiDung(request));

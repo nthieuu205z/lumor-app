@@ -1,6 +1,7 @@
 package com.prj1.ccm.payos;
 
 import com.prj1.ccm.billing.ThanhToanService;
+import com.prj1.ccm.dongho.DongHoNghiepVu;
 import com.prj1.ccm.thongbao.ThongBaoService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,6 +17,7 @@ import java.security.NoSuchAlgorithmException;
 import java.text.NumberFormat;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.Locale;
 
@@ -102,6 +104,14 @@ public class PayosXuLyService {
     }
 
     private void ghi(long toChucId, GiaoDich g, String nguon) {
+        // Webhook không đi qua AuthInterceptor: tự đặt tổ chức để ngày thu và trạng thái hoá đơn theo đồng hồ nghiệp vụ của tổ chức.
+        DongHoNghiepVu.trongToChuc(toChucId, () -> {
+            ghiTrongDongHo(toChucId, g, nguon);
+            return null;
+        });
+    }
+
+    private void ghiTrongDongHo(long toChucId, GiaoDich g, String nguon) {
         String ma = g.reference() == null || g.reference().isBlank() ? bam(g.orderCode() + "|" + g.amount().toPlainString() + "|" + g.thoiDiem()) : g.reference();
         var yc = repo.khoaYeuCau(toChucId, g.orderCode()).filter(y -> y.paymentLinkId().equals(g.paymentLinkId()));
         if (repo.daCoGiaoDich(toChucId, ma)) return; // idempotent: payOS gửi lặp / webhook và đối soát cùng giao dịch
@@ -110,25 +120,46 @@ public class PayosXuLyService {
             return;
         }
         var y = yc.get();
-        var hd = repo.timHoaDon(y.hoaDonId()).orElseThrow();
-        var ket = thanhToanService.ghiNhanTuPayos(y.hoaDonId(), g.amount(), LocalDate.now(clock), y.nguoiTaoId());
-        if (ket.tuChoi() != null) {
-            repo.themGiaoDich(toChucId, ma, y.id(), g.orderCode(), g.amount(), g.thoiDiem(), nguon, "CAN_XU_LY", null, g.duLieu().toString());
-            repo.datTrangThai(y.id(), "CAN_XU_LY");
-            String lyDo = ThanhToanService.KetQuaGhiNhanPayos.HOA_DON_DA_HUY.equals(ket.tuChoi()) ? "đã huỷ" : "đã quyết toán";
-            thongBaoService.taoKhiPayosCanXuLy(hd.id(), hd.toaNhaId(), hd.toChucId(),
-                    "Tiền đã về nhưng hoá đơn %s (phòng %s) %s: %s đ đang chờ — xử lý tay (mã giao dịch %s)."
-                            .formatted(hd.maHoaDon(), hd.soPhong(), lyDo, tien(g.amount()), ma));
-            return;
+        var lienKet = repo.lienKet(y.id()); // cũ nhất trước
+        repo.khoaHoaDon(lienKet.stream().map(PayosRepository.LienKet::hoaDonId).toList()); // id tăng dần, cùng thứ tự mọi luồng
+        LocalDate ngayThu = LocalDate.now(clock);
+        BigDecimal conLai = g.amount();
+        BigDecimal thua = BigDecimal.ZERO, daGhi = BigDecimal.ZERO;
+        Long thanhToanDau = null;
+        PayosRepository.HoaDon hdDau = null;
+        var maHdDaGhi = new ArrayList<String>();
+        boolean canXuLy = false;
+        for (int i = 0; i < lienKet.size() && conLai.signum() > 0; i++) {
+            var l = lienKet.get(i);
+            // Mỗi hoá đơn nhận tối đa phần đã tính cho nó; phần dư của cả yêu cầu dồn vào hoá đơn cuối (thành số dư như luật cũ).
+            BigDecimal phan = i == lienKet.size() - 1 ? conLai : conLai.min(l.soTienPhanBo().subtract(l.daPhanBo()).max(BigDecimal.ZERO));
+            if (phan.signum() <= 0) continue;
+            conLai = conLai.subtract(phan);
+            repo.congDaPhanBo(y.id(), l.hoaDonId(), phan);
+            var hd = repo.timHoaDon(l.hoaDonId()).orElseThrow();
+            var ket = thanhToanService.ghiNhanTuPayos(l.hoaDonId(), phan, ngayThu, y.nguoiTaoId());
+            if (ket.tuChoi() != null) {
+                canXuLy = true;
+                String lyDo = ThanhToanService.KetQuaGhiNhanPayos.HOA_DON_DA_HUY.equals(ket.tuChoi()) ? "đã huỷ" : "đã quyết toán";
+                thongBaoService.taoKhiPayosCanXuLy(hd.id(), hd.toaNhaId(), hd.toChucId(),
+                        "Tiền đã về nhưng hoá đơn %s (phòng %s) %s: %s đ đang chờ — xử lý tay (mã giao dịch %s)."
+                                .formatted(hd.maHoaDon(), hd.soPhong(), lyDo, tien(phan), ma));
+                continue;
+            }
+            var tt = ket.thanhToan();
+            if (thanhToanDau == null) { thanhToanDau = tt.thanhToanId(); hdDau = hd; }
+            maHdDaGhi.add(hd.maHoaDon());
+            daGhi = daGhi.add(phan);
+            BigDecimal daThuSau = new BigDecimal(tt.daThu()), tong = new BigDecimal(tt.tongTien());
+            thua = thua.add(daThuSau.subtract(tong).max(BigDecimal.ZERO).subtract(daThuSau.subtract(phan).subtract(tong).max(BigDecimal.ZERO)));
         }
-        var tt = ket.thanhToan();
-        repo.themGiaoDich(toChucId, ma, y.id(), g.orderCode(), g.amount(), g.thoiDiem(), nguon, "DA_GHI", tt.thanhToanId(), g.duLieu().toString());
-        repo.datTrangThai(y.id(), repo.daNhan(y.id()).compareTo(y.soTien()) >= 0 ? "DA_NHAN" : "DA_NHAN_MOT_PHAN");
-        BigDecimal daThuSau = new BigDecimal(tt.daThu()), tong = new BigDecimal(tt.tongTien());
-        BigDecimal thua = daThuSau.subtract(tong).max(BigDecimal.ZERO).subtract(daThuSau.subtract(g.amount()).subtract(tong).max(BigDecimal.ZERO));
-        String noiDung = "Phòng %s đã trả %s đ cho hoá đơn %s qua payOS".formatted(hd.soPhong(), tien(g.amount()), hd.maHoaDon())
-                + (thua.signum() > 0 ? " (thừa %s đ, đã thành số dư)".formatted(tien(thua)) : "");
-        thongBaoService.taoKhiPayosDaNhan(hd.id(), hd.toaNhaId(), hd.toChucId(), noiDung);
+        repo.themGiaoDich(toChucId, ma, y.id(), g.orderCode(), g.amount(), g.thoiDiem(), nguon, thanhToanDau == null ? "CAN_XU_LY" : "DA_GHI", thanhToanDau, g.duLieu().toString());
+        repo.datTrangThai(y.id(), canXuLy ? "CAN_XU_LY" : repo.daNhan(y.id()).compareTo(y.soTien()) >= 0 ? "DA_NHAN" : "DA_NHAN_MOT_PHAN");
+        if (hdDau == null) return;
+        String noiDung = maHdDaGhi.size() == 1
+                ? "Phòng %s đã trả %s đ cho hoá đơn %s qua payOS".formatted(hdDau.soPhong(), tien(daGhi), hdDau.maHoaDon())
+                : "Phòng %s đã trả %s đ cho %d hoá đơn (%s) qua payOS".formatted(hdDau.soPhong(), tien(daGhi), maHdDaGhi.size(), String.join(", ", maHdDaGhi));
+        thongBaoService.taoKhiPayosDaNhan(hdDau.id(), hdDau.toaNhaId(), hdDau.toChucId(), noiDung + (thua.signum() > 0 ? " (thừa %s đ, đã thành số dư)".formatted(tien(thua)) : ""));
     }
 
     private void ghiBoQua(long toChucId, GiaoDich g, String nguon) {

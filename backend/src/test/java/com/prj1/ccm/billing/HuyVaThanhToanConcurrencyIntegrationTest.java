@@ -155,7 +155,7 @@ class HuyVaThanhToanConcurrencyIntegrationTest {
                 // Ghi nhận thanh toán 500,000 đ
                 thanhToanService.ghiNhan(
                         1L, kyId, hoaDonId,
-                        new YeuCauThanhToan(new BigDecimal("500000.00"), HinhThucThanhToan.CHUYEN_KHOAN, LocalDate.of(2026, 8, 5), false),
+                        new YeuCauThanhToan(new BigDecimal("500000.00"), HinhThucThanhToan.CHUYEN_KHOAN, LocalDate.of(2026, 8, 5), false, "Khách chuyển thẳng cho chủ"),
                         quanLy
                 );
                 thuTienDaKhoa.countDown();
@@ -272,7 +272,7 @@ class HuyVaThanhToanConcurrencyIntegrationTest {
         // Thu 500,000 đ
         ThongTinThanhToan thanhToan = thanhToanService.ghiNhan(
                 1L, kyId, hoaDonId,
-                new YeuCauThanhToan(new BigDecimal("500000.00"), HinhThucThanhToan.CHUYEN_KHOAN, LocalDate.of(2026, 8, 5), false),
+                new YeuCauThanhToan(new BigDecimal("500000.00"), HinhThucThanhToan.CHUYEN_KHOAN, LocalDate.of(2026, 8, 5), false, "Khách chuyển thẳng cho chủ"),
                 quanLy
         );
 
@@ -299,7 +299,7 @@ class HuyVaThanhToanConcurrencyIntegrationTest {
         // Thu tiền 500,000 đ
         thanhToanService.ghiNhan(
                 1L, kyId, hoaDonId,
-                new YeuCauThanhToan(new BigDecimal("500000.00"), HinhThucThanhToan.CHUYEN_KHOAN, LocalDate.of(2026, 8, 5), false),
+                new YeuCauThanhToan(new BigDecimal("500000.00"), HinhThucThanhToan.CHUYEN_KHOAN, LocalDate.of(2026, 8, 5), false, "Khách chuyển thẳng cho chủ"),
                 quanLy
         );
 

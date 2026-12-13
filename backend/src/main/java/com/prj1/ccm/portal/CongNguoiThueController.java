@@ -116,22 +116,22 @@ public class CongNguoiThueController {
         return hopDongService.chiTietCuaNguoiThue(hopDongId, nguoiDungHienTai(request));
     }
 
-    /** Thông tin chuyển khoản của toà người thuê đang ở (không lộ cấu hình Bên A). */
+    /** Toà người thuê đang ở và tổ chức đã bật payOS chưa (không còn số tài khoản: chỉ trả tiền qua payOS). */
     @GetMapping("/thanh-toan")
     public ThongTinThanhToanCong thanhToan(HttpServletRequest request) {
         return congThanhToanService.thongTin(nguoiDungHienTai(request));
     }
 
-    /** Người thuê báo đã chuyển khoản cho hoá đơn của mình; lặp lại không tạo thông báo mới. */
-    @PostMapping("/hoa-don/{hoaDonId}/bao-da-chuyen")
-    public ThongTinBaoDaChuyen baoDaChuyen(@PathVariable Long hoaDonId, HttpServletRequest request) {
-        return congThanhToanService.baoDaChuyen(hoaDonId, nguoiDungHienTai(request));
-    }
-
     /** QR payOS cho đúng số còn nợ của hoá đơn của chính người thuê (số tiền không nhận từ client). */
     @PostMapping("/hoa-don/{hoaDonId}/payos")
     public YeuCauPayosDto taoQrPayos(@PathVariable Long hoaDonId, HttpServletRequest request) {
-        return payosService.taoChoNguoiThue(hoaDonId, nguoiDungHienTai(request));
+        return payosService.taoChoNguoiThue(List.of(hoaDonId), nguoiDungHienTai(request));
+    }
+
+    /** Một QR payOS trả gộp nhiều hoá đơn còn nợ của chính người thuê, cùng một hợp đồng (số tiền do server tính). */
+    @PostMapping("/payos/gop")
+    public YeuCauPayosDto taoQrGopPayos(@RequestBody YeuCauThanhToanPayosController.YeuCauGop yeuCau, HttpServletRequest request) {
+        return payosService.taoChoNguoiThue(yeuCau.hoaDonIds(), nguoiDungHienTai(request));
     }
 
     private NguoiDung nguoiDungHienTai(HttpServletRequest request) {

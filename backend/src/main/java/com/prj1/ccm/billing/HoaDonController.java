@@ -27,7 +27,6 @@ public class HoaDonController {
     private final PhatHanhHoaDonService phatHanhHoaDonService;
     private final HoaDonChiTietService hoaDonChiTietService;
     private final ThanhToanService thanhToanService;
-    private final MaQrChuyenKhoanService maQrChuyenKhoanService;
     private final HoaDonPdfService hoaDonPdfService;
 
     public HoaDonController(
@@ -38,7 +37,6 @@ public class HoaDonController {
             PhatHanhHoaDonService phatHanhHoaDonService,
             HoaDonChiTietService hoaDonChiTietService,
             ThanhToanService thanhToanService,
-            MaQrChuyenKhoanService maQrChuyenKhoanService,
             HoaDonPdfService hoaDonPdfService
     ) {
         this.tinhDuThaoHoaDonService = tinhDuThaoHoaDonService;
@@ -48,7 +46,6 @@ public class HoaDonController {
         this.phatHanhHoaDonService = phatHanhHoaDonService;
         this.hoaDonChiTietService = hoaDonChiTietService;
         this.thanhToanService = thanhToanService;
-        this.maQrChuyenKhoanService = maQrChuyenKhoanService;
         this.hoaDonPdfService = hoaDonPdfService;
     }
 
@@ -209,65 +206,6 @@ public class HoaDonController {
         return ResponseEntity.created(URI.create(
                 "/api/thanh-toan/" + ketQua.thanhToanId()
         )).body(ketQua);
-    }
-
-    /**
-     * FR-INV-10 issues a 900-second signed link for a current bank-transfer QR code whose account,
-     * amount, and payment content come from the selected invoice and its building.
-     *
-     * @param toaNhaId the building identifier
-     * @param kyId the payment-period identifier
-     * @param hoaDonId the invoice identifier
-     * @param request the current HTTP request carrying the authenticated user attribute
-     * @return the signed link for the generated QR image
-     */
-    @GetMapping("/{hoaDonId}/ma-qr-chuyen-khoan")
-    public ResponseEntity<LienKetMaQrChuyenKhoan> maQrChuyenKhoan(
-            @PathVariable Long toaNhaId,
-            @PathVariable Long kyId,
-            @PathVariable Long hoaDonId,
-            HttpServletRequest request
-    ) {
-        NguoiDung nguoiDung = (NguoiDung) request.getAttribute(AuthInterceptor.CURRENT_USER_ATTRIBUTE);
-        return ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .body(maQrChuyenKhoanService.taoLienKet(toaNhaId, kyId, hoaDonId, nguoiDung));
-    }
-
-    /**
-     * FR-INV-10 validates a path-bound, time-limited QR link and regenerates the current PNG without
-     * requiring a JWT or persisting the payload/image.
-     *
-     * @param toaNhaId the building identifier bound into the signature
-     * @param kyId the payment-period identifier bound into the signature
-     * @param hoaDonId the invoice identifier bound into the signature
-     * @param hetHan the signed Unix expiry second
-     * @param chuKy the HMAC signature
-     * @param request the current HTTP request, used to reject duplicate signed parameters
-     * @return the regenerated QR image
-     */
-    @GetMapping(value = "/{hoaDonId}/ma-qr-chuyen-khoan/xem", produces = MediaType.IMAGE_PNG_VALUE)
-    public ResponseEntity<byte[]> xemMaQrChuyenKhoan(
-            @PathVariable Long toaNhaId,
-            @PathVariable Long kyId,
-            @PathVariable Long hoaDonId,
-            @RequestParam long hetHan,
-            @RequestParam String chuKy,
-            HttpServletRequest request
-    ) {
-        if (coNhieuGiaTri(request, "hetHan") || coNhieuGiaTri(request, "chuKy")) {
-            throw new org.springframework.web.server.ResponseStatusException(
-                    HttpStatus.FORBIDDEN, "Liên kết mã QR không hợp lệ hoặc đã hết hạn");
-        }
-        return ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .contentType(MediaType.IMAGE_PNG)
-                .body(maQrChuyenKhoanService.taoAnh(toaNhaId, kyId, hoaDonId, hetHan, chuKy));
-    }
-
-    private boolean coNhieuGiaTri(HttpServletRequest request, String tenThamSo) {
-        String[] giaTri = request.getParameterValues(tenThamSo);
-        return giaTri != null && giaTri.length != 1;
     }
 
     /**
