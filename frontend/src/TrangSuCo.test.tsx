@@ -13,6 +13,7 @@ const bgChoDuyet = [{ id: 7, maBaoGia: 'BG-7', phienBan: 1, trangThai: 'CHO_DUYE
   { thuTu: 2, tenHangMuc: 'Công thay', soLuong: 1, donVi: 'lần', donGia: 280000, thanhTien: 280000 }] }]
 let DATA: object[]
 let BAO_GIA: Record<number, object[]>
+let DA_TRA: Record<number, number[]>
 let container: HTMLDivElement
 let root: Root
 let calls: Array<[string, RequestInit | undefined]>
@@ -24,6 +25,7 @@ beforeEach(() => {
   window.history.replaceState({}, '', '/su-co')
   container = document.createElement('div'); document.body.append(container); root = createRoot(container)
   calls = []; BAO_GIA = { 8: bgChoDuyet }; dieuHuong.mockClear()
+  DA_TRA = {}
   DATA = [
     yc(1, { hangMuc: 'Đèn hành lang' }),
     yc(2, { trangThai: 'DA_TIEP_NHAN' }),
@@ -38,6 +40,14 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     calls.push([url, init])
+    const thanhToan = url.match(/^\/api\/yeu-cau-sua-chua\/(\d+)\/thanh-toan-tho$/)
+    if (thanhToan) {
+      const id = Number(thanhToan[1])
+      const soTien = DA_TRA[id] ??= []
+      if (init?.method === 'POST') soTien.push(JSON.parse(String(init.body)).soTien)
+      const rows = soTien.map((tien, i) => ({ id: i + 1, maThanhToan: `TT-${i + 1}`, yeuCauId: id, baoGiaId: 7, soTien: tien, phuongThuc: 'TIEN_MAT', nguoiXacNhanId: 2, xacNhanLuc: nay }))
+      return json(init?.method === 'POST' ? rows[rows.length - 1] : rows)
+    }
     if (init?.method === 'POST' || init?.method === 'PUT') return new Response(null, { status: 204 })
     if (url === '/api/toa-nha') return json([{ id: 1, ten: 'Toà A' }])
     if (url === '/api/toa-nha/1/phong') return json([{ id: 11, soPhong: '101' }])
@@ -47,7 +57,7 @@ beforeEach(() => {
     if (bg) return json(BAO_GIA[Number(bg[1])] ?? [])
     const m = url.match(/^\/api\/yeu-cau-sua-chua\/(\d+)$/)
     if (m) return json(DATA.find((r) => (r as { id: number }).id === Number(m[1])))
-    if (url.includes('/thanh-toan-tho')) return json([])
+    if (url.endsWith('/chung-tu-thanh-toan')) return new Response(JSON.stringify({ thongBao: 'Không tải được chứng từ' }), { status: 503, headers: { 'Content-Type': 'application/json' } })
     throw new Error(`Unexpected request ${url}`)
   }))
 })
@@ -180,6 +190,50 @@ describe('TrangSuCo (3 nhóm + chi tiết 8 bước)', () => {
     await mo(5)
     expect(container.querySelector('.sc-ct .ma-chandinh')).toBeNull()
     expect(container.textContent).toContain('Lịch sử')
+  })
+
+  it('sự cố đã đóng hiện tên thợ được phân công dù thợ không có trong danh sách đang hoạt động', async () => {
+    DATA[4] = yc(5, { maYeuCau: 'SC-202612-0332', trangThai: 'DA_DONG', nguoiXuLyId: 520, tenNguoiXuLy: 'Nguyễn Văn Thợ', taoLuc: nay, choXacNhanLuc: nay })
+    await mo(5)
+    expect(container.textContent).toContain('Nguyễn Văn Thợ')
+    expect(container.textContent).not.toContain('Thợ #520')
+  })
+
+  it('chỉ tích bước trả thợ khi trả đủ và giữ dấu tích khi mở lại', async () => {
+    BAO_GIA[5] = bgChoDuyet.map((b) => ({ ...b, yeuCauId: 5, trangThai: 'DA_DUYET' }))
+    await mo(5)
+    expect(buocNay()).toBe('Trả tiền thợ')
+    const ghi = async (tien?: string) => {
+      await act(async () => nut('Ghi nhận trả thợ')!.click())
+      const soTien = container.querySelector<HTMLInputElement>('.sc-ct input[type="number"]')!
+      if (tien) await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(soTien, tien); soTien.dispatchEvent(new Event('input', { bubbles: true })) })
+      await act(async () => soTien.form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+    }
+    await ghi('100000')
+    expect(container.textContent).toContain('TT-1')
+    expect(buocNay()).toBe('Trả tiền thợ')
+    await ghi()
+    expect(container.textContent).toContain('TT-2')
+    const buocTraTho = () => container.querySelector('.ma-buoc li:last-child')?.textContent
+    expect(buocTraTho()).toBe('✓ Trả tiền thợ')
+    expect(container.querySelector('.ma-buoc-gon')?.textContent).toBe('✓ Đã trả đủ tiền thợ')
+    await act(async () => root.unmount()); root = createRoot(container)
+    await mo(5)
+    expect(buocTraTho()).toBe('✓ Trả tiền thợ')
+    await act(async () => nut('Xem phiếu chi phí và thanh toán')!.click())
+    expect(container.textContent).toContain('Không tải được chứng từ')
+    expect(buocTraTho()).toBe('✓ Trả tiền thợ')
+    await act(async () => hang().find((a) => a.dataset.repairRow === '4')!.click())
+    expect(buocNay()).toBe('Nghiệm thu')
+    expect(buocTraTho()).toBe('Trả tiền thợ')
+  })
+
+  it('không báo còn nợ do sai số số lẻ khi hai khoản đã cộng đủ', async () => {
+    BAO_GIA[5] = bgChoDuyet.map((b) => ({ ...b, yeuCauId: 5, trangThai: 'DA_DUYET', tongTien: 0.8 }))
+    DA_TRA[5] = [0.1, 0.7]
+    await mo(5)
+    expect(container.querySelector('.ma-buoc li:last-child')?.textContent).toBe('✓ Trả tiền thợ')
+    expect(nut('Ghi nhận trả thợ')).toBeUndefined()
   })
 
   it('?yeuCauId= cũ vẫn mở đúng sự cố', async () => {

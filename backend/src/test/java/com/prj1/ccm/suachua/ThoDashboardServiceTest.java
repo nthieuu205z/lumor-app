@@ -83,7 +83,7 @@ class ThoDashboardServiceTest {
                 MucDo.THUONG, TrangThaiYeuCau.DA_PHAN_CONG, 20L, NOW, tho2.id(), NOW,
                 null, null, null, null, NOW
         );
-        var view = new YeuCauSuaChuaRepository.YeuCauSuaChuaView(yc, 1L, "Toà A", "101", 1, "0999100001");
+        var view = new YeuCauSuaChuaRepository.YeuCauSuaChuaView(yc, 1L, "Toà A", "101", 1, "0999100001", null);
         when(yeuCauRepo.findById(100L)).thenReturn(Optional.of(view));
 
         assertThatThrownBy(() -> service.layChiTietCongViec(tho1, 100L))
@@ -98,7 +98,7 @@ class ThoDashboardServiceTest {
                 MucDo.THUONG, TrangThaiYeuCau.DA_DONG, 20L, NOW, tho2.id(), NOW,
                 BigDecimal.ZERO, null, null, null, NOW
         );
-        var view = new YeuCauSuaChuaRepository.YeuCauSuaChuaView(yc, 1L, "Toà A", "101", 1, "0999100001");
+        var view = new YeuCauSuaChuaRepository.YeuCauSuaChuaView(yc, 1L, "Toà A", "101", 1, "0999100001", null);
         when(yeuCauRepo.findById(100L)).thenReturn(Optional.of(view));
 
         assertThatThrownBy(() -> service.layChungTu(tho1, 100L))
@@ -113,7 +113,7 @@ class ThoDashboardServiceTest {
                 MucDo.THUONG, TrangThaiYeuCau.DANG_XU_LY, 20L, NOW, tho1.id(), NOW,
                 null, null, null, null, NOW
         );
-        var view = new YeuCauSuaChuaRepository.YeuCauSuaChuaView(yc, 1L, "Toà A", "101", 1, "0999100001");
+        var view = new YeuCauSuaChuaRepository.YeuCauSuaChuaView(yc, 1L, "Toà A", "101", 1, "0999100001", null);
         when(yeuCauRepo.findById(100L)).thenReturn(Optional.of(view));
 
         // Empty items
@@ -140,7 +140,7 @@ class ThoDashboardServiceTest {
                 MucDo.THUONG, TrangThaiYeuCau.DANG_XU_LY, 20L, NOW, tho1.id(), NOW,
                 null, null, null, null, NOW
         );
-        var view = new YeuCauSuaChuaRepository.YeuCauSuaChuaView(yc, 1L, "Toà A", "101", 1, "0999100001");
+        var view = new YeuCauSuaChuaRepository.YeuCauSuaChuaView(yc, 1L, "Toà A", "101", 1, "0999100001", null);
         when(yeuCauRepo.findById(100L)).thenReturn(Optional.of(view));
         when(phanQuyenService.layToaNhaNeuNhanVienDuocXem(quanLy, 1L)).thenReturn(mock(ToaNha.class));
 
@@ -163,7 +163,7 @@ class ThoDashboardServiceTest {
                 MucDo.THUONG, TrangThaiYeuCau.DA_DONG, 20L, NOW, tho1.id(), NOW,
                 new BigDecimal("300000.00"), null, null, null, NOW
         );
-        var view = new YeuCauSuaChuaRepository.YeuCauSuaChuaView(yc, 1L, "Toà A", "101", 1, "0999100001");
+        var view = new YeuCauSuaChuaRepository.YeuCauSuaChuaView(yc, 1L, "Toà A", "101", 1, "0999100001", null);
         when(yeuCauRepo.findById(100L)).thenReturn(Optional.of(view));
         when(phanQuyenService.layToaNhaNeuNhanVienDuocXem(quanLy, 1L)).thenReturn(mock(ToaNha.class));
 

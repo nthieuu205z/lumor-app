@@ -16,6 +16,20 @@ const set = (el: HTMLInputElement | HTMLTextAreaElement, v: string) => {
 }
 
 describe('Báo hỏng (khách thuê)', () => {
+  it.each(['DA_DONG', 'DA_HUY'])('yêu cầu %s không còn dòng điều phối thợ hoặc mức khẩn', async (trangThai) => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url === '/api/cong/hop-dong') return json([])
+      if (url.startsWith('/api/cong/yeu-cau-sua-chua')) return json([{ id: 332, maYeuCau: 'SC-202612-0332', soPhong: '101', hangMuc: 'Điều hoà', moTa: 'Điều hoà không mát', mucDo: 'KHAN_CAP', trangThai, tenTrangThai: trangThai === 'DA_DONG' ? 'Đã đóng' : 'Đã huỷ', nguoiXuLyId: 520, taoLuc: '2026-12-13T08:00:00Z', anh: [] }])
+      throw new Error(`Unexpected request ${url}`)
+    }))
+    root = createRoot(container)
+    await act(async () => root!.render(<BaoHongKhach token="tenant-token" />))
+    expect(container.textContent).toContain('SC-202612-0332')
+    expect(container.textContent).toContain('Phòng 101')
+    expect(container.querySelector('.nt-su-co')?.textContent).not.toMatch(/đã có thợ nhận|chưa giao thợ|khẩn cấp/i)
+  })
+
   it('liệt kê yêu cầu của mình, chọn sẵn phòng duy nhất, gửi form bằng POST /api/yeu-cau-sua-chua', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)

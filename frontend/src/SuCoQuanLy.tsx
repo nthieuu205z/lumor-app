@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type MouseEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent, type MouseEvent } from 'react'
 import { bayGio } from './dongHo'
 import { fetchChiTietSuaChua, fetchLienKetAnh, fetchPhong, type ThongTinPhong, type ThongTinYeuCauSuaChua } from './api'
 import { managementRequest, type Worker } from './managementApi'
@@ -67,6 +67,7 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
   const [workerIds, setWorkerIds] = useState<Record<number, string>>({})
   const [costs, setCosts] = useState<Record<number, { chiPhi: string; benChiuChiPhi: string }>>({})
   const [lanTai, setLanTai] = useState(0)
+  const [khoaDaTraDu, setKhoaDaTraDu] = useState<string | null>(null)
   const [form, setForm] = useState({ phongId: '', hangMuc: '', moTa: '', mucDo: 'THUONG' })
   const action = useAction()
   const toaNhaId = building.buildingId
@@ -133,6 +134,8 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
 
   const baoGiaCho = chon ? cho[chon.id] : undefined
   const idChonThuc = chon?.id ?? null
+  const khoaThanhToan = `${idChonThuc}-${lanTai}`
+  const capNhatTraDu = useCallback((daTraDu: boolean) => setKhoaDaTraDu(daTraDu ? khoaThanhToan : null), [khoaThanhToan])
   const idToaChon = chon ? danhSachToa.find((b) => b.ten === chon.toaNha)?.id ?? toaNhaId : null
   const chonKetThuc = chon ? ['DA_DONG', 'DA_HUY'].includes(chon.trangThai) : false
   useEffect(() => {
@@ -176,6 +179,7 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
   }, 'Đã duyệt báo giá.')
   const tuChoiBg = (e: FormEvent, b: BaoGiaSuaChua) => { e.preventDefault(); if (chon) void action.run(async () => { await tuChoiBaoGia(token, chon.id, b.id, lyDo.trim()); setTuChoi(false); setLyDo(''); await sauKhiGhi() }, 'Đã từ chối báo giá, thợ sẽ chỉnh lại.') }
   const tho = chon?.nguoiXuLyId ? workers.find((w) => w.id === chon.nguoiXuLyId) : undefined
+  const tenTho = chon?.tenNguoiXuLy ?? tho?.hoTen
 
   const bieuMauTao = (
     <form className="sc-form" onSubmit={create} aria-label="Báo sự cố mới">
@@ -189,7 +193,8 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
     </form>
   )
 
-  const buocNay = chon ? buocHienTai(chon, Boolean(baoGiaCho)) : 0
+  const hoanTat = chon?.trangThai === 'DA_DONG' && khoaDaTraDu === khoaThanhToan
+  const buocNay = hoanTat ? BUOC.length + 1 : chon ? buocHienTai(chon, Boolean(baoGiaCho)) : 0
   const chiTiet = chon && (
     <section className="card sc-ct" aria-labelledby="su-co-ngan" data-repair-detail={chon.id}>
       <div className="sc-ct-dau">
@@ -205,11 +210,11 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
       <p>{chon.moTa}</p>
       {chon.trangThai === 'DA_HUY'
         ? <p style={{ color: 'var(--ma-urgent)' }}>Đã huỷ{chon.lyDoHuy ? `: ${chon.lyDoHuy}` : '.'}</p>
-        : <ThanhBuoc nhan="Tiến độ" buoc={BUOC.map((ten, i) => ({ ten, trangThai: i + 1 < buocNay ? 'xong' : i + 1 === buocNay ? 'nay' : 'cho' }))} />}
+        : <>{hoanTat && <p className="ma-buoc-gon">✓ Đã trả đủ tiền thợ</p>}<ThanhBuoc nhan="Tiến độ" buoc={BUOC.map((ten, i) => ({ ten, trangThai: i + 1 < buocNay ? 'xong' : i + 1 === buocNay ? 'nay' : 'cho' }))} /></>}
 
       {baoGiaCho && (
         <div className="sc-khoi">
-          <h3>Báo giá của thợ {tho?.hoTen ?? (chon.nguoiXuLyId ? `#${chon.nguoiXuLyId}` : '')}</h3>
+          <h3>Báo giá của thợ{tenTho ? ` ${tenTho}` : ''}</h3>
           {baoGiaCho.moTa && <p className="sc-phu">{baoGiaCho.moTa}</p>}
           <div className="table-wrap"><table className="table">
             <thead><tr><th>Hạng mục</th><th className="num">SL</th><th className="num">Đơn giá</th><th className="num">Thành tiền</th></tr></thead>
@@ -236,7 +241,7 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
 
       <dl className="kv">
         <dt>Người thuê liên hệ</dt><dd>{chon.soDienThoaiLienHe ? <a href={`tel:${chon.soDienThoaiLienHe}`}>{dinhDangSdt(chon.soDienThoaiLienHe)}</a> : 'Chưa có'}</dd>
-        <dt>Thợ</dt><dd>{chon.nguoiXuLyId ? <>{tho?.hoTen ?? `Thợ #${chon.nguoiXuLyId}`}{tho?.soDienThoai && <> · <a href={`tel:${tho.soDienThoai}`}>{dinhDangSdt(tho.soDienThoai)}</a></>}</> : 'Chưa giao'}</dd>
+        <dt>Thợ</dt><dd>{chon.nguoiXuLyId ? <>{tenTho ?? 'Không có thông tin thợ'}{tho?.soDienThoai && <> · <a href={`tel:${tho.soDienThoai}`}>{dinhDangSdt(tho.soDienThoai)}</a></>}</> : 'Chưa giao'}</dd>
         <dt>Chi phí</dt><dd>{chon.chiPhi != null ? tien(chon.chiPhi) : baoGiaCho ? `${tien(baoGiaCho.tongTien)} (chờ duyệt)` : 'Chưa có báo giá'}</dd>
         {!!chon.anh?.length && <><dt>Ảnh</dt><dd><span className="sc-hang">{chon.anh.map((p) => photoUrls[p.id]
           ? <img key={p.id} src={photoUrls[p.id]} alt={`Ảnh sự cố ${chon.id}`} style={{ maxWidth: 200, maxHeight: 160, objectFit: 'contain', borderRadius: 'var(--ma-radius-md)' }} />
@@ -270,7 +275,7 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
 
       {/* Báo giá đã duyệt/bị thay + thanh toán thợ; phần chờ duyệt nằm ở trên để nút Duyệt ở chân thẻ. */}
       {(CO_THE_CO_BAO_GIA.includes(chon.trangThai) || chonKetThuc) && (
-        <QuanLyBaoGiaVaThanhToan key={`${chon.id}-${lanTai}`} token={token} yeuCauId={chon.id} anChoDuyet />
+        <QuanLyBaoGiaVaThanhToan key={khoaThanhToan} token={token} yeuCauId={chon.id} onDaTraDu={capNhatTraDu} anChoDuyet />
       )}
 
       {!chonKetThuc && (

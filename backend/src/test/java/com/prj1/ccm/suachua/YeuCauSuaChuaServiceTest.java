@@ -113,7 +113,8 @@ class YeuCauSuaChuaServiceTest {
                 "Toà A",
                 "101",
                 1,
-                "0900000003"
+                "0900000003",
+                null
         );
     }
 
