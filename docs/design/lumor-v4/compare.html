@@ -1,0 +1,19 @@
+<!doctype html><html lang="vi" data-theme="light"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>So sánh Lumor V4</title>
+<link rel="stylesheet" href="prototype/style.css"><link rel="stylesheet" href="prototype/lumor.css">
+<style>body{padding:24px;max-width:1840px;margin:auto}header{border-bottom:1px solid var(--line);padding-bottom:20px}main{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:20px auto}figure{min-width:0;margin:0}img{width:100%;display:block;margin-top:12px;border:1px solid var(--line)}figcaption{font-weight:550}main.phone{max-width:840px}nav{margin-top:14px}@media(max-width:760px){main{grid-template-columns:1fr}body{padding:16px}}</style>
+<header><div class="spread"><h1>Lumor · Trước và sau</h1><a class="btn pri" id="open">Mở bản mẫu</a></div>
+<nav class="acts"><select id="screen" aria-label="Màn hình" class="sel"></select><select id="size" class="sel" aria-label="Chiều rộng"><option>1440</option><option>390</option></select><label><input type="checkbox" id="dark"> V4 tối</label></nav>
+<p class="sub">Bấm ảnh để đọc ở kích thước gốc. Ảnh app cũ và dữ liệu mẫu có thể khác kỳ.</p></header>
+<main></main><script>
+const pages=[["Chủ · Hôm nay", "chu/hom-nay", "y9/hom-nay"], ["Chủ · Báo cáo", "chu/bao-cao", "y11/rasoat/bao-cao"], ["Chủ · Điện và nước", "chu/bao-cao/tieu-thu", "y11/rasoat/bao-cao-tt"], ["Quản lý · Hôm nay", "ql/hom-nay", "y9/ql-hom-nay"], ["Quản lý · Thu tiền", "ql/thu-tien", "y9/thu-tien"], ["Thợ · Việc của tôi", "tho/viec-tho", "y9/tho-viec"], ["Người thuê · Hoá đơn cần trả", "khach/can-tra", "y9/nt-hoa-don"], ["QTHT · Nền tảng", "qtht/nen-tang", null]];
+const $=s=>document.querySelector(s),pick=$('#screen'),width=$('#size'),night=$('#dark');
+pages.forEach(([title],i)=>pick.add(new Option(title,i)));
+function show(reset=false){const [title,route,old]=pages[pick.value],phone=/^(tho|khach)/.test(route);
+ if(reset)width.value=phone?'390':'1440';const w=width.value;
+ night.disabled=w==='390'&&!phone;if(night.disabled)night.checked=false;
+ const theme=night.checked?'dark':'light';$('#open').href=`prototype/index.html?theme=${theme}#/${route}`;
+ const figure=(label,url)=>`<figure><figcaption>${label}</figcaption>${url?`<a href="${url}"><img alt="${label} · ${title}" src="${url}"></a>`:'<p class="empty">Chưa có ảnh trước</p>'}</figure>`;
+ $('main').className=w==='390'?'phone':'';
+ $('main').innerHTML=figure('Trước · App V3',old&&`../ui-redesign/v3/shots/${route==='khach/can-tra'&&w==='1440'?'y10/can-tra':old}-${w}.png`)+figure('Sau · Lumor V4',`shots/${route.replaceAll('/','-')}-${w}-${theme}.png`)}
+pick.onchange=()=>show(true);width.onchange=night.onchange=()=>show();show(true);
+</script></html>

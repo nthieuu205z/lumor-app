@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lumor</title>
+<script>
+const root=document.documentElement, params=new URLSearchParams(location.search);
+root.dataset.theme=params.get('theme')||localStorage.getItem('lumor-v4')||'light';
+</script>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="lumor.css"></head>
+<body><div class="app"></div><dialog aria-labelledby="dialogTitle"></dialog>
+<script src="data.js"></script><script src="ui.js"></script><script src="reports.js"></script><script src="money.js"></script><script src="pages.js"></script></body></html>
