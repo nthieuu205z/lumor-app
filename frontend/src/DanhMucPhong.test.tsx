@@ -28,6 +28,28 @@ describe('DanhMucPhong', () => {
     vi.restoreAllMocks()
   })
 
+  it.each([2, 99])('mở form cho đúng toà %i, không rơi về toà đầu nếu không có quyền', async (id) => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/toa-nha') return jsonResponse([toaA, toaB])
+      if (init?.method === 'POST') return jsonResponse({ ...phong101, toaNhaId: id }, 201)
+      return jsonResponse([])
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    root = createRoot(container)
+    await act(async () => root.render(<DanhMucPhong token="qa" toaCoDinhId={id} focusForm />))
+    const form = container.querySelector('[data-testid="room-form"]')
+    if (id === 99) {
+      expect(form).toBeNull()
+      expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/api/toa-nha'])
+    } else {
+      expect(document.activeElement).toBe(container.querySelector('input[name="soPhong"]'))
+      await fill('soPhong', '101'); await fill('loaiPhong', 'Studio')
+      await act(async () => submitForm('room-form'))
+      expect(fetchMock).toHaveBeenCalledWith('/api/toa-nha/2/phong', expect.objectContaining({ method: 'POST' }))
+      expect(fetchMock.mock.calls.some(([url]) => url.startsWith('/api/toa-nha/1/'))).toBe(false)
+    }
+  })
+
   it('FR-BLD-02 lists rooms for the selected building and reloads by floor filter', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)

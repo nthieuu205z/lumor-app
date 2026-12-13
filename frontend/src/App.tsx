@@ -400,7 +400,7 @@ function KhungUngDung({ nguoiDung, token, viTri, ketQuaTuyen, laManHinhHep, laMa
   useEffect(() => { document.title = tieuDeTab ? `${tieuDeTab} — Lumor` : 'Lumor' }, [tieuDeTab])
 
   const nguoi = { initials: layChuCaiDau(nguoiDung.hoTen), name: nguoiDung.hoTen, role: nguoiDung.tenVaiTro }
-  const oChonToa = quanLy ? <ChonToa collapsed={laManHinhThuGon && !coNgan} /> : undefined
+  const oChonToa = quanLy ? <ChonToa vaiTro={vaiTro} collapsed={laManHinhThuGon && !coNgan} /> : undefined
   const kieuNav = coThanhDuoi ? 'bar' : coNgan ? 'drawer' : 'side'
 
   return (
@@ -471,7 +471,7 @@ function ManTheoKhoa({ khoa, capNhatChuaDoc, ...p }: TrangProps & { khoa: KhoaTr
     case 'hoa-don': return <ManHoaDon {...p} />
     case 'toa-nha': return <DanhMucToaNha token={token} vaiTro={vaiTro} mobile={mobile} />
     case 'ho-so-toa': return <HoSoToa360 {...p} />
-    case 'phong': return <DanhMucPhong token={token} mobile={mobile} />
+    case 'phong': return <DanhMucPhong key={`${token}|${p.thamSo.toaNhaId ?? ''}`} token={token} mobile={mobile} dieuHuong={p.dieuHuong} toaCoDinhId={p.thamSo.toaNhaId === undefined ? undefined : Number(p.thamSo.toaNhaId)} focusForm={p.thamSo.toaNhaId !== undefined} />
     case 'ho-so-phong': return <HoSoPhong360 {...p} />
     case 'nguoi-thue': return <HoSoNguoiThue token={token} vaiTro={vaiTro} />
     case 'ho-so-nguoi-thue': return <HoSoNguoiThue360 {...p} />

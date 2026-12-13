@@ -156,7 +156,7 @@ export default function HoSoToa360({ token, vaiTro, mobile, thamSo, dieuHuong }:
 
   const soDo = (
     <Card title="Sơ đồ phòng" action={<span className="hs-chuthich"><span className="no">đang nợ</span><span className="trong">trống</span><span className="sua">đang sửa</span></span>}>
-      {phong.length === 0 ? <p className="t-sm">Toà này chưa có phòng nào.{vaiTro === 'QUAN_LY' ? ' Dùng nút “Khai báo phòng” ở đầu trang.' : ''}</p> : tang.slice().reverse().map((t) => (
+      {phong.length === 0 ? <p className="t-sm">Toà này chưa có phòng nào.{coQuyenVanHanh ? ' Dùng nút “Thêm phòng” ở đầu trang.' : ''}</p> : tang.slice().reverse().map((t) => (
         <div key={t} className="hs-hang-tang">
           <div className="hs-tang">Tầng {t}</div>
           <div className="rooms hs-so-do">
@@ -226,7 +226,7 @@ export default function HoSoToa360({ token, vaiTro, mobile, thamSo, dieuHuong }:
           <>
             <a className="btn btn-secondary" href={`/dich-vu${q}`}>Giá dịch vụ</a>
             <Button variant="secondary" onClick={() => { setThongBao(null); setNganSua(true) }}>Sửa thông tin toà</Button>
-            {vaiTro === 'QUAN_LY' ? <a className="btn btn-secondary" href={`/phong${q}&moi=1`}>Khai báo phòng</a> : null}
+            <a className="btn btn-secondary" href={`/toa-nha/${toa.id}/phong/moi`}>Thêm phòng</a>
           </>
         ) : undefined}
       />

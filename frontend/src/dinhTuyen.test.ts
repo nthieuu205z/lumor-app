@@ -10,6 +10,13 @@ const MENU_CU: Record<VaiTro, string[]> = {
   NGUOI_THUE: ['/hoa-don-cua-toi', '/lich-su', '/tieu-thu', '/hop-dong', '/bao-hong'],
 }
 
+it.each(['CHU', 'QUAN_LY', 'QTHT', 'NGUOI_THUE', 'THO'])('giữ quyền màn thêm phòng của %s', (vaiTro) => {
+  const ketQua = timTuyen(vaiTro, '/toa-nha/3/phong/moi', '?toaNhaId=98')
+  if (vaiTro === 'CHU' || vaiTro === 'QUAN_LY') {
+    expect(ketQua).toEqual({ loai: 'trang', khoa: 'phong', thamSo: { toaNhaId: '3' } })
+  } else expect(ketQua.loai).not.toBe('trang')
+})
+
 describe('dinhTuyen — không mất mục nào', () => {
   it('đủ 42 mục menu cũ (+2 màn công khai = 44)', () => {
     expect(Object.values(MENU_CU).flat()).toHaveLength(42)

@@ -1,45 +1,65 @@
 import { useEffect, useState, type MouseEvent } from 'react'
-import { fetchToaNha } from '../api'
+import { fetchToaNha, type ThongTinToaNha } from '../api'
+import { EmptyState } from '../design/feedback/EmptyState'
 import DanhMucPhong from '../DanhMucPhong'
 import { FormToaNha } from '../DanhMucToaNha'
 import { Button } from '../design/core/Button'
 
 const BUOC = ['Tạo toà nhà đầu tiên', 'Thêm phòng', 'Mời thành viên']
 
-/** Onboarding sau "Tạo tổ chức" (chủ, tổ chức chưa có toà): toà → phòng (màn hàng loạt có sẵn) → mời thành viên. Bỏ qua được. */
-export function ManThietLap({ token, mobile, dieuHuong, onClick }: { token: string; mobile: boolean; dieuHuong: (duongDan: string) => void; onClick: (e: MouseEvent<HTMLElement>) => void }) {
+type Props = { token: string; mobile: boolean; dieuHuong: (duongDan: string) => void; onClick: (e: MouseEvent<HTMLElement>) => void }
+
+export function ManThietLap(props: Props) {
+  return <ThietLap key={props.token} {...props} />
+}
+
+function ThietLap({ token, mobile, dieuHuong, onClick }: Props) {
   useEffect(() => { document.title = 'Thiết lập tổ chức — Lumor' }, [])
   const [buoc, setBuoc] = useState<0 | 1 | 2 | null>(null)
-  useEffect(() => { void fetchToaNha(token).then((ds) => setBuoc(ds.length ? 1 : 0), () => setBuoc(0)) }, [token])
+  const [toa, setToa] = useState<ThongTinToaNha | null>(null)
+  const [loi, setLoi] = useState(false)
+  const [lanTai, setLanTai] = useState(0)
+  useEffect(() => {
+    let con = true
+    void fetchToaNha(token).then(([dau]) => {
+      if (con) { setToa(dau ?? null); setBuoc(dau ? 1 : 0) }
+    }, () => { if (con) setLoi(true) })
+    return () => { con = false }
+  }, [token, lanTai])
   const vaoApp = () => dieuHuong('/hom-nay')
+  const row = { display: 'flex', flexWrap: 'wrap', gap: 12 } as const
   return (
     <div onClick={onClick} style={{ maxWidth: 1040, margin: '0 auto', padding: mobile ? '16px' : '32px 24px', fontFamily: 'var(--ma-font-ui)', color: 'var(--ma-text-primary)' }}>
       <a href="/" aria-label="Lumor, về trang chủ"><img src="/brand/lumor-logo-nho.svg" alt="" width={115} height={26} /></a>
       <h1 style={{ margin: '24px 0 8px' }}>Thiết lập tổ chức của bạn</h1>
-      <ol aria-label="Các bước" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, listStyle: 'none', padding: 0, margin: '0 0 24px' }}>
+      <ol role="list" aria-label="Tiến độ thiết lập" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 24px', listStyle: 'none', padding: 0, margin: '0 0 24px' }}>
         {BUOC.map((ten, i) => (
-          <li key={ten} aria-current={buoc === i ? 'step' : undefined} style={{ padding: '6px 12px', borderRadius: 8, border: '1px solid var(--ma-border-input, #868f99)', fontWeight: buoc === i ? 600 : 400, background: buoc === i ? '#14181D' : 'transparent', color: buoc === i ? '#fff' : 'inherit' }}>
-            {i + 1}. {ten}
+          <li key={ten} aria-current={buoc === i ? 'step' : undefined} style={{ borderBottom: '2px solid', borderColor: buoc === i ? 'currentColor' : 'transparent', paddingBottom: 4, fontWeight: buoc === i ? 600 : 400 }}>
+            Bước {i + 1}/3 · {i === 0 && toa ? 'Thông tin toà nhà' : ten}
           </li>
         ))}
       </ol>
-      {buoc === 0 ? (
-        <section aria-label={BUOC[0]}>
-          <p>Khai báo toà nhà đầu tiên để bắt đầu thêm phòng và hợp đồng.</p>
-          <FormToaNha token={token} toa={null} mobile={mobile} onHuy={vaoApp} onXong={() => setBuoc(1)} />
-          <p style={{ marginTop: 16 }}><Button variant="text" onClick={vaoApp}>Bỏ qua, vào ứng dụng</Button></p>
+      {buoc === null ? (loi
+        ? <EmptyState kind="error" title="Không tải được danh sách toà" actionLabel="Thử lại" onAction={() => { setLoi(false); setLanTai((n) => n + 1) }} />
+        : <EmptyState kind="loading" title="Đang tải thiết lập…" />) : null}
+      {buoc !== null ? (
+        <section aria-label={toa ? 'Thông tin toà nhà' : BUOC[0]} hidden={buoc !== 0}>
+          <p>{toa ? `Đã lưu ${toa.ten}. Bạn có thể chỉnh sửa hoặc tiếp tục thêm phòng.` : 'Khai báo toà nhà đầu tiên để bắt đầu thêm phòng và hợp đồng.'}</p>
+          <FormToaNha key={toa?.id} token={token} toa={toa} mobile={mobile} onHuy={toa ? () => setBuoc(1) : vaoApp} onXong={(daLuu) => { setToa(daLuu); setBuoc(1) }} />
+          <p style={row}>{toa ? <Button variant="secondary" onClick={() => setBuoc(1)}>Tiếp tục: thêm phòng</Button> : <Button variant="text" onClick={vaoApp}>Bỏ qua, vào ứng dụng</Button>}</p>
         </section>
       ) : null}
-      {buoc === 1 ? (
-        <section aria-label={BUOC[1]}>
-          <DanhMucPhong token={token} mobile={mobile} />
-          <p style={{ marginTop: 16, display: 'flex', gap: 12 }}><Button onClick={() => setBuoc(2)}>Tiếp tục: mời thành viên</Button><Button variant="text" onClick={vaoApp}>Bỏ qua, vào ứng dụng</Button></p>
+      {toa ? (
+        <section aria-label={BUOC[1]} hidden={buoc !== 1}>
+          <p style={row}><Button variant="secondary" onClick={() => setBuoc(0)}>Quay lại</Button></p>
+          <DanhMucPhong token={token} mobile={mobile} toaCoDinhId={toa.id} trongThietLap />
+          <p style={row}><Button onClick={() => setBuoc(2)}>Tiếp tục: mời thành viên</Button><Button variant="text" onClick={vaoApp}>Bỏ qua, vào ứng dụng</Button></p>
         </section>
       ) : null}
       {buoc === 2 ? (
         <section aria-label={BUOC[2]}>
           <p>Mời quản lý, thợ hoặc người thuê vào tổ chức bằng email hoặc mã tham gia. Làm được cả sau này.</p>
-          <p style={{ display: 'flex', gap: 12 }}><Button onClick={() => dieuHuong('/thanh-vien')}>Mời thành viên</Button><Button variant="text" onClick={vaoApp}>Bỏ qua, vào ứng dụng</Button></p>
+          <p style={row}><Button variant="secondary" onClick={() => setBuoc(1)}>Quay lại</Button><Button onClick={() => dieuHuong('/thanh-vien')}>Mời thành viên</Button><Button variant="text" onClick={vaoApp}>Bỏ qua, vào ứng dụng</Button></p>
         </section>
       ) : null}
     </div>
