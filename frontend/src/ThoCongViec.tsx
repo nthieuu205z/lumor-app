@@ -496,6 +496,11 @@ function ChungTu({ data, voucherRef, dong }: { data: ChungTuThanhToanTho; vouche
       {voucherData ? (
         <div style={styleDrawerOverlay} role="dialog" aria-modal="true" aria-labelledby="voucher-title">
           <style>{`
+            @media screen and (max-width: 480px) {
+              #printable-voucher-congviec :is(th, td) { padding-inline: 4px !important; }
+              #printable-voucher-congviec td:last-child,
+              #printable-voucher-congviec table:first-of-type td:nth-child(4) { white-space: nowrap; }
+            }
             @media print {
               body * { visibility: hidden !important; }
               #printable-voucher-congviec, #printable-voucher-congviec * { visibility: visible !important; }
