@@ -67,3 +67,41 @@ DB có đúng 4 giao dịch từ fixture `QR74-731a6bbc0b`, đều `DA_GHI/WEBHO
 - Backend lượt đầu: 947 test, 938 pass, 2 fail, 7 skip. Hai test `NgayNghiepVuIntegrationTest` cộng UTC+7 lần thứ hai vì SQL giả định JVM ghi `Timestamp` ở UTC; Windows thực tế ghi theo zone JVM. Sửa cách diễn giải timestamp trong test theo `ZoneId.systemDefault()`, giữ nguyên assertion ngày nghiệp vụ và không đổi mã production. Chạy riêng lớp này sau sửa: `BUILD SUCCESSFUL`.
 - Backend lượt cuối: `JAVA_HOME=C:/Users/nthie/.jdks/jdk-24.0.2+12 ./gradlew test` → `BUILD SUCCESSFUL` (9m49s). JUnit XML: 947 tổng, **940 pass, 0 fail, 0 error, 7 skip**. Test 403 khi Thợ gia hạn, webhook cọc gia hạn và ca cọc đến muộn đều pass.
 - Frontend: `NODE_OPTIONS=--no-experimental-webstorage npm test` → 85 file, 773 pass, 0 fail; `npm run build` thành công. Vite có cảnh báo chunk >500 kB. Rà `git grep` xác nhận `TIEN_MAT`/“Tiền mặt” chỉ còn ở lịch sử và phần Thợ.
+
+## Ticket A — xác định đúng tiền cọc chuyển khi gia hạn
+
+Base `3c0097c` (PR #7). Cả hai nhánh tạo QR và sổ cọc từng cộng `THU_COC` theo phòng/người thuê/ngày liền nhau. `giaHan` cũ không lưu ID hợp đồng nguồn, bút toán chuyển hoặc nhật ký ghép cặp; sao chép dịch vụ/người ở cùng không chứng minh được quan hệ. `HIEU_LUC` cũng không chứng minh số tiền còn giữ. Hồ sơ ký hiển thị `tienCocThucThu` từ khoản thực thu vào riêng hợp đồng; giữ nguyên nghĩa lịch sử đó.
+
+- V75 chỉ thêm cột/ràng buộc/view. Chỉ `giaHan` ghi ID nguồn và số dư cọc chuyển trong cùng transaction (khóa hợp đồng nguồn trước khi đọc). FK buộc cùng phòng/người thuê, UNIQUE chặn hai hợp đồng nhận cùng khoản. Số dư dùng cho QR, webhook và quyết toán = khoản chuyển vào + thu − hoàn − khấu trừ − khoản đã chuyển ra, tối thiểu 0. Tiền giữ ở hợp đồng nhận không bị hoàn thêm ở hợp đồng nguồn; bút toán lịch sử không bị đổi. Kích hoạt vẫn cần `DA_COC` và hồ sơ đã ký; gia hạn không cấp `DA_COC` dựa vào trạng thái hợp đồng nguồn.
+- Legacy: không backfill quan hệ. Nếu hợp đồng trước V75 có ứng viên cùng phòng/người thuê liền ngày, kể cả nguồn đã kết thúc, dùng ngày chỉ để báo **cần đối chiếu**, không tự kế thừa hay tự đòi toàn bộ cọc. Chặn tạo QR, kích hoạt, gia hạn tiếp và quyết toán khi hồ sơ mơ hồ; webhook của QR đã phát hành được lưu `CAN_XU_LY` và báo Chủ/QL, không tự ghi `THU_COC`. QR cũ chưa hết hạn có thể vẫn nhận tiền ở ngân hàng; cần đối chiếu thủ công từ hồ sơ/giao dịch thật, không có quy trình tự gán trong commit này. Hợp đồng độc lập tạo từ V75 không bị suy diễn theo ngày.
+- `xoa_to_chuc` V73 xóa toàn bộ hợp đồng của tổ chức bằng một lệnh `DELETE`; FK `NO ACTION` cho phép xóa cả cặp cùng lệnh, không cascade sang tổ chức khác. Test thêm cặp liên kết vào fixture và vẫn so hash các bảng trước/sau để bắt xóa nhầm/sót. Không sửa migration đã ship.
+
+### RED / GREEN — Windows, backend, Testcontainers local
+
+```bash
+JAVA_HOME=C:/Users/nthie/.jdks/jdk-24.0.2+12 ./gradlew --offline test \
+  --tests '*PayosIntegrationTest.coc_hopDongDocLapNgaySauKhiHoanHetCoc_vanPhaiNopDu' \
+  --tests '*PayosIntegrationTest.giaHan_*' \
+  --tests '*PayosIntegrationTest.coc_hopDongLegacyLienNgay_khongTuSuyRaGiaHanHayThuTien' \
+  --tests '*XoaToChucIntegrationTest'
+```
+
+RED trên V74: 7 test, 5 fail, 2 pass. Hợp đồng độc lập trả 0 thay vì 3.000.000 đ; legacy trả HTTP 200/QR 500.000 đ thay vì 409; gia hạn có hoàn/khấu trừ báo 0 thay vì 1.500.000 đ; gia hạn thu đúng 500.000 đ và webhook không lặp sổ nhưng quyết toán nguồn vẫn tính cọc đã chuyển; fixture xóa tổ chức chưa có cột liên kết.
+
+```bash
+JAVA_HOME=C:/Users/nthie/.jdks/jdk-24.0.2+12 ./gradlew --offline test \
+  --tests '*PayosIntegrationTest' --tests '*GiaHanHopDongIntegrationTest' \
+  --tests '*GiaoDichCocIntegrationTest' --tests '*ThanhLyHopDongIntegrationTest' \
+  --tests '*HopDongIntegrationTest' --tests '*XoaToChuc*IntegrationTest' --tests '*HopDongServiceTest' \
+  --tests '*MoneySchemaRegressionTest'
+```
+
+GREEN cuối: 89 pass, 0 fail/error/skip (JUnit XML, 9 lớp). Hợp đồng độc lập cùng phòng/người thuê, ký ngày kế tiếp sau khi hợp đồng cũ hoàn đủ: QR 3.000.000 đ và `CHO_KY` trước khi tiền về. Gia hạn thật qua API: QR 500.000 đ, webhook lặp chỉ một `THU_COC` và một chuyển `DA_COC`; nguồn quyết toán với 0 đ cọc, hợp đồng nhận hoàn đúng 3.500.000 đ. Khi nguồn đã hoàn và khấu trừ một phần, QR thu 1.500.000 đ. Legacy bị chặn, giao dịch từ link cũ vào `CAN_XU_LY`, không ghi cọc; fixture xóa tổ chức có FK pass. Từ chối gia hạn nếu số cọc vượt phạm vi cột tiền `NUMERIC(15,2)`, không làm tròn/cắt số dư để tiếp tục.
+
+Full backend lượt đầu: `JAVA_HOME=C:/Users/nthie/.jdks/jdk-24.0.2+12 ./gradlew --offline test` → 950 test, 2 fail, 7 skip (8m51s). `MoneySchemaRegressionTest` bắt FK cũ tên `gia_han_tu_id` trùng quy ước tiền `gia_*`: đổi thành `hop_dong_nguon_id`, cột tiền mới dùng `NUMERIC(15,2)`. `PayosIntegrationTest.cocVeSauKhiHopDongThanhLy_duocDanhDauCanXuLyVaBaoChuQuanLy` đụng `uq_tai_khoan_sdt_cu` trong `@BeforeEach`; dùng số tuần tự cho `HaiToChucFixture`, không sửa assertion hoặc mã nghiệp vụ của ca này.
+
+Full backend lượt cuối: `JAVA_HOME=C:/Users/nthie/.jdks/jdk-24.0.2+12 ./gradlew --offline test` → `BUILD SUCCESSFUL` (9m09s). Đếm JUnit XML: 126 lớp, 951 test, **944 pass, 0 fail, 0 error, 7 skip**; cả 7 skip thuộc `PresentationDemoSeederIntegrationTest` như bộ baseline.
+
+`node --check docs/plans/qr-only-local-smoke.mjs` và `git diff --check` pass. Fixture Compose được chỉnh sang liên kết V75 để không còn dựa vào ngày; không chạy lại Compose ở lượt này. Không gọi payOS thật, không frontend, Ticket B, worker pay, SSH, push, merge hay deploy.
+
+Ngoài phạm vi: thanh lý hợp đồng chưa có hóa đơn cuối và không thuộc kỳ đang mở vẫn trả 409 (“Hợp đồng không thuộc kỳ thanh toán đang mở”). Test chuyển cọc dùng hóa đơn cuối 0 đ để cô lập phép tính tiền cọc; không đổi quy tắc kỳ thanh toán.

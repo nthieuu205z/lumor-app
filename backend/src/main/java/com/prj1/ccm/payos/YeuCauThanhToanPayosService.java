@@ -171,7 +171,9 @@ public class YeuCauThanhToanPayosService {
         repo.khoaHopDong(daKiemQuyen.id());
         var hd = repo.timHopDongCoc(daKiemQuyen.id()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (!"CHO_KY".equals(hd.trangThai())) throw new ResponseStatusException(HttpStatus.CONFLICT, "Hợp đồng không còn chờ cọc.");
-        BigDecimal conThieu = hd.tienCoc().subtract(hd.daThu());
+        if (hd.canDoiChieu()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Cần đối chiếu tiền cọc của hợp đồng cũ trước khi tiếp tục.");
+        if (hd.daChuyenCoc()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Cọc đã được chuyển sang hợp đồng gia hạn.");
+        BigDecimal conThieu = hd.tienCoc().subtract(hd.soDu());
         if (conThieu.signum() <= 0) {
             hopDongService.danhDauDaCocKhongCanThu(hd.id(), nguoiDung.id());
             return new YeuCauPayosDto(null, "DA_COC", "0.00", null, null, null, null, null, 0);
@@ -231,8 +233,10 @@ public class YeuCauThanhToanPayosService {
         var moi = repo.timYeuCau(id).orElseThrow();
         if (moi.hopDongId() != null) { // cọc: còn nợ = cọc thoả thuận - đã thu, trạng thái = của hợp đồng
             var hd = repo.timHopDongCoc(moi.hopDongId()).orElseThrow();
+            BigDecimal conNo = hd.daChuyenCoc() || "DA_THANH_LY".equals(hd.trangThai()) ? BigDecimal.ZERO
+                    : hd.tienCoc().subtract(hd.soDu()).max(BigDecimal.ZERO);
             return new TinhTrangYeuCauPayosDto(moi.trangThai(), moi.soTien().toPlainString(), repo.daNhan(moi.id()).toPlainString(),
-                    hd.trangThai(), hd.tienCoc().subtract(hd.daThu()).max(BigDecimal.ZERO).setScale(2).toPlainString(), moi.hetHanLuc());
+                    hd.trangThai(), conNo.setScale(2).toPlainString(), moi.hetHanLuc());
         }
         // Nhiều hoá đơn: còn nợ = tổng; trạng thái hoá đơn = của hoá đơn cũ nhất còn nợ (hết nợ thì của hoá đơn cuối).
         BigDecimal conNo = BigDecimal.ZERO;

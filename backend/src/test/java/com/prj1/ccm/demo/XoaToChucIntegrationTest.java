@@ -115,6 +115,11 @@ class XoaToChucIntegrationTest {
                         + "VALUES (?, ?, DATE '2026-01-01', DATE '2027-01-01', 3000000, 3000000, 30, 'HIEU_LUC') RETURNING id",
                 Long.class, phong, nguoiThue
         );
+        jdbc.update("""
+                INSERT INTO HOP_DONG(phong_id, nguoi_thue_id, ngay_bat_dau, ngay_ket_thuc, gia_thue, tien_coc,
+                                     so_ngay_bao_truoc, trang_thai, hop_dong_nguon_id, tien_coc_chuyen_sang)
+                VALUES (?, ?, DATE '2027-01-02', DATE '2028-01-01', 3000000, 3000000, 30, 'DA_COC', ?, 3000000)
+                """, phong, nguoiThue, hd);
         jdbc.update("INSERT INTO HOP_DONG_DICH_VU(hop_dong_id, dich_vu_id, don_gia_ap_dung) VALUES (?, ?, 3500)", hd, dv);
         jdbc.update("INSERT INTO NGUOI_O_CUNG(hop_dong_id, nguoi_thue_id, quan_he, tu_ngay, trang_thai) VALUES (?, ?, 'Ban', DATE '2026-01-02', 'DA_DUYET')", hd, ntCo);
         jdbc.update("INSERT INTO NHAN_KHAU_KY(ky_id, phong_id, so_nguoi, thoi_diem_chot) VALUES (?, ?, 2, now())", ky, phong);

@@ -50,24 +50,13 @@ class GiaoDichCocRepository {
     }
 
     java.math.BigDecimal tongThuCoc(Long hopDongId) {
-        return jdbcTemplate.queryForObject(
-                """
-                        WITH RECURSIVE hop_dong_ke_thua(id, phong_id, nguoi_thue_id, ngay_bat_dau) AS (
-                            SELECT id, phong_id, nguoi_thue_id, ngay_bat_dau FROM HOP_DONG WHERE id = ?
-                            UNION ALL
-                            SELECT truoc.id, truoc.phong_id, truoc.nguoi_thue_id, truoc.ngay_bat_dau
-                            FROM HOP_DONG truoc
-                            JOIN hop_dong_ke_thua sau ON truoc.phong_id = sau.phong_id
-                                AND truoc.nguoi_thue_id = sau.nguoi_thue_id
-                                AND truoc.ngay_ket_thuc = sau.ngay_bat_dau - 1
-                        )
-                        SELECT COALESCE(SUM(g.so_tien), CAST(0.00 AS NUMERIC(15,2)))
-                        FROM GIAO_DICH_COC g
-                        WHERE g.hop_dong_id IN (SELECT id FROM hop_dong_ke_thua) AND g.loai = 'THU_COC'
-                        """,
-                java.math.BigDecimal.class,
-                hopDongId
-        );
+        return jdbcTemplate.queryForObject("SELECT tong_thu FROM HOP_DONG_SO_DU_COC WHERE id = ?",
+                java.math.BigDecimal.class, hopDongId);
+    }
+
+    java.math.BigDecimal soDuCoc(Long hopDongId) {
+        return jdbcTemplate.queryForObject("SELECT so_du FROM HOP_DONG_SO_DU_COC WHERE id = ?",
+                java.math.BigDecimal.class, hopDongId);
     }
 
     java.math.BigDecimal tongCongNo(Long hopDongId) {

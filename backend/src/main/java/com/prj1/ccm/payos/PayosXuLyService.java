@@ -176,12 +176,13 @@ public class PayosXuLyService {
     /** Tiền cọc về: chỉ ghi vào sổ cọc nếu hợp đồng còn nhận cọc; nếu không, ghi CAN_XU_LY và báo Chủ/QL. */
     private void ghiCoc(long toChucId, PayosRepository.YeuCau y, GiaoDich g, String ma, String nguon) {
         var hd = repo.timHopDongCoc(y.hopDongId()).orElseThrow(); // Đã khoá cùng thứ tự với thanh lý.
-        if (!java.util.Set.of("CHO_KY", "DA_COC", "HIEU_LUC").contains(hd.trangThai())) {
+        if (hd.canDoiChieu() || hd.daChuyenCoc() || !java.util.Set.of("CHO_KY", "DA_COC", "HIEU_LUC").contains(hd.trangThai())) {
             repo.themGiaoDich(toChucId, ma, y.id(), g.orderCode(), g.amount(), g.thoiDiem(), nguon, "CAN_XU_LY", null, g.duLieu().toString());
             repo.datTrangThai(y.id(), "CAN_XU_LY");
             thongBaoService.taoKhiPayosCoc(hd.id(), hd.toaNhaId(), toChucId, true,
-                    "Tiền cọc %s đ đã về nhưng hợp đồng #%d không còn nhận cọc — cần xử lý (mã giao dịch %s)."
-                            .formatted(tien(g.amount()), hd.id(), ma));
+                    "Tiền cọc %s đ đã về nhưng hợp đồng #%d %s — cần xử lý (mã giao dịch %s)."
+                            .formatted(tien(g.amount()), hd.id(), hd.canDoiChieu() ? "cần đối chiếu cọc cũ"
+                                    : hd.daChuyenCoc() ? "đã chuyển cọc sang hợp đồng gia hạn" : "không còn nhận cọc", ma));
             return;
         }
         hopDongService.ghiNhanCocTuPayos(y.hopDongId(), g.amount(), y.nguoiTaoId());

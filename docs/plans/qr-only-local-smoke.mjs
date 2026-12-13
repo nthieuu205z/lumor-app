@@ -57,8 +57,8 @@ const cfgSql = `INSERT INTO cau_hinh_payos(to_chuc_id,client_id_mh,api_key_mh,ch
 VALUES (${org},${encrypt(tag)},${encrypt('local-only')},${encrypt(checksum)},'${createHash('sha256').update(tag).digest('hex')}','0000','0000','0000','${hook}',${staff});`
 const roomSql = (r) => `INSERT INTO phong (toa_nha_id,so_phong,tang,dien_tich,suc_chua,gia_thue_mac_dinh,loai_phong,trang_thai)
 SELECT ${building},'${tag}-${r}',tang,dien_tich,suc_chua,3000000,loai_phong,'TRONG' FROM phong WHERE toa_nha_id=${building} ORDER BY id LIMIT 1 RETURNING id AS p_${r}`
-const contractSql = (r, room, from, to, deposit, state) => `INSERT INTO hop_dong(phong_id,nguoi_thue_id,ngay_bat_dau,ngay_ket_thuc,gia_thue,tien_coc,so_ngay_bao_truoc,trang_thai)
-VALUES (:p_${room},${tenant},'${from}','${to}',${deposit},${deposit},30,'${state}') RETURNING id AS h_${r}`
+const contractSql = (r, room, from, to, deposit, state, prior = 'NULL', carried = 0) => `INSERT INTO hop_dong(phong_id,nguoi_thue_id,ngay_bat_dau,ngay_ket_thuc,gia_thue,tien_coc,so_ngay_bao_truoc,trang_thai,hop_dong_nguon_id,tien_coc_chuyen_sang)
+VALUES (:p_${room},${tenant},'${from}','${to}',${deposit},${deposit},30,'${state}',${prior},${carried}) RETURNING id AS h_${r}`
 const invoiceSql = (r, p, amount) => `INSERT INTO hoa_don(ma_hoa_don,ky_id,hop_dong_id,ngay_phat_hanh,han_thanh_toan,tong_tien,trang_thai,to_chuc_id)
 VALUES ('${tag}-${r}',${p},:h_coc,CURRENT_DATE,CURRENT_DATE+7,${amount},'DA_PHAT_HANH',${org}) RETURNING id AS i_${r}`
 const requestSql = (r) => `INSERT INTO yeu_cau_thanh_toan_payos(order_code,to_chuc_id,hoa_don_id,hop_dong_id,so_tien,payment_link_id,chuoi_emv,checkout_url,het_han_luc,nguoi_tao_id,trang_thai)
@@ -79,7 +79,7 @@ ${contractSql('coc', 'coc', '2040-01-01', '2040-12-31', 3000000, 'CHO_KY')}
 \\gset
 ${contractSql('truoc', 'gia_han', '2040-01-01', '2040-12-31', 3000000, 'HIEU_LUC')}
 \\gset
-${contractSql('gia_han', 'gia_han', '2041-01-01', '2041-12-31', 3500000, 'CHO_KY')}
+${contractSql('gia_han', 'gia_han', '2041-01-01', '2041-12-31', 3500000, 'CHO_KY', ':h_truoc', 3000000)}
 \\gset
 INSERT INTO giao_dich_coc(hop_dong_id,loai,so_tien,ngay,nguoi_thu_id) VALUES (:h_truoc,'THU_COC',3000000,'2040-01-01',${staff});
 ${invoiceSql('thang', period, 41000)}

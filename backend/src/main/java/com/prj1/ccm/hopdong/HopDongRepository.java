@@ -22,12 +22,17 @@ class HopDongRepository {
     }
 
     public Long insert(HopDong hopDong) {
+        return insert(hopDong, null, BigDecimal.ZERO);
+    }
+
+    Long insert(HopDong hopDong, Long giaHanTuId, BigDecimal cocChuyenSang) {
         return jdbcTemplate.queryForObject(
                 """
                         INSERT INTO HOP_DONG (
-                            phong_id, nguoi_thue_id, ngay_bat_dau, ngay_ket_thuc, gia_thue, tien_coc, so_ngay_bao_truoc, trang_thai
+                            phong_id, nguoi_thue_id, ngay_bat_dau, ngay_ket_thuc, gia_thue, tien_coc, so_ngay_bao_truoc, trang_thai,
+                            hop_dong_nguon_id, tien_coc_chuyen_sang
                         )
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         RETURNING id
                         """,
                 Long.class,
@@ -38,7 +43,9 @@ class HopDongRepository {
                 hopDong.giaThue(),
                 hopDong.tienCoc(),
                 hopDong.soNgayBaoTruoc(),
-                hopDong.trangThai().name()
+                hopDong.trangThai().name(),
+                giaHanTuId,
+                cocChuyenSang
         );
     }
 
@@ -65,6 +72,20 @@ class HopDongRepository {
                 hopDongId
         );
         return tong != null ? tong : BigDecimal.ZERO;
+    }
+
+    boolean canDoiChieuCoc(Long id) {
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject(
+                "SELECT can_doi_chieu FROM HOP_DONG_SO_DU_COC WHERE id = ?", Boolean.class, id));
+    }
+
+    boolean daChuyenCoc(Long id) {
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject(
+                "SELECT da_chuyen_coc FROM HOP_DONG_SO_DU_COC WHERE id = ?", Boolean.class, id));
+    }
+
+    BigDecimal soDuCoc(Long id) {
+        return jdbcTemplate.queryForObject("SELECT so_du FROM HOP_DONG_SO_DU_COC WHERE id = ?", BigDecimal.class, id);
     }
 
     void khoa(Long id) {

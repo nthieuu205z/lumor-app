@@ -95,6 +95,7 @@ class GiaHanHopDongIntegrationTest {
         Long internetId = themDichVuCoBangGia(1L, "Internet", "250000.00");
         Long guiXeId = themDichVuCoBangGia(1L, "Giữ xe", "100000.00");
         Long hopDongCuId = themHopDong(phongId, nguoiThueId, "2040-01-01", "2040-09-01", "3500000.00", "3500000.00", "HIEU_LUC");
+        jdbcTemplate.update("INSERT INTO GIAO_DICH_COC(hop_dong_id, loai, so_tien, ngay, nguoi_thu_id) VALUES (?, 'THU_COC', 3500000, DATE '2040-01-01', 3)", hopDongCuId);
         themDichVuApDung(hopDongCuId, internetId, "250000.00");
         themDichVuApDung(hopDongCuId, guiXeId, "90000.00");
         themNguoiOCung(hopDongCuId, nguoiOCungConOId, "Bạn", "2040-03-01", null);
