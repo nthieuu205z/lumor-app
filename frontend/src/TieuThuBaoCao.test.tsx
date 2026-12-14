@@ -36,7 +36,7 @@ describe('TieuThuBaoCao', () => {
       if (url === '/api/toa-nha') return jsonResponse([{ id: 1, ten: 'Toà A' }])
       if (url === '/api/toa-nha/1/phong') return jsonResponse([{ id: 101, toaNhaId: 1, soPhong: '101', tang: 1 }])
       if (url === '/api/toa-nha/1/ky-thanh-toan') return jsonResponse([{ id: 81, nam: 2040, thang: 8 }])
-      if (url === '/api/bao-cao/tieu-thu?toaNhaId=1&phongId=101&kyId=81') {
+      if (url === '/api/bao-cao/tieu-thu?toaNhaId=1&phongId=101&kyId=81' || url === '/api/bao-cao/tieu-thu?toaNhaId=1&phongId=101') {
         return jsonResponse(baoCao())
       }
       throw new Error(`Unexpected fetch: ${url}`)
@@ -132,7 +132,7 @@ describe('TieuThuBaoCao', () => {
     expect(container!.textContent).not.toContain('0,00 kWh')
   })
   it('Lô D: chọn toà thì hiện đối soát công tơ tổng đầy đủ; chip Thiếu chỉ số đếm đúng', async () => {
-    window.history.replaceState({}, '', '/bao-cao/tieu-thu?toaNhaId=1')
+    window.history.replaceState({}, '', '/bao-cao/tieu-thu?toaNhaId=1&tuNgay=2040-08-01&denNgay=2040-08-31')
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input)
       if (url === '/api/toa-nha') return jsonResponse([{ id: 1, ten: 'Toà A' }])

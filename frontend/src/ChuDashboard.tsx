@@ -18,27 +18,18 @@ import { dinhDangNgayIso, dinhDangSo, dinhDangTien } from './design/core/format'
 import { Icon, type IconName } from './design/core/Icon'
 import { Card } from './design/layout/Card'
 import { EmptyState } from './design/feedback/EmptyState'
-import { BieuDoVung } from './design/charts/BieuDoVung'
+import { BieuDoDoanhThu } from './design/charts/BieuDoDoanhThu'
 import { Gauge } from './design/charts/Gauge'
 import { ThanhXepHang } from './design/charts/ThanhXepHang'
 import { chuoiDoanhThu, nhomNoQuaHanTheoNguoiThue, tieuThuTheoToaKyGanNhat } from './dashboardTongHop'
-import { BoLocThangNam } from './BoLocThangNam'
-import { khoangCuaThang, layNgayDinhDang, nhanKhoangMoTa, phanTichThangNam } from './khoangThoiGianBaoCao'
+import { nhanKhoangMoTa } from './khoangThoiGianBaoCao'
+import { docKy, trongKy, doiSoatTrongKy, thamSoKy } from './kyBaoCao'
 
 type Props = {
   token: string
   mobile?: boolean
 }
 
-type KyNhanh = '6_thang' | 'thang_nay' | 'thang_truoc' | '12_thang' | 'tat_ca' | 'tuy_chon'
-const KY_NHANH: Array<[KyNhanh, string]> = [
-  ['6_thang', '6 tháng gần nhất'],
-  ['thang_nay', 'Tháng này'],
-  ['thang_truoc', 'Tháng trước'],
-  ['12_thang', '12 tháng'],
-  ['tat_ca', 'Tất cả'],
-  ['tuy_chon', 'Chọn tháng/năm'],
-]
 const AVATAR = ['h1', 'h2', 'h3', 'h4', 'h5']
 const NHAN_DOI_SOAT: Record<string, string> = {
   KHOP_DOI_SOAT: 'Khớp đối soát',
@@ -62,8 +53,8 @@ export function ChuDashboard({ token, mobile = false }: Props): React.ReactEleme
   const [idRieng, setToaNhaId] = useState<number | null>(() => docToaNhaIdTuUrl())
   const toaNhaList = rieng ? toaRieng : chung.danhSach
   const toaNhaId = rieng ? idRieng : chung.toaNhaId
-  const [trangThaiKy, setTrangThaiKy] = useState(() => docKhoangThoiGianTuUrl())
-  const { kyNhanh, tuNgay, denNgay, tatCa } = trangThaiKy
+  const [trangThaiKy, setTrangThaiKy] = useState(() => docKy())
+  const { tuNgay, denNgay, tatCa } = trangThaiKy
   const [dashboard, setDashboard] = useState<DashboardData | null>(null)
   const [congNo, setCongNo] = useState<ThongTinKhoanNoBaoCao[] | null>(null)
   const [tieuThu, setTieuThu] = useState<ThongTinDongTieuThuBaoCao[] | null>(null)
@@ -90,32 +81,10 @@ export function ChuDashboard({ token, mobile = false }: Props): React.ReactEleme
   }, [token, rieng])
 
   useEffect(() => {
-    const docLai = () => setTrangThaiKy(docKhoangThoiGianTuUrl())
+    const docLai = () => setTrangThaiKy(docKy())
     window.addEventListener('popstate', docLai)
     return () => window.removeEventListener('popstate', docLai)
   }, [])
-
-  const chonKyNhanh = (opt: KyNhanh) => {
-    if (opt === 'tat_ca') {
-      setTrangThaiKy((prev) => ({ ...prev, kyNhanh: 'tat_ca', tatCa: true }))
-      return
-    }
-    if (opt === 'tuy_chon') {
-      setTrangThaiKy((prev) => {
-        if (phanTichThangNam(prev.tuNgay, prev.denNgay) !== null && !prev.tatCa) {
-          return { ...prev, kyNhanh: 'tuy_chon', tatCa: false }
-        }
-        const neo = dashboard?.denNgay ?? prev.denNgay
-        const nam = Number(neo.slice(0, 4)) || bayGio().getFullYear()
-        const thang = Number(neo.slice(5, 7)) || (bayGio().getMonth() + 1)
-        const { tuNgay: tu, denNgay: den } = khoangCuaThang(nam, thang)
-        return { kyNhanh: 'tuy_chon', tuNgay: tu, denNgay: den, tatCa: false }
-      })
-      return
-    }
-    const { tuNgay: tu, denNgay: den } = khoangKyNhanh(opt)
-    setTrangThaiKy({ kyNhanh: opt, tuNgay: tu, denNgay: den, tatCa: false })
-  }
 
   useEffect(() => {
     let mounted = true
@@ -126,20 +95,7 @@ export function ChuDashboard({ token, mobile = false }: Props): React.ReactEleme
     const query = new URLSearchParams(window.location.search)
     if (toaNhaId) query.set('toaNhaId', String(toaNhaId))
     else query.delete('toaNhaId')
-    if (tatCa) {
-      query.set('tatCa', 'true')
-      query.delete('tuNgay')
-      query.delete('denNgay')
-    } else {
-      query.delete('tatCa')
-      if (kyNhanh === '6_thang') {
-        query.delete('tuNgay')
-        query.delete('denNgay')
-      } else {
-        query.set('tuNgay', tuNgay)
-        query.set('denNgay', denNgay)
-      }
-    }
+    new URLSearchParams(thamSoKy(trangThaiKy)).forEach((value, key) => query.set(key, value))
     const qs = query.toString()
     window.history.replaceState({}, '', qs ? `${window.location.pathname}?${qs}` : window.location.pathname)
 
@@ -152,7 +108,7 @@ export function ChuDashboard({ token, mobile = false }: Props): React.ReactEleme
     return () => {
       mounted = false
     }
-  }, [token, toaNhaId, tuNgay, denNgay, tatCa, kyNhanh])
+  }, [token, toaNhaId, tuNgay, denNgay, tatCa])
 
   // Đã thu từng toà lấy cùng nguồn daThuHopDong với thẻ "Đã thu" (API so sánh toà chỉ có thucThu theo sổ giao dịch).
   useEffect(() => {
@@ -185,22 +141,7 @@ export function ChuDashboard({ token, mobile = false }: Props): React.ReactEleme
 
   const kpi = dashboard?.kpi
   const duongDan = (path: string) => (toaNhaId ? `${path}?toaNhaId=${toaNhaId}` : path)
-  const duongDanBaoCao = () => {
-    const p = new URLSearchParams()
-    if (toaNhaId) p.set('toaNhaId', String(toaNhaId))
-    if (tatCa) {
-      p.set('tatCa', 'true')
-    } else if (dashboard) {
-      p.set('tuNgay', dashboard.tuNgay)
-      p.set('denNgay', dashboard.denNgay)
-    } else {
-      p.set('tuNgay', tuNgay)
-      p.set('denNgay', denNgay)
-    }
-    const qs = p.toString()
-    return qs ? `/bao-cao?${qs}` : '/bao-cao'
-  }
-
+  const duongDanBaoCao = (path = '/bao-cao') => `${path}?${thamSoKy(trangThaiKy)}${toaNhaId ? `&toaNhaId=${toaNhaId}` : ''}`
   const noiDung = (d: DashboardData, k: DashboardData['kpi']) => {
     const phatHanh = Number(k.doanhThuPhatHanh)
     // Đã thu cộng từ hoá đơn (daThuHopDong), cùng số với báo cáo; không dùng sổ giao dịch thucThu.
@@ -218,7 +159,7 @@ export function ChuDashboard({ token, mobile = false }: Props): React.ReactEleme
     const soSanh = d.soSanhToaNha.filter((t) => !toaNhaId || t.toaNhaId === toaNhaId)
     const toaDauTien = [...(toaNhaId ? [{ ten: d.tenToaNha, daThu: Number(k.daThuHopDong) }] : thuTheoToa ?? [])].sort((a, b) => b.daThu - a.daThu)[0]
     const sapHet = (hopDong ?? []).filter((h) => h.sapHetHan).sort((a, b) => a.soNgayConLai - b.soNgayConLai)
-    const dien = tieuThu ? tieuThuTheoToaKyGanNhat(tieuThu, true, d.denNgay) : null
+    const dien = tieuThu ? tieuThuTheoToaKyGanNhat(tieuThu.filter(r => trongKy(d, r)), true, d.denNgay) : null
     const kyNuoc = d.tieuThuDienNuoc.nuoc.filter((n) => Number(n.tong) > 0)
     const nuoc = kyNuoc.find((n) => n.nhan === dien?.nhanKy) ?? kyNuoc.at(-1)
     const doiSoat = d.dienNuocDungChung.doiSoat
@@ -296,17 +237,14 @@ export function ChuDashboard({ token, mobile = false }: Props): React.ReactEleme
             action={<div className="legend"><span><i style={{ background: 'var(--ma-chart-1)' }} />Đã thu</span><span><i style={{ background: 'var(--ma-chart-3)' }} />Đã gửi</span></div>}
           >
             {dt.dauCoSo < 0 ? <EmptyState title={`Chưa có số liệu doanh thu ${moTaKhoang}.`} /> : (
-              <div className="chart-scroll" tabIndex={0} role="region" aria-label="Biểu đồ doanh thu, cuộn ngang trên điện thoại">
-                <BieuDoVung
-                  kyCuoiDangMo={dt.kyCuoiDangMo}
-                  tieuDe="Biểu đồ vùng: đã thu và doanh thu phát hành theo tháng"
-                  nhan={thang.map((t) => t.nhan.replace(/\/20(\d\d)$/, '/$1'))}
-                  chuoi={[
-                    { ten: 'Đã thu', mau: 'var(--ma-chart-1)', giaTri: dt.thucThu },
-                    { ten: 'Đã gửi', mau: 'var(--ma-chart-3)', giaTri: dt.phatHanh },
-                  ]}
-                />
-              </div>
+              <BieuDoDoanhThu
+                kyCuoiDangMo={dt.kyCuoiDangMo}
+                nhan={thang.map((t) => t.nhan.replace(/\/20(\d\d)$/, '/$1'))}
+                chuoi={[
+                  { ten: 'Đã thu', mau: 'var(--ma-chart-1)', giaTri: dt.thucThu },
+                  { ten: 'Đã gửi', mau: 'var(--ma-chart-3)', giaTri: dt.phatHanh },
+                ]}
+              />
             )}
             {dt.thangChuaCoSo ? <p className="t-meta">Chưa có số tháng {dt.thangChuaCoSo}.</p> : null}
           </Card>
@@ -327,7 +265,7 @@ export function ChuDashboard({ token, mobile = false }: Props): React.ReactEleme
               <h2 className="mini-label">Sự cố đang mở</h2>
               <p className="mini-value" style={{ ...MINI_GIA_TRI, color: k.soSuCoDangMo > 0 ? 'var(--ma-waiting)' : MINI_GIA_TRI.color }}>{k.soSuCoDangMo} việc</p>
               <p className="mini-sub" style={MINI_PHU}>
-                {kyNhanh === 'thang_nay' || kyNhanh === '6_thang' ? 'Chi phí tháng này' : `Chi phí ${moTaKhoang}`} {tien(k.chiPhiBaoTri)}
+                Chi phí {moTaKhoang} {tien(k.chiPhiBaoTri)}
               </p>
             </Card>
           </div>
@@ -353,8 +291,8 @@ export function ChuDashboard({ token, mobile = false }: Props): React.ReactEleme
             <HangChuY icon="wrench" nhan="Sự cố đang mở" so={k.soSuCoDangMo} href={duongDan('/su-co')} />
             <HangChuY icon="receipt" nhan="Hoá đơn quá hạn" so={k.soHoaDonQuaHan} href={duongDan('/cong-no')} />
             <HangChuY icon="contract" nhan="Hợp đồng sắp hết hạn" so={hopDong === null ? '—' : sapHet.length} href={duongDan('/hop-dong')} />
-            {doiSoat && doiSoat.trangThai !== 'CHON_TOA_NHA' ? (
-              <HangChuY icon="meter" nhan="Đối soát công tơ tổng" so={doiSoat.vuotNguong ? `Lệch ${dinhDangSo(doiSoat.chenhLech)} ${doiSoat.donVi}` : NHAN_DOI_SOAT[doiSoat.trangThai] ?? 'Chưa có'} href={duongDan('/bao-cao/tieu-thu')} />
+            {doiSoat && doiSoatTrongKy(d, doiSoat.tenKy) && doiSoat.trangThai !== 'CHON_TOA_NHA' ? (
+              <HangChuY icon="meter" nhan="Đối soát công tơ tổng" so={doiSoat.vuotNguong ? `Lệch ${dinhDangSo(doiSoat.chenhLech)} ${doiSoat.donVi}` : NHAN_DOI_SOAT[doiSoat.trangThai] ?? 'Chưa có'} href={duongDanBaoCao('/bao-cao/tieu-thu')} />
             ) : null}
           </nav>
         </Card>
@@ -369,38 +307,20 @@ export function ChuDashboard({ token, mobile = false }: Props): React.ReactEleme
           <h1 className="h1" id="owner-dashboard-title">Tổng quan</h1>
           {dashboard && kpi ? (
             <p className="sub">
-              {toaNhaId ? 1 : dashboard.soSanhToaNha.length || toaNhaList.length} toà · {kpi.tongSoPhong} phòng · {dinhDangNgayIso(dashboard.tuNgay)} – {dinhDangNgayIso(dashboard.denNgay)} · cập nhật {dinhDangGio(dashboard.thoiDiemCapNhat)}
+              {toaNhaId ? 1 : dashboard.soSanhToaNha.length || toaNhaList.length} toà · {kpi.tongSoPhong} phòng{tatCa ? ` · ${dinhDangNgayIso(dashboard.tuNgay)} – ${dinhDangNgayIso(dashboard.denNgay)}` : ''} · cập nhật {dinhDangGio(dashboard.thoiDiemCapNhat)}
             </p>
           ) : null}
         </div>
-        <div className="topbar-actions" style={{ flexWrap: 'wrap' }}>
+      </header>
           {rieng ? <select className="select" style={{ width: 200 }} value={toaNhaId ?? ''} onChange={(e) => setToaNhaId(e.target.value ? Number(e.target.value) : null)} aria-label="Chọn toà nhà xem dashboard">
             <option value="">Tất cả toà</option>
             {toaNhaList.map((tn) => <option key={tn.id} value={tn.id}>{tn.ten}</option>)}
           </select> : null}
-          <div className="seg" role="group" aria-label="Khoảng thời gian" style={{ flexWrap: 'wrap', maxWidth: '100%' }}>
-            {KY_NHANH.map(([ma, nhan]) => (
-              <button key={ma} type="button" aria-pressed={kyNhanh === ma} onClick={() => chonKyNhanh(ma)}>{nhan}</button>
-            ))}
-          </div>
-        </div>
-      </header>
-
       {toaNhaList.length > 0 && toaNhaList.every((b) => b.payosBat === false) ? (
         <div className="alert" data-banner-bat-payos role="note" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, background: 'var(--ma-waiting-bg)', color: 'var(--ma-text-primary)', marginBottom: 14 }}>
           <span>Chưa bật thanh toán tự động (payOS) — khách chưa quét QR tự xác nhận được.</span>
           <a className="btn btn-primary btn-sm" href="/thanh-toan-tu-dong">Bật thanh toán tự động</a>
         </div>
-      ) : null}
-
-      {kyNhanh === 'tuy_chon' ? (
-        <BoLocThangNam
-          tuNgay={tuNgay}
-          denNgay={denNgay}
-          namHienTai={bayGio().getFullYear()}
-          namSomNhat={dashboard?.tuNgay ? Number(dashboard.tuNgay.slice(0, 4)) : undefined}
-          onChange={(tu, den) => setTrangThaiKy({ kyNhanh: 'tuy_chon', tuNgay: tu, denNgay: den, tatCa: false })}
-        />
       ) : null}
 
       {loi ? <p role="alert" style={{ color: 'var(--ma-urgent)' }}>{loi}</p> : null}
@@ -433,32 +353,6 @@ function HangChuY({ icon, nhan, so, href }: { icon: IconName; nhan: string; so: 
 
 function vietTat(ten: string): string {
   return ten.trim().split(/\s+/).slice(-2).map((t) => t[0]?.toUpperCase() ?? '').join('')
-}
-
-function khoangKyNhanh(opt: '6_thang' | 'thang_nay' | 'thang_truoc' | '12_thang'): { tuNgay: string; denNgay: string } {
-  const now = bayGio()
-  const ngay = (lech: number, d = 1) => layNgayDinhDang(new Date(now.getFullYear(), now.getMonth() + lech, d))
-  if (opt === 'thang_nay') return { tuNgay: ngay(0), denNgay: ngay(1, 0) }
-  if (opt === 'thang_truoc') return { tuNgay: ngay(-1), denNgay: ngay(0, 0) }
-  return { tuNgay: ngay(opt === '6_thang' ? -5 : -11), denNgay: layNgayDinhDang(now) }
-}
-
-function docKhoangThoiGianTuUrl(): { kyNhanh: KyNhanh; tuNgay: string; denNgay: string; tatCa: boolean } {
-  const q = new URLSearchParams(window.location.search)
-  const macDinh = khoangKyNhanh('6_thang')
-  if (q.get('tatCa') === 'true') {
-    return { kyNhanh: 'tat_ca', tuNgay: macDinh.tuNgay, denNgay: macDinh.denNgay, tatCa: true }
-  }
-  const tu = q.get('tuNgay')
-  const den = q.get('denNgay')
-  if (tu && den && /^\d{4}-\d{2}-\d{2}$/.test(tu) && /^\d{4}-\d{2}-\d{2}$/.test(den) && tu <= den) {
-    const khop = (['6_thang', 'thang_nay', 'thang_truoc', '12_thang'] as const).find((k) => {
-      const m = khoangKyNhanh(k)
-      return m.tuNgay === tu && m.denNgay === den
-    })
-    return { kyNhanh: khop ?? 'tuy_chon', tuNgay: tu, denNgay: den, tatCa: false }
-  }
-  return { kyNhanh: '6_thang', tuNgay: macDinh.tuNgay, denNgay: macDinh.denNgay, tatCa: false }
 }
 
 function docToaNhaIdTuUrl(): number | null {

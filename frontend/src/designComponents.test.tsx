@@ -355,8 +355,8 @@ describe('Khung UX v2: ô chọn toà, tab trang, breadcrumb, sidebar', () => {
   it('TabTrang: link thật, tab đang ở là aria-current, không có role="tab"; trang ngoài nhóm không có tab', async () => {
     await act(async () => root.render(<TabTrang vaiTro="CHU" duongDan="/bao-cao/tieu-thu" search="" />))
     const links = [...container.querySelectorAll('a.tab')]
-    expect(links.map((a) => a.textContent)).toEqual(['Tổng quan', 'Doanh thu & lấp đầy', 'Tiêu thụ điện nước', 'Chi phí bảo trì', 'Nhật ký thao tác'])
-    expect(links.map((a) => a.getAttribute('aria-current'))).toEqual([null, null, 'page', null, null])
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/tong-quan', '/bao-cao', '/bao-cao/tieu-thu', '/bao-cao/chi-phi-bao-tri'])
+    expect(links.map((a) => a.getAttribute('aria-current'))).toEqual([null, null, 'page', null])
     expect(container.querySelector('[role="tab"]')).toBeNull()
     await act(async () => root.render(<TabTrang vaiTro="CHU" duongDan="/hop-dong" search="" />))
     expect(container.querySelector('nav')).toBeNull()

@@ -334,11 +334,10 @@ th[aria-sort] .th-sort { color: var(--ma-text-primary); font-weight: 600; }
 .alert-success { background: var(--ma-done-bg); color: var(--ma-done-text); }
 
 /* ---------- Tabs, segmented, breadcrumb ---------- */
-.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--ma-line-200); overflow-x: auto; scrollbar-width: none; }
-.tab { position: relative; height: 44px; padding: 0 12px; border: 0; background: none; font: 500 15px/1 var(--ma-font-ui); color: var(--ma-text-muted); cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; }
-.tab:hover, .tab.is-hover { color: var(--ma-text-primary); }
-.tab[aria-selected="true"] { color: var(--ma-text-primary); font-weight: 600; }
-.tab[aria-selected="true"]::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--ma-brand-primary); }
+.tabs { display: flex; gap: 4px; padding-block: 3px; overflow-x: auto; scrollbar-width: none; }
+.tab { position: relative; height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: none; font: 500 15px/1 var(--ma-font-ui); color: var(--ma-text-muted); cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; }
+.tab:hover, .tab.is-hover { color: var(--ma-text-primary); background: var(--ma-bg-sunken); }
+.tab[aria-selected="true"] { color: var(--ma-text-primary); font-weight: 600; background: var(--ma-bg-nav-active); }
 .tab .n { font: 600 13px/1 var(--ma-font-ui); padding: 3px 7px; border-radius: 10px; background: var(--ma-paper-3); color: var(--ma-text-secondary); }
 .seg { display: inline-flex; padding: 4px; gap: 2px; background: var(--ma-bg-sunken); border-radius: var(--ma-radius); }
 .seg button { height: 36px; padding: 0 12px; border: 0; border-radius: 9px; background: none; font: 500 14px/1 var(--ma-font-ui); color: var(--ma-text-secondary); cursor: pointer; white-space: nowrap; }

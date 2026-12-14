@@ -49,7 +49,7 @@ export default function TimPhong({ search }: { search: string }) {
         <h1 className="tc2">Tìm phòng</h1>
         <p>{dangTai ? 'Đang tải…' : `${tong.length} phòng đang trống ở ${toa.length} toà${reNhat ? ', giá từ ' : ''}`}{reNhat && !dangTai ? <><Tien n={reNhat.giaThueMacDinh} /> mỗi tháng</> : null}{dangTai ? '' : '.'}</p>
       </div>
-      <form className="loc" role="search" aria-label="Lọc phòng" onSubmit={(e) => e.preventDefault()}>
+      <div className="v-search"><form className="loc" role="search" aria-label="Lọc phòng" onSubmit={(e) => e.preventDefault()}>
         <label className="o"><span>Toà nhà</span>
           <select value={loc.noi} onChange={(e) => dat({ noi: e.target.value })}>
             <option value="">Tất cả toà</option>
@@ -88,7 +88,7 @@ export default function TimPhong({ search }: { search: string }) {
         </div>
       </form>
 
-      <div className="kq-dau">
+      <div className="v-results"><div className="kq-dau">
         <h2 className="tc4" aria-live="polite">
           {dangTai ? 'Đang tải phòng…' : loi ? 'Chưa tải được danh sách phòng'
             : ketQua.length ? <>{ketQua.length} phòng{loc.tatca ? `, ${soTrong} đang trống` : ' đang trống'} <span>Phòng trống trước, giá thấp đến cao</span></> : phong.length ? 'Không có phòng nào khớp' : 'Chưa có phòng nào đang đăng'}
@@ -107,7 +107,7 @@ export default function TimPhong({ search }: { search: string }) {
           {ketQua.length > soHien ? <div className="them"><button type="button" className="nut nut-vien" onClick={() => setSoHien((n) => n + TRANG)}>Xem thêm {ketQua.length - soHien} phòng</button></div> : null}
         </>
       )}
-    </section>
+    </div></div></section>
   )
 }
 

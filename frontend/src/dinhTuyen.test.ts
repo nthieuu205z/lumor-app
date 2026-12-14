@@ -53,6 +53,11 @@ describe('dinhTuyen — không mở thêm quyền', () => {
     expect(timTuyen('CHU', '/phong')).toEqual({ loai: 'khong-co-quyen', vaiTroSoHuu: ['QUAN_LY'] })
     expect(timTuyen('CHU', '/phong/1')).toEqual({ loai: 'trang', khoa: 'ho-so-phong', thamSo: { id: '1' } })
   })
+  it('Form thêm phòng theo toà chỉ dành cho Chủ và Quản lý', () => {
+    for (const v of ['CHU', 'QUAN_LY'] as const) expect(timTuyen(v, '/toa-nha/3/them-phong')).toEqual({ loai: 'trang', khoa: 'phong', thamSo: { id: '3' } })
+    for (const v of ['QTHT', 'NGUOI_THUE'] as const) expect(timTuyen(v, '/toa-nha/3/them-phong').loai).toBe('khong-co-quyen')
+    expect(timTuyen('THO', '/toa-nha/3/them-phong')).toEqual({ loai: 'chuyen', toi: '/viec-cua-toi' })
+  })
   it('Quản lý không có báo cáo, công nợ, tài khoản', () => {
     for (const p of ['/bao-cao', '/tong-quan', '/cong-no', '/nen-tang', '/thanh-vien', '/nhat-ky-thao-tac']) {
       expect(timTuyen('QUAN_LY', p).loai, p).toBe('khong-co-quyen')
@@ -99,7 +104,8 @@ describe('nhóm tab', () => {
     expect(tabDangChon('khong-co', '/thu-tien')).toBeNull()
   })
   it('nhóm tab theo vai trò', () => {
-    expect(nhomTabCua('CHU', '/nhat-ky-thao-tac')).toBe('bao-cao')
+    expect(nhomTabCua('CHU', '/nhat-ky-thao-tac')).toBeNull()
+    expect(timTuyen('CHU', '/nhat-ky-thao-tac').loai).toBe('trang')
     expect(nhomTabCua('QTHT', '/nhat-ky-thao-tac')).toBeNull()
     expect(nhomTabCua('NGUOI_THUE', '/hop-dong')).toBe('phong-cua-toi')
     expect(nhomTabCua('QUAN_LY', '/hop-dong')).toBeNull()

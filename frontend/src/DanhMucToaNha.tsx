@@ -111,51 +111,53 @@ export function FormToaNha({ token, toa, mobile = false, onXong, onHuy }: { toke
           <input className="input" required type="number" min="0" step="0.01" name="nguongThatThoat" value={form.nguongThatThoat} onChange={(e) => update("nguongThatThoat", e.target.value)} />
         </Field>
       </div>
-      <Field label="Ngân hàng nhận tiền (chọn để tự điền BIN)">
-        <select
-          className="select"
-          name="chonNganHang"
-          value={NGAN_HANG_VN.some((nh) => nh.bin === form.maNganHang.trim()) ? form.maNganHang.trim() : "__KHAC__"}
-          onChange={(e) => {
-            if (e.target.value !== "__KHAC__") update("maNganHang", e.target.value);
-          }}
-        >
-          <option value="__KHAC__">Khác (tự nhập mã BIN 6 số bên dưới)</option>
-          {NGAN_HANG_VN.map((nh) => (
-            <option key={nh.bin} value={nh.bin}>
-              {nh.tenNgan} ({nh.bin}) — {nh.tenDayDu}
-            </option>
-          ))}
-        </select>
-      </Field>
-      <Field label="BIN ngân hàng">
-        <input
-          className="input"
-          required
-          name="maNganHang"
-          inputMode="numeric"
-          pattern="[0-9]{6}"
-          maxLength={6}
-          title="BIN ngân hàng phải gồm đúng 6 chữ số"
-          value={form.maNganHang}
-          onChange={(e) => update("maNganHang", e.target.value)}
-        />
-      </Field>
-      <Field label="Tài khoản ngân hàng nhận tiền">
-        <input
-          className="input"
-          required
-          name="tkNganHang"
-          inputMode="numeric"
-          pattern="[0-9]{1,19}"
-          maxLength={19}
-          placeholder="Nhập số tài khoản nhận tiền thuê"
-          title="Số tài khoản phải gồm từ 1 đến 19 chữ số"
-          value={form.tkNganHang}
-          onChange={(e) => update("tkNganHang", e.target.value)}
-        />
-      </Field>
-      <p className="t-meta" style={{ margin: "-4px 0 0" }}>Dùng cho hợp đồng và biên lai. Thanh toán chuyển khoản tự xác nhận được cấu hình ở Thanh toán tự động (payOS).</p>
+      {toa === null ? <>
+        <Field label="Ngân hàng ghi trên hợp đồng (chọn để tự điền BIN)">
+          <select
+            className="select"
+            name="chonNganHang"
+            value={NGAN_HANG_VN.some((nh) => nh.bin === form.maNganHang.trim()) ? form.maNganHang.trim() : "__KHAC__"}
+            onChange={(e) => {
+              if (e.target.value !== "__KHAC__") update("maNganHang", e.target.value);
+            }}
+          >
+            <option value="__KHAC__">Khác (tự nhập mã BIN 6 số bên dưới)</option>
+            {NGAN_HANG_VN.map((nh) => (
+              <option key={nh.bin} value={nh.bin}>
+                {nh.tenNgan} ({nh.bin}) — {nh.tenDayDu}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="BIN ngân hàng">
+          <input
+            className="input"
+            required
+            name="maNganHang"
+            inputMode="numeric"
+            pattern="[0-9]{6}"
+            maxLength={6}
+            title="BIN ngân hàng phải gồm đúng 6 chữ số"
+            value={form.maNganHang}
+            onChange={(e) => update("maNganHang", e.target.value)}
+          />
+        </Field>
+        <Field label="Số tài khoản ghi trên hợp đồng">
+          <input
+            className="input"
+            required
+            name="tkNganHang"
+            inputMode="numeric"
+            pattern="[0-9]{1,19}"
+            maxLength={19}
+            placeholder=""
+            title="Số tài khoản phải gồm từ 1 đến 19 chữ số"
+            value={form.tkNganHang}
+            onChange={(e) => update("tkNganHang", e.target.value)}
+          />
+        </Field>
+        <p className="t-meta" style={{ margin: "-4px 0 0" }}>Thông tin bắt buộc để lập hợp đồng và biên lai.</p>
+      </> : null}
       <label style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 44 }}>
         <input name="batBuocAnhCongTo" type="checkbox" checked={form.batBuocAnhCongTo} onChange={(e) => update("batBuocAnhCongTo", e.target.checked)} />
         Bắt buộc ảnh công tơ khi ghi chỉ số
@@ -186,7 +188,9 @@ const CSS_TOA = `.tn-the { display: flex; align-items: center; gap: 24px; paddin
 .tn-cham.trong { background: none; border: 1px dashed var(--ma-text-muted); }
 .tn-cham.khac { background: var(--ma-line-200); }
 .tn-mt { color: var(--ma-text-muted); flex: none; }
-@media (max-width: 767px) { .tn-the { gap: 12px; padding: 12px 16px; } .tn-dt { display: none; } .tn-so { min-width: 0; } }`
+.tn-ten { overflow-wrap: anywhere; }
+@media (max-width: 767px) { .tn-the { gap: 12px; padding: 12px 16px; } .tn-dt { display: none; } .tn-so { min-width: 0; }
+}`
 
 type SoDo = { thue: number; tong: number; tang: { khoa: string; cham: string[] }[] }
 const soDoToa = (phong: ThongTinPhong[], no: Set<string>): SoDo => {
@@ -282,7 +286,7 @@ export default function DanhMucToaNha({ token, vaiTro, mobile = false }: Props) 
           {ds.map((x) => {
             const p = phongToa[x.id], no = noToa?.get(x.id), sd = p ? soDoToa(p, no?.phong ?? new Set()) : null;
             return (
-              <Card key={x.id} className="bq-gon" style={{ padding: 0 }}>
+              <article key={x.id} className="bq-gon v-building">
                 <a className="tn-the" href={`/toa-nha/${x.id}`} data-building-row={String(x.id)} title={x.ten}>
                   <span className="tn-ten"><b>{x.ten}</b><span>{x.diaChi} · {x.soTang} tầng</span></span>
                   {sd && <span className="tn-sodo tn-dt" aria-hidden="true">{sd.tang.map((t) => <span key={t.khoa} className="tn-tang">{t.cham.map((c, i) => <span key={i} className={`tn-cham ${c}`} />)}</span>)}</span>}
@@ -290,7 +294,7 @@ export default function DanhMucToaNha({ token, vaiTro, mobile = false }: Props) 
                   {laChu && noToa && <span className={`tn-so${no ? " no" : ""}`}><span>Còn nợ</span><b>{dinhDangTien(no?.tien ?? 0)} ₫</b></span>}
                   <span className="tn-mt" aria-hidden="true"><Icon name="chevron-right" /></span>
                 </a>
-              </Card>
+              </article>
             );
           })}
         </div>

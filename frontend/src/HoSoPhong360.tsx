@@ -1,3 +1,4 @@
+import { DenPhan } from './DenPhan'
 import { useState } from 'react'
 import { fetchChiSoDichVu, fetchHoaDonQuanLy, fetchHopDongQuanLy, fetchKyThanhToan, fetchPhong, type ThongTinGhiChiSo, type ThongTinKyThanhToan, type ThongTinPhong, type ThongTinToaNha, type ThongTinYeuCauSuaChua } from './api'
 import { DauTrang } from './design/layout/DauTrang'
@@ -84,8 +85,8 @@ export default function HoSoPhong360({ token, mobile, thamSo }: TrangProps) {
 
   return (
     <section className={`hs-khoi${mobile && nutChinh ? ' hs-pad-sticky' : ''}`} style={{ minWidth: 0 }}>
+      <a className="btn btn-secondary btn-sm hs-back" href={`/toa-nha/${toa.id}`}><Icon name="chevron-left" size="sm" />Về sơ đồ phòng</a>
       <DauTrang
-        vet={[{ nhan: toa.ten, href: `/toa-nha/${toa.id}` }, { nhan: `Phòng ${phong.soPhong}`, href: `/phong/${id}` }]}
         tieuDe={`Phòng ${phong.soPhong}`}
         phu={`${toa.ten} · tầng ${phong.tang} · ${dinhDangSo(phong.dienTich)} m² · ${phong.loaiPhong}`}
         hanhDong={<>
@@ -101,6 +102,7 @@ export default function HoSoPhong360({ token, mobile, thamSo }: TrangProps) {
         { nhan: 'Hợp đồng đến', giaTri: hienTai ? dinhDangNgayIso(hienTai.ngayKetThuc) : '—', phu: hienTai ? `còn ${hienTai.soNgayConLai} ngày` : undefined, anKhiHep: true },
       ]} />
       {du.khongTai.length ? <p className="banner banner-info" role="status"><Icon name="info" />Chưa tải được: {du.khongTai.join(', ')}. Phần còn lại vẫn đúng. <button type="button" className="nt-phu-nut" onClick={lai}>Tải lại</button></p> : null}
+      <DenPhan muc={[["hs-hoa-don", "Hoá đơn"], ["hs-ls-hd", "Lịch sử hợp đồng"]]} />
       <div className="cols">
         <div className="side">
           <section className="card" aria-labelledby="hs-hoa-don">

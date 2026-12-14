@@ -283,8 +283,8 @@ export default function ChuKyThang({ token, vaiTro, mobile, dieuHuong }: TrangPr
     <DauTrang
       tieuDe={`Tháng ${nhanDangXem}`}
       phu={`${tenToa} · tháng ${dinhDangNgayIso(ky.ngayBatDau)} – ${dinhDangNgayIso(ky.ngayKetThuc)}`}
-      hanhDong={<>{chonThang}{mobile ? null : <>{nut}<span ref={setSlotNut} style={{ display: 'contents' }} /></>}</>}
-    />
+      />
+    <div className="v-period v-cycle">{chonThang}{mobile ? null : <>{nut}<span ref={setSlotNut} style={{ display: 'contents' }} /></>}</div>
     <div onClick={chonBuocTuLink}><ThanhBuoc buoc={cacBuoc} nhan={`Các bước tháng ${ky.thang}`} /></div>
     {xemTruoc ? <div className="banner banner-info" role="note"><Icon name="info" /><div>Bước này mở được sau khi các bước trước xong. Dữ liệu thật đang ở bước {buocHienTai}. <NhanMinhHoa /></div></div> : null}
     {thongBao ? <div className="banner banner-success" role="status"><Icon name="check-circle" /><div>{thongBao}</div></div> : null}

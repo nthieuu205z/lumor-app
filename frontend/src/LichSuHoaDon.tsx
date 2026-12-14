@@ -1,3 +1,4 @@
+import { DenPhan } from './DenPhan'
 import { useEffect, useState } from 'react'
 import { ApiError, fetchLichSuHoaDonCuaNguoiThue, fetchTieuThuCuaNguoiThue, type ThongTinBieuDoTieuThu, type ThongTinHoaDonLichSu } from './api'
 import { dinhDangNgayIso, dinhDangTien } from './design/core/format'
@@ -64,6 +65,7 @@ export default function LichSuHoaDon({ token, mobile = false }: Props) {
           <Tieu mobile id="invoice-history-title" className="sr-only">Lịch sử</Tieu>
           <div className="nt-phu">Hoá đơn và điện nước</div>
         </header>
+        <DenPhan muc={[["lich-su-hoa-don","Hoá đơn"],["lich-su-dien-nuoc","Điện nước"]]} />
         <section className="nt-khoi" aria-labelledby="lich-su-hoa-don">
           <h2 className="nt-h2" id="lich-su-hoa-don">Hoá đơn</h2>
           <div data-history-list="mobile">

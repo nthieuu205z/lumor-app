@@ -53,7 +53,8 @@ import { TabTrang } from './design/shell/TabTrang'
 import { TopBar } from './design/shell/TopBar'
 import { Icon } from './design/core/Icon'
 import { layCauHinhDieuHuong, mucDangChon, timMucTheoDuongDan, type MucDieuHuong } from './roleNavigation'
-import { TRANG_DAU, laVaiTro, timTuyen, type KetQuaTuyen, type KhoaTrang, type TrangProps, type VaiTro } from './dinhTuyen'
+import { docKy, thamSoKy } from './kyBaoCao'
+import { TRANG_DAU, laVaiTro, nhomTabCua, timTuyen, type KetQuaTuyen, type KhoaTrang, type TrangProps, type VaiTro } from './dinhTuyen'
 import { useSoDemDieuHuong } from './soDemDieuHuong'
 import { matDoTheoVaiTro } from './matDo'
 import CongKhaiKhung from './congKhai/CongKhaiKhung'
@@ -386,10 +387,13 @@ function KhungUngDung({ nguoiDung, token, viTri, ketQuaTuyen, laManHinhHep, laMa
     glyph: 'o-vuong',
     icon: muc.icon,
     shortLabel: muc.nhanNgan,
-    count: muc.dem ? soDem[muc.dem] : undefined,
+    count: muc.duongDan === '/thong-bao' ? soThongBaoChuaDoc ?? undefined : muc.dem ? soDem[muc.dem] : undefined,
+    countLabel: muc.duongDan === '/thong-bao' ? `${soThongBaoChuaDoc ?? 0} thông báo chưa đọc` : undefined,
     hot: muc.nong,
   })
-  const nhomDieuHuong: NavGroup[] = cauHinh.nhom.map((nhom) => ({ label: nhom.nhan, items: nhom.muc.map(taoMuc) }))
+  const menu = cauHinh.nhom.flatMap(n => n.muc)
+  const mucTheoViec = (label: string, ...indices: number[]) => ({label,items:indices.map(i=>taoMuc(menu[i]))})
+  const nhomDieuHuong: NavGroup[] = vaiTro === 'QUAN_LY' ? [mucTheoViec('',0,8),mucTheoViec('Kỳ thu',1,2),mucTheoViec('Vận hành',3,7,6),mucTheoViec('Hồ sơ',4,5)] : vaiTro === 'CHU' && !coThanhDuoi ? [mucTheoViec('',0,7),mucTheoViec('Tài chính',1,6),mucTheoViec('Vận hành',2,5),mucTheoViec('Hồ sơ',3,4)] : cauHinh.nhom.map((nhom) => ({ label: nhom.nhan, items: nhom.muc.map(taoMuc) }))
   // Đáy điện thoại của Chủ: chỉ vài mục + "Thêm" mở ngăn nav đầy đủ.
   const nhomThanhDuoi: NavGroup[] = nhomDieuHuong.map((n) => ({ ...n, items: cauHinh.thanhDuoi ? n.items.filter((i) => cauHinh.thanhDuoi!.includes(i.href ?? '')) : n.items }))
   const chanSidebar = cauHinh.chanSidebar.map(taoMuc)
@@ -401,7 +405,7 @@ function KhungUngDung({ nguoiDung, token, viTri, ketQuaTuyen, laManHinhHep, laMa
   const kieuNav = coThanhDuoi ? 'bar' : coNgan ? 'drawer' : 'side'
 
   return (
-    <main className="ma-app-shell" data-bottom-nav={coThanhDuoi ? '' : undefined} data-density={matDoTheoVaiTro(vaiTro, laManHinhHep)} onClick={chanLienKetNoiBo} style={laManHinhHep ? styleKhungUngDungMobile : laManHinhThuGon ? styleKhungUngDungThuGon : styleKhungUngDungDesktop}>
+    <main className="ma-app-shell" data-vai={vaiTro} data-url={duongDan} data-bottom-nav={coThanhDuoi ? '' : undefined} data-density={matDoTheoVaiTro(vaiTro, laManHinhHep)} onClick={chanLienKetNoiBo} style={laManHinhHep ? styleKhungUngDungMobile : laManHinhThuGon ? styleKhungUngDungThuGon : styleKhungUngDungDesktop}>
       <NavPanel
         className="ma-no-print"
         variant={kieuNav}
@@ -430,7 +434,7 @@ function KhungUngDung({ nguoiDung, token, viTri, ketQuaTuyen, laManHinhHep, laMa
           onMoMenu={coNgan ? () => setMoNgan(true) : undefined}
           menuDangMo={moNgan}
           onTim={quanLy ? () => setDangMoTim(true) : undefined}
-          chuong={quanLy || vaiTro === 'THO' || vaiTro === 'NGUOI_THUE' ? <ChuongThongBao {...trangProps} /> : undefined}
+          chuong={quanLy || vaiTro === 'THO' || vaiTro === 'NGUOI_THUE' ? <ChuongThongBao {...trangProps} onUnreadCountChange={capNhatChuaDoc} /> : undefined}
           notifications={soThongBaoChuaDoc ?? undefined}
           notificationHref={['CHU', 'QUAN_LY', 'THO', 'NGUOI_THUE'].includes(vaiTro) ? '/thong-bao' : undefined}
           onLogout={nutDangXuat}
@@ -443,7 +447,7 @@ function KhungUngDung({ nguoiDung, token, viTri, ketQuaTuyen, laManHinhHep, laMa
               <BlockedNotice title="Mất kết nối máy chủ" reason={healthError} />
             </div>
           ) : null}
-          <TabTrang vaiTro={vaiTro} duongDan={duongDan} search={viTri.search} className="ma-no-print" />
+          <TabTrang thanhDuoi={coThanhDuoi} vaiTro={vaiTro} duongDan={duongDan} search={viTri.search} className="ma-no-print" />
           {token && khoa ? (
             <ManTheoKhoa khoa={khoa} {...trangProps} capNhatChuaDoc={capNhatChuaDoc} />
           ) : ketQuaTuyen.loai === 'khong-co-quyen' ? (
@@ -467,7 +471,8 @@ function ManTheoKhoa({ khoa, capNhatChuaDoc, ...p }: TrangProps & { khoa: KhoaTr
     case 'hoa-don': return <ManHoaDon {...p} />
     case 'toa-nha': return <DanhMucToaNha token={token} vaiTro={vaiTro} mobile={mobile} />
     case 'ho-so-toa': return <HoSoToa360 {...p} />
-    case 'phong': return <DanhMucPhong token={token} mobile={mobile} />
+    case 'phong': return <DanhMucPhong key={p.thamSo.id ?? 'danh-sach'} token={token} mobile={mobile}
+      toaThemPhong={p.thamSo.id === undefined ? undefined : /^[1-9]\d*$/.test(p.thamSo.id) ? Number(p.thamSo.id) : NaN} />
     case 'ho-so-phong': return <HoSoPhong360 {...p} />
     case 'nguoi-thue': return <HoSoNguoiThue token={token} vaiTro={vaiTro} />
     case 'ho-so-nguoi-thue': return <HoSoNguoiThue360 {...p} />
@@ -563,6 +568,10 @@ function chanLienKetNoiBo(event: MouseEvent<HTMLElement>) {
   if (url.origin !== window.location.origin || url.pathname.startsWith('/api/')) return
   if (url.pathname === window.location.pathname && url.search === window.location.search && url.hash) return
   event.preventDefault()
+  // Mục Báo cáo trong menu cũng là đường về Tổng quan, không đặt lại kỳ của nhóm.
+  if (url.pathname === '/tong-quan' && !url.search && nhomTabCua('CHU', window.location.pathname) === 'bao-cao') {
+    url.search = thamSoKy(docKy())
+  }
   dieuHuongToi(url.pathname + url.search + url.hash)
 }
 

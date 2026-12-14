@@ -60,7 +60,7 @@ describe('HopDongQuanLy bảng hợp đồng', () => {
     expect(tab('Cần xử lý')?.textContent).toBe('Cần xử lý2')
     expect(tab('Đang hiệu lực')?.textContent).toBe('Đang hiệu lực3')
     expect(tab('Đã thanh lý')?.textContent).toBe('Đã thanh lý1')
-    expect(container.querySelector('.ma-dautrang-phu')?.textContent).toContain('3 đang hiệu lực')
+    expect(container.querySelector('.v-contract-summary')?.textContent).toContain('3 đang hiệu lực')
     expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(['/api/hop-dong?toaNhaId=1'])
   })
 

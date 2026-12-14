@@ -39,7 +39,7 @@ const MENU_BY_ROLE: Array<{
       vaiTro: 'CHU',
       tenVaiTro: 'Chủ nhà',
     },
-    menuLabels: ['Hôm nay', 'Tiền', 'Toà & phòng', 'Người thuê', 'Hợp đồng', 'Sự cố', 'Báo cáo', 'Giá dịch vụ & cài đặt', 'Thành viên', 'Thanh toán tự động', 'Lịch xem phòng', 'An toàn PCCC', 'Nhật ký'],
+    menuLabels: ['Hôm nay', 'Thông báo', 'Tiền', 'Báo cáo', 'Toà & phòng', 'Sự cố', 'Người thuê', 'Hợp đồng', 'Giá dịch vụ & cài đặt', 'Thành viên', 'Thanh toán tự động', 'Lịch xem phòng', 'An toàn PCCC', 'Nhật ký'],
   },
   {
     nguoiDung: {
@@ -49,7 +49,7 @@ const MENU_BY_ROLE: Array<{
       vaiTro: 'QUAN_LY',
       tenVaiTro: 'Quản lý toà nhà',
     },
-    menuLabels: ['Hôm nay', `Tháng ${new Date().getMonth() + 1}`, 'Thu tiền', 'Phòng', 'Người thuê', 'Hợp đồng', 'Lịch xem phòng', 'Sự cố', 'An toàn PCCC', 'Báo cho cư dân', 'Giá dịch vụ'],
+    menuLabels: ['Hôm nay', 'Thông báo', `Tháng ${new Date().getMonth() + 1}`, 'Thu tiền', 'Phòng', 'Sự cố', 'Lịch xem phòng', 'Người thuê', 'Hợp đồng', 'An toàn PCCC', 'Giá dịch vụ'],
   },
   {
     nguoiDung: {
@@ -152,7 +152,8 @@ describe('App role navigation', () => {
     expect(mountedApp.container.textContent).toContain('Thông báo')
     expect(mountedApp.container.textContent).toContain('Phòng 302 báo hỏng')
     expect(mountedApp.container.querySelector('[data-testid="topbar-notifications"]')?.textContent).toContain('1')
-    expect(mountedApp.container.querySelector('[data-testid="topbar-notifications"]')?.getAttribute('href')).toBe('/thong-bao')
+    expect(mountedApp.container.querySelector('nav a[href="/thong-bao"]')?.getAttribute('aria-current')).toBe('page')
+    expect(mountedApp.container.querySelector('nav a[href="/thong-bao"] .count')?.textContent).toBe('1')
   })
 
   it('FR-MNT-02 removes the shell unread badge after the notification is marked as read', async () => {
@@ -346,7 +347,7 @@ describe('App role navigation', () => {
     await vi.waitFor(() => {
       expect(mountedApp!.container.querySelector('[data-testid="maintenance-cost-report-screen"]')).not.toBeNull()
     })
-    expect(mountedApp.container.querySelector('nav[aria-label="Các mục của trang"] a[aria-current="page"]')?.textContent).toBe('Chi phí bảo trì')
+    expect(mountedApp.container.querySelector('nav[aria-label="Báo cáo"] a[aria-current="page"]')?.textContent).toBe('Chi phí bảo trì')
     expect(mountedApp.container.querySelector('nav[data-navigation-layout] a[aria-current="page"]')?.textContent).toBe('Báo cáo')
 
     const quanLy = MENU_BY_ROLE[2]
@@ -500,9 +501,7 @@ describe('App role navigation', () => {
       expect(mountedApp!.container.textContent).toContain('101')
     })
 
-    const roomForm = mountedApp.container.querySelector('[data-testid="room-form"]')
-    expect(roomForm).not.toBeNull()
-    expect(roomForm?.textContent).not.toContain('Trạng thái')
+    expect(mountedApp.container.querySelector('[data-testid="room-form"]')).toBeNull()
 
     await act(async () => {
       setSelectValue(mountedApp!.container.querySelector('select[name="tangLoc"]') as HTMLSelectElement, '3')
@@ -514,8 +513,12 @@ describe('App role navigation', () => {
       expect(mountedApp!.container.textContent).not.toContain('101')
     })
 
+    await act(async () => findButton(mountedApp!.container, 'Khai báo phòng mới').click())
     await act(async () => {
-      setInputValue(roomForm!.querySelector('input[name="soPhong"]') as HTMLInputElement, '305')
+      const roomForm = mountedApp!.container.querySelector('[data-testid="room-form"]') as HTMLFormElement
+      expect(roomForm.closest('dialog')).not.toBeNull()
+      expect(roomForm.textContent).not.toContain('Trạng thái')
+      setInputValue(roomForm.querySelector('input[name="soPhong"]') as HTMLInputElement, '305')
       setInputValue(roomForm!.querySelector('input[name="tang"]') as HTMLInputElement, '3')
       setInputValue(roomForm!.querySelector('input[name="dienTich"]') as HTMLInputElement, '22.50')
       setInputValue(roomForm!.querySelector('input[name="sucChua"]') as HTMLInputElement, '4')
@@ -545,8 +548,9 @@ describe('App role navigation', () => {
 
     await act(async () => {
       setSelectValue(mountedApp!.container.querySelector('select[name="tangLoc"]') as HTMLSelectElement, '')
-      findButton(mountedApp!.container, 'Xem trước dãy phòng').click()
+      findButton(mountedApp!.container, 'Khai báo phòng mới').click()
     })
+    await act(async () => findButton(mountedApp!.container, 'Khai báo hàng loạt').click())
 
     const previewForm = await vi.waitFor(() => {
       const form = mountedApp!.container.querySelector('[data-testid="room-batch-form"]')
@@ -593,9 +597,8 @@ describe('App role navigation', () => {
       expect(mountedApp!.container.querySelector('[data-testid="room-catalog"]')).not.toBeNull()
     })
 
-    await act(async () => {
-      findButton(mountedApp!.container, 'Xem trước dãy phòng').click()
-    })
+    await act(async () => findButton(mountedApp!.container, 'Khai báo phòng mới').click())
+    await act(async () => findButton(mountedApp!.container, 'Khai báo hàng loạt').click())
 
     const previewForm = await vi.waitFor(() => {
       const form = mountedApp!.container.querySelector('[data-testid="room-batch-form"]')
@@ -669,6 +672,7 @@ describe('App role navigation', () => {
       expect(mountedApp!.container.textContent).not.toContain('201')
     })
 
+    await act(async () => findButton(mountedApp!.container, 'Khai báo phòng mới').click())
     const roomForm = mountedApp!.container.querySelector('[data-testid="room-form"]') as HTMLFormElement
     await act(async () => {
       setInputValue(roomForm.querySelector('input[name="soPhong"]') as HTMLInputElement, '205')

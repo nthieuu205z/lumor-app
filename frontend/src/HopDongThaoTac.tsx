@@ -85,11 +85,10 @@ const tabActiveStyle: CSSProperties = {
   fontSize: 13.5,
   fontWeight: 600,
   border: 'none',
-  borderBottom: '3px solid var(--ma-brand-accent)',
-  background: 'transparent',
-  color: 'var(--ma-brand-accent)',
+  borderRadius: 8,
+  background: 'var(--ma-bg-nav-active)',
+  color: 'var(--ma-text-primary)',
   cursor: 'pointer',
-  marginBottom: -2,
 }
 
 const tabInactiveStyle: CSSProperties = {
@@ -98,11 +97,10 @@ const tabInactiveStyle: CSSProperties = {
   fontSize: 13.5,
   fontWeight: 500,
   border: 'none',
-  borderBottom: '3px solid transparent',
+  borderRadius: 8,
   background: 'transparent',
   color: 'var(--ma-text-secondary)',
   cursor: 'pointer',
-  marginBottom: -2,
 }
 
 export type FormTaoHopDong = { phongId: string; nguoiThueId: string; ngayBatDau: string; ngayKetThuc: string; giaThue: string; tienCoc: string; soNgayBaoTruoc: string }

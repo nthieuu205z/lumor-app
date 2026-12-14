@@ -74,7 +74,7 @@ export function ThoChiPhi({ token, mobile = false, onNavigateToTicket }: ThoChiP
       {loiTai ? <EmptyState kind="error" title="Không tải được tiền công" body={loiTai} actionLabel="Tải lại" actionSize="md" onAction={() => void taiDuLieu()} /> : null}
 
       {!loiTai && !(dangTai && danhSach.length === 0) ? (
-        <>
+        <div className="v-work">
           <Card style={{ display: 'grid', gap: 8 }}>
             <span style={{ color: 'var(--ma-text-secondary)' }}>Còn được nhận</span>
             <b style={{ font: 'var(--ma-text-figure-lg)', color: conNhan > 0 ? 'var(--ma-urgent)' : undefined }} data-con-nhan>{dinhDangTien(conNhan)} ₫</b>
@@ -98,7 +98,7 @@ export function ThoChiPhi({ token, mobile = false, onNavigateToTicket }: ThoChiP
               )
             })}
           </Card>
-        </>
+        </div>
       ) : null}
 
       {/* Voucher Viewer Dialog */}

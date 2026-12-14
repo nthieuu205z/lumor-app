@@ -81,7 +81,7 @@ describe('ThuTien', () => {
     await vi.waitFor(() => expect(container.querySelector('.tt-hang, .ma-nguoino, .empty, tbody tr')).not.toBeNull())
   }
 
-  it('Chủ: mỗi người một dòng; hàng tổng cộng trên toàn danh sách; chỉ GET khi mở màn; tiêu đề + 1 nút chính', async () => {
+  it('Chủ: mỗi người một dòng; hàng tổng cộng trên toàn danh sách; chỉ GET khi mở màn; không tự chọn khách để thu', async () => {
     await mount()
     expect(hang()).toHaveLength(3)
     expect(hang()[0].textContent).toContain('Nguyễn Quang Huy'); expect(hang()[0].textContent).toContain('3 tháng'); expect(hang()[0].textContent).toContain('từ tháng 7/2026')
@@ -90,8 +90,8 @@ describe('ThuTien', () => {
     expect(calls.every((c) => !c.method || c.method === 'GET')).toBe(true)
     expect(chip('Tất cả')!.textContent).toContain('3'); expect(chip('Đã trả một phần')!.textContent).toContain('1'); expect(chip('Trễ trên 30 ngày')!.textContent).toContain('2')
     expect(container.querySelector('h1')!.textContent).toBe('Tiền')
-    expect(container.querySelectorAll('.btn-primary')).toHaveLength(1)
-    expect(container.querySelector('.btn-primary')!.textContent).toBe('Ghi thu tiền')
+    expect(container.textContent).not.toContain('Ghi thu tiền')
+    expect(container.querySelectorAll('.tt-hang button[aria-label^="Ghi thu "]')).toHaveLength(3)
     expect(container.querySelector('.ma-dautrang-phu')!.textContent).toContain('còn phải thu 9.185.000 ₫ của 3 người')
   })
 
@@ -152,11 +152,11 @@ describe('ThuTien', () => {
     expect(Array.from(container.querySelectorAll('button')).some((b) => b.textContent?.startsWith('Nhắc người đã chọn'))).toBe(false)
   })
 
-  it('nút chính "Ghi thu tiền" mở ngăn với người đầu danh sách và cho đổi người; Esc đóng', async () => {
+  it('bấm Ghi thu ở dòng thứ hai mở đúng người và cho đổi người; Esc đóng', async () => {
     await mount()
-    await bam(container.querySelector('.btn-primary'))
-    expect(ngan()!.textContent).toContain('Nguyễn Quang Huy · phòng 201 · Còn nợ 5.685.000 ₫ (3 tháng)')
-    expect(ngan()!.querySelectorAll('select')[0].textContent).toContain('Hoàng Tuấn Anh')
+    await bam(hang()[1].querySelector('button[aria-label^="Ghi thu "]'))
+    expect(ngan()!.querySelector('.tt-ngan-phu')!.textContent).toContain('Hoàng Tuấn Anh · phòng 302 · Còn nợ 2.000.000 ₫')
+    expect(ngan()!.querySelectorAll('select')[0].textContent).toContain('Nguyễn Quang Huy')
     await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
     expect(ngan()).toBeNull()
   })
@@ -257,13 +257,15 @@ describe('ThuTien', () => {
     URL.createObjectURL = goc.c; URL.revokeObjectURL = goc.r
   })
 
-  it('< 768: danh sách DongNguoiNo rút thay bảng, dòng "Cộng N người · X ₫", nút chính trong ChanDinh', async () => {
+  it('< 768: danh sách DongNguoiNo rút thay bảng, dòng "Cộng N người · X ₫", ghi thu đúng dòng, không có nút chung', async () => {
     await mount('CHU', true)
     expect(container.querySelector('table')).toBeNull()
     expect(container.querySelectorAll('.ma-nguoino')).toHaveLength(3)
     expect(container.querySelector('.tt-cong-m')!.textContent).toBe('Cộng 3 người9.185.000 ₫')
-    expect(container.querySelector('.ma-chandinh .btn-primary')!.textContent).toBe('Ghi thu tiền')
-    expect(container.querySelectorAll('.btn-primary')).toHaveLength(1)
+    expect(container.textContent).not.toContain('Ghi thu tiền')
+    expect(container.querySelectorAll('.ma-nguoino button[aria-label^="Ghi thu "]')).toHaveLength(3)
+    await bam(nutTheoNhan('Ghi thu Hoàng Tuấn Anh'))
+    expect(ngan()!.querySelector('.tt-ngan-phu')!.textContent).toContain('Hoàng Tuấn Anh · phòng 302')
   })
 
   it('payosBat=true: ngăn Ghi thu mặc định ở tab QR payOS, chọn nhiều hoá đơn tạo một QR gộp', async () => {

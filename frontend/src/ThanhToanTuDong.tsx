@@ -66,7 +66,7 @@ export default function ThanhToanTuDong({ token }: { token: string }) {
       {loi ? <div role="alert"><ScreenNotice tone="urgent">{loi}</ScreenNotice></div> : null}
       {tin ? <Toast>{tin}</Toast> : null}
 
-      <Card title="Trạng thái" action={trangThai}>
+      <div className="v-setup"><Card title="Trạng thái" action={trangThai}>
         {ch.daCauHinh ? (
           <dl className="ttd-ds" data-ttd-trang-thai>
             <div><dt>Client ID</dt><dd data-ttd-client>{che(ch.cuoi4Client)}</dd></div>
@@ -98,7 +98,7 @@ export default function ThanhToanTuDong({ token }: { token: string }) {
           <FormField label="Checksum key"><input className="input" type="password" autoComplete="off" name="payos-checksum-key" value={khoa.checksumKey} onChange={(e) => setKhoa({ ...khoa, checksumKey: e.target.value })} /></FormField>
           <div><Button type="submit" blocked={!day || dangLam !== null || !ch.mayChuSanSang} blockedReason={!ch.mayChuSanSang ? 'Máy chủ chưa bật payOS.' : dangLam ? 'Đang xử lý, chờ một chút.' : 'Dán đủ cả ba khoá.'}>{dangLam === 'luu' ? 'Đang lưu…' : 'Lưu'}</Button></div>
         </form>
-      </Card>
+      </Card></div>
 
       {hoiXoa ? <ConfirmDialog title="Xoá cấu hình payOS?" consequence={<>Khách sẽ <strong>không thể thanh toán</strong>. Mã QR payOS đang chờ sẽ bị huỷ; tiền khách đã chuyển vào mã cũ có thể không tự ghi.</>} confirmLabel="Xoá cấu hình" variant="danger"
         onCancel={() => setHoiXoa(false)} onConfirm={() => { setHoiXoa(false); void chay('xoa', () => xoaCauHinhPayos(token), 'Đã xoá cấu hình payOS.') }} /> : null}

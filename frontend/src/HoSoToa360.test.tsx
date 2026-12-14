@@ -31,7 +31,7 @@ describe('HoSoToa360', () => {
   beforeEach(() => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true
     fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-      if (init?.method === 'PUT') return json({ ...TOA, maNganHang: '970436' })
+      if (init?.method === 'PUT') return json({ ...TOA, ten: 'An Nhiên mới' })
       if (url === '/api/toa-nha') return json([TOA])
       if (url === '/api/toa-nha/3/phong') return json(PHONG)
       if (url.startsWith('/api/hop-dong')) return json(HOP_DONG)
@@ -70,10 +70,11 @@ describe('HoSoToa360', () => {
     expect(container.querySelector('.ma-khoiso')?.textContent).toContain('1.500.000')
     expect(container.querySelectorAll('.btn-primary')).toHaveLength(1)
     expect(container.querySelector('.btn-primary')?.getAttribute('href')).toBe('/thu-tien?toaNhaId=3')
+    expect([...container.querySelectorAll('a.btn-secondary')].find((a) => a.textContent === 'Thêm phòng')?.getAttribute('href')).toBe('/toa-nha/3/them-phong')
     await act(async () => root.unmount()); root = createRoot(container)
     await mount('QUAN_LY')
     expect(container.querySelectorAll('.btn-primary')).toHaveLength(1) // Khai báo phòng không còn là nút chính
-    expect([...container.querySelectorAll('a.btn-secondary')].find((a) => a.textContent === 'Khai báo phòng')?.getAttribute('href')).toBe('/phong?toaNhaId=3&moi=1')
+    expect([...container.querySelectorAll('a.btn-secondary')].find((a) => a.textContent === 'Thêm phòng')?.getAttribute('href')).toBe('/toa-nha/3/them-phong')
     expect(container.querySelector('h1')?.textContent).toBe('Phòng')
     expect(container.querySelector('.ma-vet')).toBeNull()
   })
@@ -144,15 +145,16 @@ describe('HoSoToa360', () => {
   it('Sửa thông tin toà mở ngăn, gửi PUT đúng payload', async () => {
     await mount('CHU')
     await act(async () => { [...container.querySelectorAll('button')].find((b) => b.textContent === 'Sửa thông tin toà')!.click() })
-    const o = document.querySelector('input[name="maNganHang"]') as HTMLInputElement
-    expect(o.value).toBe('970405')
+    expect(document.querySelector('[name="maNganHang"], [name="tkNganHang"]')).toBeNull()
+    expect(container.querySelector('a[href="/thanh-toan-tu-dong"]')).toBeNull()
+    const o = document.querySelector('input[name="ten"]') as HTMLInputElement
     await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(o, '970436')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(o, 'An Nhiên mới')
       o.dispatchEvent(new Event('input', { bubbles: true }))
     })
     await act(async () => { document.querySelector('[data-testid="building-form"]')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/toa-nha/3', expect.objectContaining({
-      method: 'PUT', body: JSON.stringify({ maToa: 'T3', ten: 'An Nhiên Residence', diaChi: '12 Lê Lợi', soTang: 2, ngayChotSo: 28, soNgayHanTt: 7, maNganHang: '970436', tkNganHang: '0123456789', nguongThatThoat: '1.25', batBuocAnhCongTo: false }),
+      method: 'PUT', body: JSON.stringify({ maToa: 'T3', ten: 'An Nhiên mới', diaChi: '12 Lê Lợi', soTang: 2, ngayChotSo: 28, soNgayHanTt: 7, maNganHang: '970405', tkNganHang: '0123456789', nguongThatThoat: '1.25', batBuocAnhCongTo: false }),
     })))
     await vi.waitFor(() => expect(container.textContent).toContain('Đã cập nhật thông tin toà nhà.'))
   })
@@ -169,7 +171,8 @@ describe('HoSoToa360', () => {
   it('QTHT chỉ xem thông tin toà: không nút Sửa/Khai báo phòng, không gọi phòng/hợp đồng/công nợ', async () => {
     await mount('QTHT')
     expect(container.querySelector('h1')?.textContent).toBe('An Nhiên Residence')
-    expect(container.querySelector('button, .btn')).toBeNull()
+    expect(container.querySelector('button, .btn:not(.hs-back)')).toBeNull()
+    expect(container.querySelector('.hs-back')?.getAttribute('href')).toBe('/toa-nha')
     expect(container.querySelector('.rooms, .strip')).toBeNull()
     expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(['/api/toa-nha'])
   })

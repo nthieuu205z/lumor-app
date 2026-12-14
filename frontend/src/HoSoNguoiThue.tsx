@@ -111,7 +111,7 @@ export function NganFormNguoiThue({ token, id: idVao, onSaved, onClose }: { toke
             </form>
           )}
           {id && !dangTai ? (
-            <section style={{ display: 'grid', gap: 14 }}>
+            <section className="v-docs" style={{ display: 'grid', gap: 14 }}>
               <div>
                 <h3 className="h3">Ảnh giấy tờ của hồ sơ #{id}</h3>
                 <p className="t-sm">Tải lên ảnh 2 mặt CCCD hoặc trang thông tin hộ chiếu để lưu trữ đối chiếu.</p>
@@ -229,13 +229,13 @@ export default function HoSoNguoiThue({ token, vaiTro = 'CHU', dieuHuong = dieuH
   return (
     <section style={{ display: 'grid', gap: 16, minWidth: 0 }}>
       <style>{CSS_NGUOI_THUE}</style>
-      <DauTrang tieuDe="Người thuê" phu={phu} hanhDong={<a className="btn btn-secondary" href="/hop-dong/moi">Thêm người thuê</a>} />
+      <DauTrang tieuDe="Người thuê" hanhDong={<a className="btn btn-primary" href="/hop-dong/moi">Thêm người thuê</a>} />
 
       <Feedback error={action.error} success={null} />
       {loiNguon.length ? <p className="banner banner-info" role="status"><Icon name="info" />Chưa tải được {loiNguon.join(', ')}; các cột đó hiện “—”. Danh sách vẫn đúng. <button type="button" className="nt-phu-nut" onClick={() => setLanTai((n) => n + 1)}>Tải lại</button></p> : null}
 
-      <Card>
-        <div className="table-toolbar">
+      <div className="v-register">
+        <div className="v-workfilters">{phu}</div><div className="table-toolbar">
           <label className="input-wrap">
             <span className="sr-only">Tìm kiếm theo tên hoặc số điện thoại</span>
             <Icon name="search" />
@@ -256,7 +256,7 @@ export default function HoSoNguoiThue({ token, vaiTro = 'CHU', dieuHuong = dieuH
             <DataTable key={chipMo?.n ?? 0} rows={dong} columns={cot} getRowId={(r) => r.id} chips={chips} defaultChip={chipMo?.khoa} noun="hồ sơ" pageSize={20} rowProps={(r) => ({ 'data-tenant-row': String(r.id), className: 'nt-hang' })} />
           </div>
         )}
-      </Card>
+      </div>
 
       {dangThem ? <NganFormNguoiThue token={token} id={null} onSaved={() => setLanTai((n) => n + 1)} onClose={() => setDangThem(false)} /> : null}
     </section>

@@ -75,7 +75,7 @@ export default function TrangBanArdo({ onClick }: { onClick?: (e: MouseEvent<HTM
       <main id="noi-dung">
 
 <section className="hero khung">
-  <h1 className="t1">Nhà cho thuê, hoá đơn tự tính.</h1>
+  <div className="v-intro"><h1 className="t1">Nhà cho thuê, hoá đơn tự tính.</h1>
   <div className="luoi hero-duoi">
     <p className="dan">Lumor là phần mềm quản lý nhà cho thuê và chung cư mini. Ghi chỉ số điện nước mỗi tháng, hoá đơn tính sẵn theo bậc thang, người thuê quét mã QR để trả, còn bạn biết ngay ai đang nợ.</p>
     <div className="hero-nut">
@@ -83,11 +83,11 @@ export default function TrangBanArdo({ onClick }: { onClick?: (e: MouseEvent<HTM
       <a className="nut nut-lon" href="/dang-ky">Dùng thử miễn phí</a>
     </div>
   </div>
-  <div className="san hero-san" data-hien>
+  </div><div className="v-demo"><div className="san hero-san" data-hien>
     <img className="hero-may" src="/landing/man-hom-nay.webp" width={1184} height={800} alt="Màn Hôm nay của chủ nhà trong Lumor: còn phải thu 173.450.000 đồng, danh sách ai đang nợ kèm nút gọi, và sáu việc cần quyết trong ngày." />
     <div className="dt"><img src="/landing/man-can-tra.webp" width={390} height={782} alt="Màn Tiền nhà của người thuê trên điện thoại: bạn cần trả 7.580.000 đồng, nút Trả và danh sách các tháng còn thiếu." /></div>
   </div>
-  <p className="nho hero-chu">Ảnh chụp từ ứng dụng với dữ liệu mẫu. Bên trái là màn của chủ nhà, bên phải là màn của người thuê.</p>
+  <p className="nho hero-chu">Ảnh chụp từ ứng dụng với dữ liệu mẫu. Bên trái là màn của chủ nhà, bên phải là màn của người thuê.</p></div>
 </section>
 
 <section className="dai khung" id="cach-hoat-dong">

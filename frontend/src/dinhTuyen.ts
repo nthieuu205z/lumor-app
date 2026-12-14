@@ -37,6 +37,7 @@ const TUYEN: Tuyen[] = [
   { mau: '/hoa-don', vaiTro: ['QTHT', 'CHU', 'QUAN_LY'], khoa: 'hoa-don' }, // QTHT: giữ đúng hành vi cũ của App (nhánh hienThiHoaDon)
   { mau: '/toa-nha', vaiTro: ['QTHT', 'CHU', 'QUAN_LY'], khoa: 'toa-nha' },
   { mau: '/toa-nha/:id', vaiTro: ['QTHT', 'CHU', 'QUAN_LY'], khoa: 'ho-so-toa' },
+  { mau: '/toa-nha/:id/them-phong', vaiTro: CHU_QL, khoa: 'phong' },
   { mau: '/phong', vaiTro: ['QUAN_LY'], khoa: 'phong' },
   { mau: '/phong/:id', vaiTro: CHU_QL, khoa: 'ho-so-phong' }, // Chủ vào hồ sơ phòng từ Toà & phòng; /phong (danh sách) vẫn chỉ của QL
   { mau: '/nguoi-thue', vaiTro: CHU_QL, khoa: 'nguoi-thue' },
@@ -145,7 +146,6 @@ export const NHOM_TAB: Record<string, { vaiTro: VaiTro[]; tab: MucTab[] }> = {
     { nhan: 'Doanh thu & lấp đầy', href: '/bao-cao' },
     { nhan: 'Tiêu thụ điện nước', href: '/bao-cao/tieu-thu' },
     { nhan: 'Chi phí bảo trì', href: '/bao-cao/chi-phi-bao-tri' },
-    { nhan: 'Nhật ký thao tác', href: '/nhat-ky-thao-tac' },
   ] },
   'can-tra': { vaiTro: ['NGUOI_THUE'], tab: [
     { nhan: 'Cần trả', href: '/hoa-don-cua-toi' },

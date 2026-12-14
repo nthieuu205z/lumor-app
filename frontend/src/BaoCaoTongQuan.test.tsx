@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { TabTrang } from './design/shell/TabTrang'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -46,7 +47,7 @@ describe('BaoCaoTongQuan (một trang, chỉ đọc)', () => {
   const hienRa = async (mobile = false) => {
     await act(async () => {
       root = createRoot(container!)
-      root.render(<BaoCaoTongQuan token="report-token" mobile={mobile} />)
+      root.render(<><TabTrang vaiTro="CHU" duongDan="/bao-cao" search={window.location.search} /><BaoCaoTongQuan token="report-token" mobile={mobile} /></>)
     })
   }
   const so = (nhan: string) => Array.from(container!.querySelectorAll('.ma-oso')).find((o) => o.querySelector('.ma-oso-nhan')?.textContent === nhan)!
@@ -93,7 +94,7 @@ describe('BaoCaoTongQuan (một trang, chỉ đọc)', () => {
     expect(container!.querySelector('.btn-primary')).toBeNull()
     expect(container!.querySelectorAll('h1')).toHaveLength(1)
     expect(container!.querySelector('h1')?.textContent).toBe('Báo cáo')
-    expect(container!.querySelector('.ma-dautrang-phu')?.textContent).toBe('Tất cả 2 toà · từ tháng 7 đến hết 31/08/2040 · tính trên hoá đơn đã gửi')
+    expect(container!.querySelector('.ma-dautrang-phu')?.textContent).toBe('Tất cả 2 toà · 01/07/2040 – 31/08/2040 · tính trên hoá đơn đã gửi')
     expect(assertar.mock.calls.filter((c) => !c[0])).toEqual([])
     expect(fetchMock).toHaveBeenCalledWith('/api/bao-cao/tong-quan?tuNgay=2040-07-01&denNgay=2040-08-31', expect.objectContaining({ headers: { Authorization: 'Bearer report-token' } }))
   })
@@ -131,19 +132,21 @@ describe('BaoCaoTongQuan (một trang, chỉ đọc)', () => {
     expect(container!.textContent).not.toContain('chưa gửi (mới có')
   })
 
-  it('chip khoảng thời gian đổi tuNgay và gọi lại báo cáo; mặc định là 5 tháng', async () => {
+  it('chip khoảng thời gian đổi tuNgay và gọi lại báo cáo; mặc định chung 6 tháng', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2040-08-15T18:00:00.000Z'))
     window.history.replaceState({}, '', '/bao-cao')
     const fetchMock = moFetch()
     vi.stubGlobal('fetch', fetchMock)
     await hienRa()
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/bao-cao/tong-quan?tuNgay=2040-04-01&denNgay=2040-08-16', expect.anything()))
-    const chip = (ten: string) => Array.from(container!.querySelectorAll<HTMLButtonElement>('button.chip')).find((b) => b.textContent === ten)!
-    await vi.waitFor(() => expect(chip('5 tháng').getAttribute('aria-pressed')).toBe('true'))
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/bao-cao/tong-quan?tuNgay=2040-03-01&denNgay=2040-08-16', expect.anything()))
+    await act(async () => container!.querySelector<HTMLButtonElement>('.ky-mo')!.click())
+    const chip = (ten: string) => Array.from(container!.querySelectorAll<HTMLButtonElement>('.ky-panel button')).find((b) => b.textContent === ten)!
+    await vi.waitFor(() => expect(chip('6 tháng gần nhất').getAttribute('aria-pressed')).toBe('true'))
     await act(async () => chip('Tháng này').click())
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/bao-cao/tong-quan?tuNgay=2040-08-01&denNgay=2040-08-16', expect.anything()))
-    await act(async () => chip('Cả năm').click())
+    await act(async () => container!.querySelector<HTMLButtonElement>('.ky-mo')!.click())
+    await act(async () => chip('Từ đầu năm').click())
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/bao-cao/tong-quan?tuNgay=2040-01-01&denNgay=2040-08-16', expect.anything()))
   })
 
@@ -220,10 +223,12 @@ describe('BaoCaoTongQuan (một trang, chỉ đọc)', () => {
     await hienRa()
     await vi.waitFor(() => expect(container!.querySelectorAll('.ma-oso')).toHaveLength(4))
 
-    const chip = (ten: string) => Array.from(container!.querySelectorAll<HTMLButtonElement>('button.chip')).find((b) => b.textContent === ten)!
+    await act(async () => container!.querySelector<HTMLButtonElement>('.ky-mo')!.click())
+    const chip = (ten: string) => Array.from(container!.querySelectorAll<HTMLButtonElement>('.ky-panel button')).find((b) => b.textContent === ten)!
     await act(async () => chip('Tất cả').click())
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/bao-cao/tong-quan?tatCa=true', expect.anything()))
 
+    await act(async () => container!.querySelector<HTMLButtonElement>('.ky-mo')!.click())
     await act(async () => chip('Chọn tháng/năm').click())
     const selThang = container!.querySelector('select[aria-label="Chọn tháng"]') as HTMLSelectElement
     const selNam = container!.querySelector('select[aria-label="Chọn năm"]') as HTMLSelectElement
@@ -235,6 +240,7 @@ describe('BaoCaoTongQuan (một trang, chỉ đọc)', () => {
       selThang.value = '8'
       selThang.dispatchEvent(new Event('change', { bubbles: true }))
     })
+    await act(async () => chip('Áp dụng').click())
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/bao-cao/tong-quan?tuNgay=2025-08-01&denNgay=2025-08-31', expect.anything()))
     await vi.waitFor(() => expect(container!.querySelector('.ma-oso-so')?.textContent).toBe('2.000.000₫'))
   })

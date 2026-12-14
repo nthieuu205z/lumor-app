@@ -27,7 +27,7 @@ type Dialog =
   | { loai: 'khoa'; tv: DongThanhVien } | { loai: 'thu-hoi'; ma: DongMaThamGia }
 
 export default function ThanhVien({ token }: { token: string }) {
-  const [tab, setTab] = useState<'thanh-vien' | 'ma'>('thanh-vien')
+  const [tab, setTab] = useState<'QUAN_LY' | 'THO' | 'NGUOI_THUE' | 'ma'>('QUAN_LY')
   const [thanhVien, setThanhVien] = useState<DongThanhVien[]>([])
   const [ma, setMa] = useState<DongMaThamGia[]>([])
   const [toa, setToa] = useState<ThongTinToaNha[]>([])
@@ -89,23 +89,35 @@ export default function ThanhVien({ token }: { token: string }) {
     { key: 'thaoTac', label: 'Thao tác', the: 'hanh-dong', render: (m) => m.trangThai === 'CON_DUNG' ? <Button size="sm" variant="secondary" onClick={() => setDialog({ loai: 'thu-hoi', ma: m })}>Thu hồi<span className="sr-only"> mã …{m.maCuoi}</span></Button> : null },
   ]
 
+  const nhom = {
+    QUAN_LY: thanhVien.filter((t) => t.vaiTro === 'QUAN_LY' || t.vaiTro === 'CHU'),
+    THO: thanhVien.filter((t) => t.vaiTro === 'THO'),
+    NGUOI_THUE: thanhVien.filter((t) => t.vaiTro === 'NGUOI_THUE'),
+  }
   const choDuyet = thanhVien.filter((t) => t.trangThai === 'CHO_DUYET').length
   return (
     <section style={{ display: 'grid', gap: 16, minWidth: 0 }} aria-labelledby="thanh-vien-tieu-de" data-testid="thanh-vien">
       <DauTrang
         tieuDe={<span id="thanh-vien-tieu-de">Thành viên</span>}
         phu={`${thanhVien.length} thành viên${choDuyet ? ` · ${choDuyet} chờ duyệt` : ''}`}
-        hanhDong={<div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><Button variant="secondary" onClick={() => setDialog({ loai: 'tao-ma' })}>Tạo mã tham gia</Button><Button onClick={() => setDialog({ loai: 'moi' })}>Thêm thành viên</Button></div>}
+        hanhDong={<div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><Button onClick={() => setDialog({ loai: 'moi' })}>Thêm thành viên</Button></div>}
       />
-      <nav className="tabs" aria-label="Thành viên">
-        <button type="button" className="tab" aria-current={tab === 'thanh-vien' ? 'page' : undefined} onClick={() => setTab('thanh-vien')}>Thành viên</button>
-        <button type="button" className="tab" aria-current={tab === 'ma' ? 'page' : undefined} onClick={() => setTab('ma')}>Mã tham gia</button>
-      </nav>
+      <div className="report-tools">
+        <nav className="tabs report-nav" aria-label="Thành viên">
+          {(['QUAN_LY', 'THO', 'NGUOI_THUE'] as const).map((vai) => (
+            <button key={vai} type="button" className="tab" aria-current={tab === vai ? 'page' : undefined} onClick={() => setTab(vai)}>
+              {vai === 'QUAN_LY' ? 'Quản lý' : NHAN_VAI[vai]}<span className="n">{nhom[vai].length}</span>
+            </button>
+          ))}
+          <button type="button" className="tab" aria-current={tab === 'ma' ? 'page' : undefined} onClick={() => setTab('ma')}>Mã tham gia</button>
+        </nav>
+        <Button variant="secondary" onClick={() => setDialog({ loai: 'tao-ma' })}>Tạo mã tham gia</Button>
+      </div>
       {loi ? <div role="alert"><ScreenNotice tone="urgent">{loi}</ScreenNotice></div> : null}
       {tin ? <Toast>{tin}</Toast> : null}
-      {dangTai ? <div role="status" aria-label="Đang tải" className="skel skel-line" /> : tab === 'thanh-vien' ? (
-        thanhVien.length === 0 ? <EmptyState title="Chưa có thành viên nào." /> : (
-          <Card><DataTable rows={thanhVien} columns={cotTV} getRowId={(d) => d.id ?? `moi-${d.emailChe}-${d.vaiTro}-${d.toaNhaIds.join()}`}
+      {dangTai ? <div role="status" aria-label="Đang tải" className="skel skel-line" /> : tab !== 'ma' ? (
+        nhom[tab].length === 0 ? <EmptyState title="Nhóm này chưa có thành viên." /> : (
+          <Card><DataTable key={tab} rows={nhom[tab]} columns={cotTV} getRowId={(d) => d.id ?? `moi-${d.emailChe}-${d.vaiTro}-${d.toaNhaIds.join()}`}
             timTheo={(d) => `${d.hoTen ?? ''} ${d.emailChe}`} searchLabel="Tìm tên hoặc email" noun="thành viên" pageSize={10} rowLabel={(d) => d.hoTen ?? d.emailChe} /></Card>)
       ) : (
         ma.length === 0 ? <EmptyState title="Chưa có mã tham gia." actionLabel="Tạo mã tham gia" onAction={() => setDialog({ loai: 'tao-ma' })} /> : (
