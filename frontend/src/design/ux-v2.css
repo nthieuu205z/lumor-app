@@ -19,6 +19,7 @@ a.tab[aria-current="page"] { color: var(--ma-text-primary); font-weight: 600; ba
 .ma-vung-noi-dung { --vung-y: 24px; --vung-x: 32px; padding: var(--vung-y) var(--vung-x); gap: 16px; }
 @media (max-width: 767px) { .ma-vung-noi-dung { --vung-y: 16px; --vung-x: 16px; } .ma-vung-noi-dung .topbar { padding-top: 0; } } /* .topbar cũ của màn quản trị tự đệm 12px trên ở điện thoại */
 .ma-vung-noi-dung > .tabs-trang { margin: calc(0px - var(--vung-y)) 0 0; }
+.ma-man-trang { min-width: 0; display: grid; align-content: start; gap: inherit; }
 
 /* Ô chọn toà: danh sách mở dưới nút */
 .sb-toa-wrap { position: relative; }

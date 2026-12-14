@@ -111,6 +111,36 @@ describe('App role navigation', () => {
     },
   )
 
+  it('chỉ chuyển cảnh khi đổi trang, không chạy lại khi đổi bộ lọc trên cùng trang', async () => {
+    const cancel = vi.fn()
+    const animate = vi.fn(() => ({ cancel }))
+    vi.stubGlobal('matchMedia', () => ({ matches: false }))
+    Object.defineProperty(Element.prototype, 'animate', { configurable: true, value: animate })
+    try {
+      mountedApp = await mountAppAndLogin(MENU_BY_ROLE[2].nguoiDung, '/hom-nay')
+      const nav = mountedApp.container.querySelector('nav')
+      expect(animate).not.toHaveBeenCalled()
+
+      await act(async () => mountedApp!.container.querySelector<HTMLAnchorElement>('nav a[href="/phong"]')!.click())
+      expect(window.location.pathname).toBe('/phong')
+      expect(mountedApp.container.querySelector('nav')).toBe(nav)
+      expect(animate).toHaveBeenCalledTimes(1)
+
+      await act(async () => {
+        window.history.pushState({}, '', '/phong?toaNhaId=2')
+        window.dispatchEvent(new PopStateEvent('popstate'))
+      })
+      expect(animate).toHaveBeenCalledTimes(1)
+
+      await act(async () => mountedApp!.container.querySelector<HTMLAnchorElement>('nav a[href="/hom-nay"]')!.click())
+      expect(cancel).toHaveBeenCalledTimes(1)
+      expect(animate).toHaveBeenCalledTimes(2)
+    } finally {
+      Reflect.deleteProperty(Element.prototype, 'animate')
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('giữ lựa chọn giao diện tối khi dựng lại khung và trở về sáng bằng cùng nút', async () => {
     const html = document.documentElement
     const nut = () => mountedApp!.container.querySelector<HTMLButtonElement>('button[aria-label="Giao diện tối"]')!
