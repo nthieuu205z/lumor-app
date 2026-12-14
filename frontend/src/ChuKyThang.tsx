@@ -23,6 +23,7 @@ import { NganNhacNo } from './design/money/NganNhacNo'
 import { DataTable } from './design/table/DataTable'
 import { StatusTag } from './design/core/StatusTag'
 import { tenToaDangChon, useMotToa } from './toaDangChon'
+import './GhiChiSo.css'
 
 type DuLieu = { ky: ThongTinKyThanhToan[]; thieu: ThongTinPhongChuaGhiChiSo[]; tongPhong: number; hoaDon: ThongTinHoaDonQuanLy[]; chiSo: ThongTinGhiChiSo; chiSoTruoc: ThongTinGhiChiSo | null; hopDong: ThongTinHopDong[] }
 
@@ -80,6 +81,8 @@ export default function ChuKyThang({ token, vaiTro, mobile, dieuHuong }: TrangPr
   const [xacNhan, setXacNhan] = useState<'chot' | 'phat-hanh' | null>(null)
   const [nhac, setNhac] = useState<number | null>(null)
   const [slotNut, setSlotNut] = useState<HTMLElement | null>(null)
+  const [conNhap, setConNhap] = useState(false)
+  const buocHai = useRef<HTMLDivElement>(null)
 
   // Hai bước tải: danh sách tháng (đổi toà / sau khi ghi) rồi dữ liệu của tháng đang xem (đổi tháng).
   useEffect(() => {
@@ -115,6 +118,19 @@ export default function ChuKyThang({ token, vaiTro, mobile, dieuHuong }: TrangPr
   }, [token, toaNhaId, dsKy, kyId, kyDangXem])
 
   const taiLai = useCallback(() => setLan((x) => x + 1), [])
+  const onGhiXong = useCallback((chiSo: ThongTinGhiChiSo, conNhapMoi: boolean, daLuu: boolean) => {
+    setConNhap(conNhapMoi)
+    if (!daLuu) return
+    const thieu = chiSo.phong.filter(p => p.dichVu.some(d => d.chiSoCuoi == null))
+    setDl(current => current && { ...current, chiSo, thieu, tongPhong: chiSo.tongPhong })
+    if (!conNhapMoi && thieu.length === 0 && kyDangXem?.trangThai === 'DANG_MO') {
+      setBuocChon(2)
+      if (window.location.pathname === '/chu-ky' && window.location.search === '?b=1') {
+        window.history.replaceState(window.history.state, '', '/chu-ky')
+      }
+      requestAnimationFrame(() => buocHai.current?.focus())
+    }
+  }, [kyDangXem?.trangThai])
   const chonBuoc = (n: number) => { setBuocChon(n); setThongBao(null); setLoiGhi(null); dieuHuong(`/chu-ky?b=${n}`) }
   const diToi = (href: string) => (e: MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
@@ -167,7 +183,9 @@ export default function ChuKyThang({ token, vaiTro, mobile, dieuHuong }: TrangPr
 
   const ky = kyDangXem
   const daChot = ky.trangThai === 'DA_CHOT'
-  const hoaDonKy = dl.hoaDon.filter((h) => h.kyId === ky.id && h.trangThai !== 'DA_HUY')
+  const tatCaHoaDonKy = dl.hoaDon.filter((h) => h.kyId === ky.id)
+  const coHoaDonDaHuy = tatCaHoaDonKy.some(h => h.trangThai === 'DA_HUY')
+  const hoaDonKy = tatCaHoaDonKy.filter(h => h.trangThai !== 'DA_HUY')
   const nhapDs = hoaDonKy.filter((h) => h.trangThai === 'NHAP')
   const nhap = nhapDs.length
   const dangThu = hoaDonKy.filter((h) => h.trangThai !== 'NHAP')
@@ -184,18 +202,28 @@ export default function ChuKyThang({ token, vaiTro, mobile, dieuHuong }: TrangPr
 
   const cuonToiCongTo = () => {
     // Id: cong-to-{phongId}-{dichVuId}; chỉ biết phòng nên lấy ô đầu tiên của phòng đó.
-    const o = dl.thieu[0] ? document.querySelector<HTMLElement>(`[id^="cong-to-${dl.thieu[0].id}-"]`) : null
+    const o = document.querySelector<HTMLElement>('.ghi-o-so.thieu:not(:disabled)')
     o?.scrollIntoView?.({ behavior: 'smooth', block: 'center' }); o?.focus?.()
   }
-  async function ghi(viec: () => Promise<string>) {
+  async function ghi(viec: () => Promise<string>, buocSau: number | null = null) {
     setXacNhan(null); setDangGhi(true); setLoiGhi(null); setThongBao(null)
-    try { setThongBao(await viec()); setBuocChon(null); taiLai() } catch (e) { setLoiGhi(loiChu(e, 'Không thực hiện được.')) } finally { setDangGhi(false) }
+    try { setThongBao(await viec()); setBuocChon(buocSau); taiLai() } catch (e) { setLoiGhi(loiChu(e, 'Không thực hiện được.')) } finally { setDangGhi(false) }
   }
   const chotKy = () => ghi(async () => {
     const kq = await chotKyThanhToan(token, toaNhaId!, ky.id)
     if ('phongThieuChiSo' in kq) throw new Error('Còn phòng chưa ghi chỉ số.')
+    setKyChon(ky.id)
+    if (coHoaDonDaHuy) {
+      setLoiGhi('Đã khoá chỉ số. Kỳ có hoá đơn đã huỷ, hãy kiểm tra trong Đơn thanh toán trước khi tạo nháp.')
+    } else {
+      try {
+        await bulkInvoice(token, toaNhaId!, ky.id, 'tao-hang-loat')
+      } catch {
+        setLoiGhi('Đã khoá chỉ số nhưng chưa tạo được hoá đơn nháp. Kiểm tra trong Đơn thanh toán hoặc thử lại nếu nút Tạo hoá đơn nháp còn khả dụng.')
+      }
+    }
     return `Đã khoá chỉ số tháng ${nhanDangXem}.`
-  })
+  }, 3)
   const bulk = (action: 'tao-hang-loat' | 'phat-hanh-hang-loat') => ghi(async () => {
     const kq = await bulkInvoice(token, toaNhaId!, ky.id, action)
     return action === 'tao-hang-loat' ? `Đã tạo ${kq.soHoaDonTaoMoi ?? 0} hoá đơn nháp.` : `Đã gửi ${kq.soHoaDonDaPhatHanh ?? 0} hoá đơn.`
@@ -210,7 +238,9 @@ export default function ChuKyThang({ token, vaiTro, mobile, dieuHuong }: TrangPr
     if (b === 2) return <Button blocked={dangGhi || daChot || soThieu > 0} blockedReason={daChot ? 'Chỉ số tháng này đã khoá.' : lyDoThieu} onClick={() => setXacNhan('chot')}><Icon name="lock" size="sm" />{dangGhi ? 'Đang khoá…' : `Khoá chỉ số tháng ${ky.thang}`}</Button>
     if (b === 3) {
       if (nhap > 0) return <Button blocked={dangGhi} onClick={() => setXacNhan('phat-hanh')}>{`Gửi ${nhap} hoá đơn · ${tien(tongTien(nhapDs, 'tongTien'))}`}</Button>
-      const lyDo = !daChot ? (lyDoThieu ?? 'Khoá chỉ số trước khi tạo hoá đơn.') : hoaDonKy.length > 0 ? 'Mọi hoá đơn của tháng đã gửi.' : undefined
+      const lyDo = !daChot ? (lyDoThieu ?? 'Khoá chỉ số trước khi tạo hoá đơn.')
+        : coHoaDonDaHuy ? 'Kỳ có hoá đơn đã huỷ. Kiểm tra trong Đơn thanh toán.'
+          : hoaDonKy.length > 0 ? 'Mọi hoá đơn của tháng đã gửi.' : undefined
       return <Button blocked={dangGhi || !!lyDo} blockedReason={lyDo} onClick={() => void bulk('tao-hang-loat')}>Tạo hoá đơn nháp</Button>
     }
     return <Button blocked={dangThu.length === 0} blockedReason="Chưa có hoá đơn nào được gửi." onClick={() => dieuHuong('/thu-tien')}><Icon name="plus" size="sm" />Ghi thu tiền</Button>
@@ -221,9 +251,12 @@ export default function ChuKyThang({ token, vaiTro, mobile, dieuHuong }: TrangPr
 
   const buoc1 = () => <section aria-labelledby="b1" style={{ display: 'grid', gap: 12 }}>
     <h2 className="sr-only" id="b1">Ghi chỉ số tháng {nhanDangXem}</h2>
-    {soThieu > 0 ? <p className="t-sm" style={{ margin: 0 }}>Còn {soThieu} phòng chưa ghi ({dl.thieu.slice(0, 4).map((p) => p.soPhong).join(', ')}{soThieu > 4 ? '…' : ''}). <button type="button" className="link-more brand" style={{ background: 'none', border: 0, padding: 0, font: 'inherit' }} onClick={cuonToiCongTo}>Tới ô đầu tiên chưa ghi</button></p>
-      : <p className="t-sm" style={{ margin: 0 }}>Đã ghi đủ chỉ số. <a className="link-more brand" href="/chu-ky?b=2" onClick={diToi('/chu-ky?b=2')}>Sang bước khoá chỉ số</a></p>}
-    <GhiChiSo token={token} mobile={mobile} vaiTro={vaiTro} anNutChot kyIdCoDinh={ky.id} nutChinhSlot={slotNut} />
+    {!daChot && <div className="chu-ky-nhac">
+      <div className="t-sm">{soThieu > 0 ? <><b>Còn {soThieu} phòng chưa ghi</b> · {dl.thieu.slice(0, 4).map(p => p.soPhong).join(', ')}{soThieu > 4 ? '…' : ''}</> : <b>Đã ghi đủ chỉ số.</b>}</div>
+      {soThieu > 0 ? <Button variant="secondary" size="sm" onClick={cuonToiCongTo}>Đến ô thiếu</Button>
+        : <Button variant="secondary" size="sm" blocked={conNhap} blockedReason="Lưu chỉ số trước khi sang bước khoá." onClick={() => chonBuoc(2)}>Sang bước khoá chỉ số</Button>}
+    </div>}
+    <GhiChiSo key={`${toaNhaId}/${ky.id}`} token={token} mobile={mobile} vaiTro={vaiTro} anNutChot kyIdCoDinh={ky.id} nutChinhSlot={slotNut} onGhiXong={onGhiXong} />
   </section>
 
   const buoc2 = () => {
@@ -235,23 +268,23 @@ export default function ChuKyThang({ token, vaiTro, mobile, dieuHuong }: TrangPr
       { ok: soThieu === 0, ten: `Đã ghi đủ ${dl.tongPhong - soThieu}/${dl.tongPhong} phòng`, phu: soThieu === 0 ? 'Không còn phòng nào thiếu chỉ số.' : `Còn thiếu phòng ${dl.thieu.map((p) => p.soPhong).join(', ')}.` },
       ...(dichVuCoSo.length ? [{ ok: coLui.length === 0, ten: 'Không có chỉ số nào nhỏ hơn tháng trước', phu: coLui.length === 0 ? 'Chỉ số mới luôn lớn hơn hoặc bằng chỉ số cũ.' : `Phòng ${coLui.map((p) => p.soPhong).join(', ')} có chỉ số mới nhỏ hơn số cũ.` }] : []),
     ]
-    const dong = [...sanSo.keys()].filter((t) => truoc.has(t))
-    return <div style={{ display: 'grid', gap: 16, minWidth: 0 }}>
-        <Card title="Kiểm lại trước khi khoá">
+    const dong = [...sanSo.keys()]
+    return <div ref={buocHai} tabIndex={-1} aria-label="Kiểm lại trước khi khoá" style={{ display: 'grid', gap: 16, minWidth: 0 }}>
+        <Card title="Kiểm lại trước khi khoá" action={<Button variant="secondary" size="sm" onClick={() => chonBuoc(1)}>{daChot ? 'Xem chỉ số đã khoá' : 'Xem lại chỉ số'}</Button>}>
           <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{dieuKien.map((d) => <li key={d.ten} style={{ display: 'flex', gap: 12, padding: '10px 0', borderTop: '1px solid var(--ma-line-200)' }}>
             <Icon name={d.ok ? 'check' : 'x-circle'} /><div><div className="t-strong">{d.ten}</div><div className="t-sm">{d.phu}</div></div>
           </li>)}</ul>
         </Card>
         {dong.length > 0 ? <Card title={`Tổng dùng tháng ${ky.thang}`}>
-          <div className="table-wrap"><table className="table"><thead><tr><th scope="col">Dịch vụ</th><th scope="col" className="num">Tháng {ky.thang}</th><th scope="col" className="num">Tháng {kyTruoc!.thang}</th><th scope="col" className="num">Chênh</th></tr></thead>
-            <tbody>{dong.map((t) => { const a = sanSo.get(t)!; const c = truoc.get(t)!; const chenh = a.tong - c.tong; return <tr key={t}><td>{t} ({a.donVi})</td><td className="num t-strong">{soVn(a.tong)}</td><td className="num">{soVn(c.tong)}</td><td className="num">{chenh > 0 ? '+' : ''}{soVn(chenh)}</td></tr> })}</tbody></table></div>
+          <div className="table-wrap"><table className="table chu-ky-tong"><thead><tr><th scope="col">Dịch vụ</th><th scope="col" className="num">Tháng {ky.thang}</th>{kyTruoc && <><th scope="col" className="num">Tháng {kyTruoc.thang}</th><th scope="col" className="num">Chênh</th></>}</tr></thead>
+            <tbody>{dong.map((t) => { const a = sanSo.get(t)!; const c = truoc.get(t); const chenh = c ? a.tong - c.tong : null; return <tr key={t}><td>{t} ({a.donVi})</td><td className="num t-strong">{soVn(a.tong)}</td>{kyTruoc && <><td className="num">{c ? soVn(c.tong) : '—'}</td><td className="num">{chenh == null ? '—' : `${chenh > 0 ? '+' : ''}${soVn(chenh)}`}</td></>}</tr> })}</tbody></table></div>
         </Card> : null}
     </div>
   }
 
   const buoc3 = () => {
     const sapHetHan = (h: ThongTinHoaDonQuanLy) => { const hd = hopDongTheo.get(khoaHd(h.soPhong, h.nguoiThue)); return hd?.sapHetHan ? dinhDangNgayIso(hd.ngayKetThuc).slice(0, 5) : null }
-    return <Card title={`Hoá đơn nháp tháng ${ky.thang}`} action={hoaDonKy[0] ? <a className="btn btn-secondary btn-sm" href={hrefHoaDon(hoaDonKy[0])} onClick={diToi(hrefHoaDon(hoaDonKy[0]))}>Xem thử một hoá đơn</a> : undefined}>
+    return <Card title={`Hoá đơn nháp tháng ${ky.thang}`} action={daChot ? <Button variant="secondary" size="sm" onClick={() => chonBuoc(1)}>Xem chỉ số đã khoá</Button> : undefined}>
       {hoaDonKy.length === 0 ? <p className="t-sm" style={{ margin: 0 }}>Chưa có hoá đơn nháp. Hoá đơn nháp được tạo sau khi khoá chỉ số.</p> : <>
         {nhap > 0 ? <p className="t-sm" style={{ margin: '0 0 8px' }}>Gửi tất cả hoá đơn nháp của tháng. Người thuê sẽ thấy hoá đơn sau khi gửi.</p> : null}
         {bangHoaDon(hoaDonKy, [
@@ -298,7 +331,7 @@ export default function ChuKyThang({ token, vaiTro, mobile, dieuHuong }: TrangPr
   const cacBuoc: Buoc[] = buoc.map((s, i) => ({
     ten: s.ten, moTa: s.tomTat,
     trangThai: i + 1 === b ? 'nay' : s.trangThai === 'xong' ? 'xong' : 'cho',
-    href: s.trangThai === 'chua' ? undefined : `/chu-ky?b=${i + 1}`,
+    href: s.trangThai === 'chua' || (b === 1 && conNhap && i > 0) ? undefined : `/chu-ky?b=${i + 1}`,
   }))
   const chonBuocTuLink = (e: MouseEvent) => {
     const a = (e.target as HTMLElement).closest('a')
@@ -306,8 +339,8 @@ export default function ChuKyThang({ token, vaiTro, mobile, dieuHuong }: TrangPr
     if (!a || !n || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
     e.preventDefault(); chonBuoc(n)
   }
-  const chonThang = <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span className="t-sm">Tháng</span>
-    <select className="select" value={ky.id} onChange={(e) => { setKyChon(Number(e.target.value)); setBuocChon(null) }}>
+  const chonThang = <label className="chu-ky-thang"><span className="t-sm">Tháng</span>
+    <select className="select" disabled={b === 1 && conNhap} value={ky.id} onChange={(e) => { setKyChon(Number(e.target.value)); setBuocChon(null) }}>
       {dl.ky.map((k) => <option key={k.id} value={k.id}>{nhanKy(k)}{k.trangThai === 'DA_CHOT' ? ' (đã khoá)' : ' (đang làm)'}</option>)}
     </select></label>
   const nut = nutChinh()
@@ -317,7 +350,7 @@ export default function ChuKyThang({ token, vaiTro, mobile, dieuHuong }: TrangPr
       tieuDe={`Tháng ${nhanDangXem}`}
       phu={`${tenToa} · tháng ${dinhDangNgayIso(ky.ngayBatDau)} – ${dinhDangNgayIso(ky.ngayKetThuc)}`}
       />
-    <div className="v-period v-cycle">{chonThang}{mobile ? null : <>{nut}<span ref={setSlotNut} style={{ display: 'contents' }} /></>}</div>
+    <div className="chu-ky-bar">{chonThang}{mobile ? null : <>{nut}<span ref={setSlotNut} style={{ display: 'contents' }} /></>}</div>
     <div onClick={chonBuocTuLink}><ThanhBuoc buoc={cacBuoc} nhan={`Các bước tháng ${ky.thang}`} /></div>
     {xemTruoc ? <div className="banner banner-info" role="note"><Icon name="info" /><div>Bước này mở được sau khi các bước trước xong. Dữ liệu thật đang ở bước {buocHienTai}. <NhanMinhHoa /></div></div> : null}
     {thongBao ? <div className="banner banner-success" role="status"><Icon name="check-circle" /><div>{thongBao}</div></div> : null}
