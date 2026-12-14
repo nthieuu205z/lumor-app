@@ -1,6 +1,7 @@
 /* Agenda: giờ hẹn, thông tin khách, thao tác trên cùng một dòng. */
 .lh-trang { display: grid; gap: 16px; min-width: 0; max-width: 1080px; }
 .lh-noi-dung { display: grid; gap: 16px; min-width: 0; }
+.lh-tim { width: min(100%, 360px); min-width: 0; }
 .lh-loc { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .lh-loc .chip { gap: 6px; }
 .lh-ngay + .lh-ngay { margin-top: 16px; }

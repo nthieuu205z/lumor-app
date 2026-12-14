@@ -10,6 +10,7 @@ import { Icon } from './design/core/Icon'
 import { StatusTag } from './design/core/StatusTag'
 import { EmptyState } from './design/feedback/EmptyState'
 import { DauTrang } from './design/layout/DauTrang'
+import { chuanHoaTimKiem } from './design/table/bangDuLieu'
 import { Feedback } from './ManagementShared'
 import { useToaDangChon } from './toaDangChon'
 import './QuanLyLichHen.css'
@@ -58,6 +59,8 @@ export default function QuanLyLichHen({ token }: Props) {
 
   const locToaNhaId = useToaDangChon().toaNhaId // toà của khung; null = tất cả
   const [locTrangThai, setLocTrangThai] = useState<string>('TAT_CA')
+  const [tuKhoa, setTuKhoa] = useState('')
+  const tim = chuanHoaTimKiem(tuKhoa).replace(/\s+/g, ' ')
 
   async function taiDuLieu() {
     setDangTai(true)
@@ -96,7 +99,11 @@ export default function QuanLyLichHen({ token }: Props) {
   const nhomTheoNgay = useMemo(() => {
     const homNay = ngayKhoa(bayGio())
     const map = new Map<string, LichHenXemPhong[]>()
-    for (const lh of danhSachLichHen.filter((x) => locTrangThai === 'TAT_CA' || x.trangThai === locTrangThai)) {
+    const soTim = /^[\d\s().+-]+$/.test(tim) ? tim.replace(/\D/g, '') : ''
+    for (const lh of danhSachLichHen) {
+      if (locTrangThai !== 'TAT_CA' && lh.trangThai !== locTrangThai) continue
+      if (tim && !chuanHoaTimKiem(lh.hoTen).replace(/\s+/g, ' ').includes(tim)
+        && !(soTim && lh.soDienThoai.replace(/\D/g, '').includes(soTim))) continue
       const k = khoaCuaLich(lh.thoiGianHen)
       map.set(k, [...(map.get(k) ?? []), lh])
     }
@@ -104,7 +111,7 @@ export default function QuanLyLichHen({ token }: Props) {
     const sapToi = khoa.filter((k) => k >= homNay).sort()
     const daQua = khoa.filter((k) => k < homNay).sort().reverse()
     return [...sapToi, ...daQua].map((k) => ({ khoa: k, ds: map.get(k)!.sort((a, b) => a.thoiGianHen.localeCompare(b.thoiGianHen)) }))
-  }, [danhSachLichHen, locTrangThai])
+  }, [danhSachLichHen, locTrangThai, tim])
 
   return (
     <section className="lh-trang" aria-label="Lịch xem phòng">
@@ -120,6 +127,11 @@ export default function QuanLyLichHen({ token }: Props) {
         : loi && !danhSachLichHen.length ? <EmptyState kind="error" title={loi} actionLabel="Tải lại" onAction={() => taiDuLieu()} />
           : (
             <div className="lh-noi-dung">
+              <label className="input-wrap lh-tim">
+                <span className="sr-only">Tìm lịch hẹn theo tên hoặc số điện thoại</span>
+                <Icon name="search" />
+                <input className="input" type="search" placeholder="Tìm tên hoặc số điện thoại…" value={tuKhoa} onChange={(e) => setTuKhoa(e.target.value)} />
+              </label>
               <div className="lh-loc" role="group" aria-label="Lọc theo trạng thái">
                 {LOC.map((tt) => (
                   <button key={tt} type="button" className="chip" aria-pressed={locTrangThai === tt} onClick={() => setLocTrangThai(tt)}>
@@ -130,11 +142,11 @@ export default function QuanLyLichHen({ token }: Props) {
 
               <div>{nhomTheoNgay.length === 0 ? (
                 <EmptyState
-                  kind={danhSachLichHen.length ? 'filtered' : 'first'}
-                  title={danhSachLichHen.length ? 'Không có lịch hẹn ở trạng thái này.' : 'Chưa có lịch hẹn xem phòng nào.'}
-                  body={danhSachLichHen.length ? undefined : 'Khi khách đặt lịch xem phòng ở trang Khám phá, lịch hẹn sẽ hiện ở đây.'}
-                  actionLabel={danhSachLichHen.length ? 'Xem tất cả lịch hẹn' : undefined}
-                  onAction={() => setLocTrangThai('TAT_CA')}
+                  kind={tim || danhSachLichHen.length ? 'filtered' : 'first'}
+                  title={tim ? 'Không tìm thấy lịch hẹn phù hợp.' : danhSachLichHen.length ? 'Không có lịch hẹn ở trạng thái này.' : 'Chưa có lịch hẹn xem phòng nào.'}
+                  body={tim ? 'Thử tên, số điện thoại khác hoặc đổi bộ lọc trạng thái.' : danhSachLichHen.length ? undefined : 'Khi khách đặt lịch xem phòng ở trang Khám phá, lịch hẹn sẽ hiện ở đây.'}
+                  actionLabel={tim ? 'Xoá tìm kiếm' : danhSachLichHen.length ? 'Xem tất cả lịch hẹn' : undefined}
+                  onAction={() => tim ? setTuKhoa('') : setLocTrangThai('TAT_CA')}
                 />
               ) : nhomTheoNgay.map(({ khoa, ds }) => (
                 <section key={khoa} className="lh-ngay" aria-labelledby={`lh-ngay-${khoa}`}>
