@@ -49,8 +49,8 @@ export default function KhungWeb({ onClick, vaoApp, className, children, extra }
 
   useEffect(() => {
     if (menu.current?.open) menu.current.close()
-    const neo = path === '/' && window.location.hash === '#cach-hoat-dong'
-    if (neo) document.getElementById('cach-hoat-dong')?.scrollIntoView?.()
+    const neo = path === '/' && document.getElementById(window.location.hash.slice(1))
+    if (neo) neo.scrollIntoView?.()
     else if (window.scrollY) window.scrollTo(0, 0)
   }, [path])
 

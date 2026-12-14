@@ -164,6 +164,65 @@
   .lumor-web .hero-actions .pill { padding-inline:10px; }
 }
 
+/* Story chapters use the existing public tokens, without affecting other routes. */
+.lumor-landing .hero h1 { max-width:none; font-size:clamp(43px, 4.7vw, 71px); }
+.lumor-landing .hero h1 span { color:var(--muted); }
+.lumor-landing .story-nav { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border-block:1px solid var(--line); margin-top:34px; }
+.lumor-landing .story-nav a { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:58px; padding:10px 16px; font-weight:500; }
+.lumor-landing .story-nav a + a { border-inline-start:1px solid var(--line); }
+.lumor-landing .story-nav .arrow { width:15px; height:15px; transform:rotate(90deg); }
+.lumor-landing .story-intro { display:grid; grid-template-columns:1.17fr .83fr; align-items:end; gap:22px 34px; margin-bottom:32px; }
+.lumor-landing .story-intro h2 { max-width:18ch; }
+.lumor-landing .story-room-grid { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(0,1fr); gap:clamp(24px,4.5vw,62px); align-items:start; }
+.lumor-landing .story-room-grid img { display:block; width:100%; border:1px solid var(--line); border-radius:10px; }
+.lumor-landing .story-list { margin:0; }
+.lumor-landing .story-list > div { padding-block:15px; border-top:1px solid var(--line); }
+.lumor-landing .story-list dt { font-size:18px; font-weight:500; }
+.lumor-landing .story-list dd { margin:4px 0 0; color:var(--muted); font-size:15px; }
+.lumor-landing .role-list > div { display:grid; grid-template-columns:minmax(0,112px) minmax(0,1fr); gap:8px 16px; }
+.lumor-landing .role-list dd { margin:0; }
+.lumor-landing .repair-band { background:var(--panel); }
+.lumor-landing .repair-band .section { border:0; }
+.lumor-landing .repair-demo { padding-top:14px; border-top:1px solid var(--ink); min-width:0; }
+.lumor-landing .repair-subject { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:5px 12px; margin-bottom:20px; }
+.lumor-landing .repair-subject p, .lumor-landing .repair-role { color:var(--muted); font-size:13px; }
+.lumor-landing .repair-steps { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; list-style:none; margin:0; padding:0; }
+.lumor-landing .repair-steps button { display:block; width:100%; min-height:65px; height:100%; border:0; border-top:1px solid var(--edge); padding:9px 8px 8px; color:var(--ink); background:transparent; text-align:left; font:inherit; font-size:14px; font-weight:500; line-height:1.35; }
+.lumor-landing .repair-steps button[aria-pressed="true"] { border-color:var(--ink); box-shadow:inset 0 1px var(--ink); background:var(--bg); }
+.lumor-landing .repair-steps span { display:block; color:var(--muted); font-size:12px; margin-bottom:4px; }
+.lumor-landing .repair-result { display:grid; align-items:center; min-height:171px; background:var(--bg); padding:17px clamp(17px,3vw,34px); }
+.lumor-landing .repair-result h3 { margin-block:3px 7px; font-size:clamp(25px,3vw,38px); text-wrap:wrap; }
+.lumor-landing .repair-result p { font-size:15px; color:var(--muted); max-width:46ch; }
+.lumor-landing .closing .lede { margin-top:12px; }
+
+@media (hover:hover) and (pointer:fine) {
+  .lumor-landing .story-nav a:hover, .lumor-landing .repair-steps button:hover:not([aria-pressed="true"]) { background:var(--wash); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .lumor-landing .repair-result [data-motion="true"] { animation:repair-update 240ms var(--ease) both; }
+  @supports (animation-timeline:view()) {
+    .lumor-landing .story-room-grid img { animation:floor-reveal linear both; animation-timeline:view(); animation-range:entry 0% entry 75%; }
+  }
+}
+@keyframes repair-update { from { opacity:.64; transform:translateY(5px); } }
+@keyframes floor-reveal {
+  from { clip-path:inset(0 0 12% 0 round 10px); transform:translateY(9px); }
+  to { clip-path:inset(0 round 10px); transform:none; }
+}
+
+@media (max-width:960px) {
+  .lumor-landing .repair-steps { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .lumor-landing .repair-result { min-height:190px; }
+}
+@media (max-width:780px) {
+  .lumor-landing .hero h1 { font-size:clamp(30px,8.75vw,60px); }
+  .lumor-landing .story-nav, .lumor-landing .story-intro, .lumor-landing .story-room-grid { grid-template-columns:1fr; }
+  .lumor-landing .story-nav a { min-height:48px; padding-inline:0; }
+  .lumor-landing .story-nav a + a { border-inline-start:0; border-top:1px solid var(--line); }
+  .lumor-landing .story-intro { gap:0; margin-bottom:23px; }
+  .lumor-landing .role-list > div { grid-template-columns: minmax(0,95px) minmax(0,1fr); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lumor-web *, .lumor-web *::before, .lumor-web *::after { transition: none !important; scroll-behavior: auto !important; }
 }
