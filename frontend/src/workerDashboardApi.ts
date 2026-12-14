@@ -267,7 +267,15 @@ export async function fetchThoCongViec(
 }
 
 export async function fetchThoChiTietCongViec(token: string, id: number): Promise<ChiTietViecTho> {
-  return request<ChiTietViecTho>(token, `/api/tho/cong-viec/${id}`)
+  const viec = await request<ChiTietViecTho>(token, `/api/tho/cong-viec/${id}`)
+  return {
+    ...viec,
+    // API cũ dùng câu hiển thị cho ô trống, không phải nội dung thợ đã nhập.
+    ketQuaSuaChua: viec.ketQuaSuaChua === 'Chưa có kết quả' ? undefined : viec.ketQuaSuaChua,
+    lichSuTrangThai: (viec.lichSuTrangThai ?? []).map((moc) => moc.tenHanhDong === 'MOI_THO_SUA_CHUA'
+      ? { ...moc, tenHanhDong: 'Mời thợ sửa chữa' }
+      : moc),
+  }
 }
 
 export async function capNhatKhaoSat(token: string, id: number, ghiChuKhaoSat: string): Promise<void> {

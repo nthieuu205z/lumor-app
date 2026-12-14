@@ -512,6 +512,25 @@ describe('App role navigation', () => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.pathname : input.url
       return url === '/api/toa-nha' && init?.method === 'POST'
     })
+    const chonToa = () => mountedApp!.container.querySelector<HTMLButtonElement>('button.sb-toa')!
+    expect(chonToa().getAttribute('aria-label')).toBe('Toà đang xem: Toà C')
+    await act(async () => chonToa().click())
+    expect(mountedApp.container.querySelector('#ma-toa-3')?.textContent).toBe('Toà C')
+    await act(async () => chonToa().click())
+    await act(async () => mountedApp!.container.querySelector<HTMLAnchorElement>('[data-building-row="3"]')!.click())
+    await vi.waitFor(() => expect(mountedApp!.container.querySelector('h1')?.textContent).toBe('Toà C'))
+    expect(window.location.pathname).toBe('/toa-nha/3')
+    expect(chonToa().getAttribute('aria-label')).toBe('Toà đang xem: Toà C')
+    await act(async () => chonToa().click())
+    await act(async () => mountedApp!.container.querySelector<HTMLElement>('#ma-toa-2')!.click())
+    await vi.waitFor(() => expect(mountedApp!.container.querySelector('h1')?.textContent).toBe('Toà B'))
+    expect(window.location.pathname).toBe('/toa-nha/2')
+    expect(chonToa().getAttribute('aria-label')).toBe('Toà đang xem: Toà B')
+    await act(async () => chonToa().click())
+    await act(async () => mountedApp!.container.querySelector<HTMLElement>('#ma-toa-tat-ca')!.click())
+    expect(window.location.pathname).toBe('/toa-nha')
+    expect(chonToa().getAttribute('aria-label')).toBe('Toà đang xem: Tất cả 3 toà')
+
     expect(JSON.parse(String(createCall?.[1]?.body))).toEqual({
       maToa: 'TN-C',
       ten: 'Toà C',
@@ -524,6 +543,20 @@ describe('App role navigation', () => {
       nguongThatThoat: '12.35',
       batBuocAnhCongTo: false,
     })
+  })
+
+  it('hồ sơ lấy toà từ đường dẫn đã xác thực, không lấy query cũ hoặc ID ngoài danh sách', async () => {
+    const { nguoiDung } = MENU_BY_ROLE[1]
+    localStorage.setItem('ma.toaNhaId', '1')
+    mountedApp = await mountAppAndLogin(nguoiDung, '/toa-nha/2?toaNhaId=1')
+    const nhanToa = () => mountedApp!.container.querySelector('.sb-toa')?.getAttribute('aria-label')
+    await vi.waitFor(() => expect(nhanToa()).toBe('Toà đang xem: Toà B'))
+    await act(async () => {
+      window.history.pushState({}, '', '/toa-nha/999')
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    await vi.waitFor(() => expect(mountedApp!.container.textContent).toContain('Không tìm thấy toà nhà này'))
+    expect(nhanToa()).toBe('Toà đang xem: Toà B')
   })
 
   it('FR-BLD-02 lets the manager filter rooms by floor, create a room without client status, preview a batch, and confirm it later', async () => {
