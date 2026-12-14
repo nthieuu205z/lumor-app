@@ -4,6 +4,7 @@
 DELETE /api/phong/{phongId}/bang-gia/{bangGiaPhongId} | -
 DELETE /api/tai-san/{id} | -
 PATCH /api/lich-hen/{id}/trang-thai | {"trangThai":"DA_XAC_NHAN"}
+POST /api/bao-cao/can-thu/xuat-excel | [["Khách thử","Toà thử","001",2,40,1234.56]]
 POST /api/canh-bao-tieu-thu/{id}/trang-thai | {"trangThai":"DANG_KIEM_TRA","ghiChu":"x"}
 POST /api/cong-to-dung-chung/ghi-chi-so | {"diemDoId":${diemDoId},"kyId":${kyId},"chiSoDau":0,"chiSoCuoi":10,"coThayCongTo":false,"ghiChu":"x"}
 POST /api/dich-vu/{dichVuId}/bac-thang | {"giaBanLeBinhQuan":3000,"ngayHieuLuc":"2040-03-01","cacBac":[{"bac":1,"tuSoLuong":0,"denSoLuong":50,"tyLe":1},{"bac":2,"tuSoLuong":50,"denSoLuong":null,"tyLe":1.2}]}
