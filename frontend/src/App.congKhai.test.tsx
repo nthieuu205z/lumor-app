@@ -115,6 +115,22 @@ describe('Phần công khai trong App', () => {
     expect(tong?.textContent).toContain('3.461.000')
   })
 
+  it('landing: xem từng bước của một yêu cầu sửa chữa mà không gửi dữ liệu hay rời trang', async () => {
+    await mount('/')
+    const demo = container.querySelector<HTMLElement>('#sua-chua')
+    expect(demo).not.toBeNull()
+    const nut = [...demo!.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')]
+    const tinhTrang = () => demo!.querySelector('[role="status"]')?.textContent
+    expect(tinhTrang()).toContain('Mới báo')
+    await act(async () => nut.find((b) => b.textContent?.includes('Báo sửa xong'))!.click())
+    expect(tinhTrang()).toContain('Chờ nghiệm thu')
+    expect(nut.filter((b) => b.getAttribute('aria-pressed') === 'true')).toEqual([nut[2]])
+    await act(async () => nut[0].click())
+    expect(tinhTrang()).toContain('Mới báo')
+    expect(window.location.pathname).toBe('/')
+    expect(posts).toEqual([])
+  })
+
   it('đã đăng nhập vẫn xem landing và có lối về đúng trang đầu theo vai', async () => {
     await mount('/', { me: 'CHU' })
     await cho(() => expect(container.querySelector('header a.dau-cong')?.getAttribute('href')).toBe(TRANG_DAU.CHU))
@@ -195,7 +211,7 @@ describe('Phần công khai trong App', () => {
     const dangXuat = await vi.waitFor(() => { const b = container.querySelector('[data-testid="topbar-logout"], [data-testid="nav-logout"]') as HTMLElement; expect(b).not.toBeNull(); return b })
     await act(async () => dangXuat.click())
     await cho(() => expect(window.location.pathname).toBe('/'))
-    await cho(() => expect(container.querySelector('h1')?.textContent).toContain('Quản lý tiền nhà'))
+    await cho(() => expect(container.querySelector('h1')?.textContent).toContain('Quản lý cả tòa nhà'))
     expect(container.querySelector('header a.dau-cong')?.getAttribute('href')).toBe('/dang-nhap')
   })
 
