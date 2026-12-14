@@ -87,31 +87,40 @@ describe('Phần công khai trong App', () => {
     window.history.replaceState({}, '', '/')
   })
 
-  it('"/" là landing Lumor cho khách: một h1, nút "Dùng thử miễn phí", lối sang /tim-phong và /dang-nhap, không còn tên cũ', async () => {
+  it('hero và cuối landing đều mở form đăng ký; mã mời và tìm phòng là hai lối riêng', async () => {
     await mount('/')
-    await cho(() => expect(container.querySelector('h1')?.textContent).toContain('Nhà cho thuê, hoá đơn tự tính'))
-    expect(container.querySelectorAll('h1').length).toBe(1)
-    expect(container.textContent).not.toMatch(new RegExp('Mini' + 'Apart'))
-    expect(container.querySelector('header a.nut[href="/dang-ky"]')?.textContent).toBe('Dùng thử miễn phí')
-    expect(container.querySelector('header a.dau-dn')?.getAttribute('href')).toBe('/dang-nhap')
+    const trial = [...container.querySelectorAll<HTMLAnchorElement>('main a')].filter((a) => a.textContent?.trim() === 'Dùng thử miễn phí')
+    expect(trial.map((a) => a.getAttribute('href'))).toEqual(['/dang-ky', '/dang-ky'])
+    expect(container.querySelector('main a[href="/tham-gia"]')?.textContent).toBe('Có mã mời')
     expect(container.querySelector('header nav a[href="/tim-phong"]')).not.toBeNull()
-    expect(container.querySelector('header img[src="/brand/lumor-logo-nho.svg"]')).not.toBeNull()
+    expect(container.querySelectorAll('h1')).toHaveLength(1)
+    for (const section of ['.hero', '.closing']) {
+      const hienTai = container.querySelector<HTMLAnchorElement>(`main ${section} a[href="/dang-ky"]`)!
+      await act(async () => hienTai.click())
+      await cho(() => expect(container.querySelector('form input[autocomplete="email"]')).not.toBeNull())
+      expect(window.location.pathname).toBe('/dang-ky')
+      await act(async () => { window.history.pushState({}, '', '/'); window.dispatchEvent(new PopStateEvent('popstate')) })
+    }
   })
 
   it('landing: đổi chỉ số điện thì hoá đơn tính lại, số lùi bị chặn', async () => {
     await mount('/')
     const dien = await vi.waitFor(() => { const i = container.querySelector('#so-dien') as HTMLInputElement; expect(i).not.toBeNull(); return i })
-    expect(container.querySelector('.to')?.textContent).toContain('3.736.000')
+    const tong = container.querySelector('[aria-live="polite"]')
+    expect(tong?.textContent).toContain('3.736.000')
     await act(async () => setValue(dien, '300'))
-    expect(container.querySelector('.to')?.textContent).toContain('3.461.000')
+    expect(tong?.textContent).toContain('3.461.000')
     await act(async () => setValue(dien, '100'))
     expect(container.querySelector('#loi-ghi')?.textContent).toContain('từ 288 trở lên')
-    expect(container.querySelector('.to')?.textContent).toContain('3.461.000') // giữ lần tính hợp lệ gần nhất
+    expect(tong?.textContent).toContain('3.461.000')
   })
 
-  it('đã đăng nhập vào "/": đi thẳng trang đầu theo vai, không dừng ở landing', async () => {
+  it('đã đăng nhập vẫn xem landing và có lối về đúng trang đầu theo vai', async () => {
     await mount('/', { me: 'CHU' })
-    await cho(() => expect(window.location.pathname).toBe(TRANG_DAU.CHU))
+    await cho(() => expect(container.querySelector('header a.dau-cong')?.getAttribute('href')).toBe(TRANG_DAU.CHU))
+    expect(window.location.pathname).toBe('/')
+    await act(async () => (container.querySelector('header a.dau-cong') as HTMLAnchorElement).click())
+    expect(window.location.pathname).toBe(TRANG_DAU.CHU)
   })
 
   it.each(['CHU', 'QUAN_LY', 'QTHT', 'THO', 'NGUOI_THUE'] as VaiTro[])('đã đăng nhập vai %s vào /tim-phong: nút "Vào trang của tôi" dẫn tới trang đầu theo vai', async (vai) => {
@@ -186,19 +195,15 @@ describe('Phần công khai trong App', () => {
     const dangXuat = await vi.waitFor(() => { const b = container.querySelector('[data-testid="topbar-logout"], [data-testid="nav-logout"]') as HTMLElement; expect(b).not.toBeNull(); return b })
     await act(async () => dangXuat.click())
     await cho(() => expect(window.location.pathname).toBe('/'))
-    await cho(() => expect(container.querySelector('h1')?.textContent).toContain('Nhà cho thuê'))
-    expect(container.querySelector('header a.dau-dn')?.getAttribute('href')).toBe('/dang-nhap')
+    await cho(() => expect(container.querySelector('h1')?.textContent).toContain('Quản lý tiền nhà'))
+    expect(container.querySelector('header a.dau-cong')?.getAttribute('href')).toBe('/dang-nhap')
   })
 
-  it('khung đăng nhập: 360px xếp một cột (CSS), form nằm trong hộp tối đa 420px', async () => {
+  it('đăng nhập có đường quên mật khẩu, đăng ký và tìm phòng', async () => {
     await mount('/dang-nhap')
-    await cho(() => expect(container.querySelector('.tk-than form')).not.toBeNull())
-    const css = (await import('./congKhai/congKhai.css?raw')).default
-    const landing = (await import('./congKhai/landing.css?raw')).default
-    expect(landing).toMatch(/@media[^{]*\{[\s\S]*\.ardo \.tk \{[^}]*grid-template-columns: minmax\(0, 1fr\)/)
-    expect(landing).toMatch(/\.ardo \.tk-than \{[^}]*min\(100%, 440px\)/)
-    expect(css).toBeTruthy()
-    expect(container.querySelector('a[href="/tim-phong"]')).not.toBeNull()
+    expect(container.querySelector('main form a[href="/quen-mat-khau"]')).not.toBeNull()
+    expect(container.querySelector('main a[href="/dang-ky"]')).not.toBeNull()
+    expect(container.querySelector('header a[href="/tim-phong"]')).not.toBeNull()
   })
 
   describe('Tìm phòng', () => {
@@ -221,6 +226,18 @@ describe('Phần công khai trong App', () => {
       expect(container.querySelector('[data-testid="card-phong-103"]')?.className).toContain('het')
       await act(async () => ([...container.querySelectorAll('button')].find((b) => b.textContent === 'Đặt lại bộ lọc') as HTMLButtonElement).click())
       expect(window.location.search).toBe('')
+    })
+
+    it('Quay lại kết quả giữ bộ lọc và từ khóa của danh sách', async () => {
+      await mount('/tim-phong?gia=TREN_5&q=102')
+      const phong = await vi.waitFor(() => { const a = container.querySelector<HTMLAnchorElement>('[data-testid="card-phong-102"]'); expect(a).not.toBeNull(); return a! })
+      await act(async () => phong.click())
+      await cho(() => expect(container.querySelector('h1')?.textContent).toBe('Phòng 102'))
+      const quayLai = [...container.querySelectorAll<HTMLAnchorElement>('main a')].find((a) => a.textContent?.trim() === 'Quay lại kết quả')
+      expect(quayLai).toBeDefined()
+      await act(async () => quayLai!.click())
+      expect(window.location.pathname + window.location.search).toBe('/tim-phong?gia=TREN_5&q=102')
+      expect(container.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('102')
     })
 
     it('đọc bộ lọc từ URL (?toa=…&gia=…)', async () => {

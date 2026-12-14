@@ -68,7 +68,7 @@ import { ManBatDau, ManThamGia, type PhienMoi } from './taiKhoan/BatDau'
 import { ManThietLap } from './taiKhoan/ThietLap'
 import { ManToChucBiKhoa } from './taiKhoan/ToChucBiKhoa'
 import { BoChuyenToChuc } from './taiKhoan/BoChuyenToChuc'
-import { diemDenSauDangNhap } from './taiKhoan/phien'
+import { diemDenSauDangNhap, dungEmailLoiMoi, TIEP_TUC_LOI_MOI, xoaMaDaCat } from './taiKhoan/phien'
 import ChuongThongBao from './ChuongThongBao'
 import HomNay from './HomNay'
 import ChuKyThang from './ChuKyThang'
@@ -155,7 +155,11 @@ function App() {
     const me = await fetchPhien(res.token)
     storeToken(res.token)
     ganPhien(res.token, me)
-    thayTheDuongDan(den ?? diemDenSauDangNhap(res.dangChon))
+    // Email xác thực do API trả về; không lấy dấu hiệu lời mời từ một lần đăng ký khác.
+    const tuXacThucLoiMoi = duongDanHienTai === '/xac-thuc-email' && dungEmailLoiMoi(me.taiKhoan.email)
+    const dich = den ?? (tuXacThucLoiMoi ? TIEP_TUC_LOI_MOI : diemDenSauDangNhap(res.dangChon))
+    if (dich !== TIEP_TUC_LOI_MOI) xoaMaDaCat()
+    thayTheDuongDan(dich)
   }
 
   useEffect(() => {
@@ -256,7 +260,7 @@ function App() {
   }, [duongDanHienTai, nguoiDung?.vaiTro, token])
 
   // Bảng định tuyến quyết định; đường dẫn cũ đã gộp thì thay thế (không thêm mục lịch sử) rồi đọc lại.
-  // Trang công khai (/tim-phong, /phong-trong/:id) ai cũng xem được. Trang khách (/, /dang-nhap, /dang-ky…) thì người đã có phiên đi tiếp.
+  // Landing và tìm phòng ai cũng xem được. Trang xác thực dành cho khách chuyển phiên có sẵn về app.
   const tuyenCongKhai = layTuyenCongKhai(duongDanHienTai)
   const ketQuaTuyen = nguoiDung && !tuyenCongKhai ? timTuyen(nguoiDung.vaiTro, viTri.duongDan, viTri.search) : null
   const toiChuyen = ketQuaTuyen?.loai === 'chuyen' ? ketQuaTuyen.toi : null
@@ -293,6 +297,7 @@ function App() {
 
   function handleLogout() {
     clearStoredToken()
+    xoaMaDaCat()
     setToken(null)
     setNguoiDung(null)
     setHoTenTaiKhoan('')
@@ -304,9 +309,10 @@ function App() {
   if (toChucBiKhoa && token) return <ManToChucBiKhoa token={token} onLogout={handleLogout} />
 
   const loai = tuyenCongKhai?.loai
+  const vaoApp = token ? trangDauTheoVai ?? '/bat-dau' : null
   if (loai === 'tim-phong' || loai === 'phong') {
     return (
-      <CongKhaiKhung nguoiDung={nguoiDung} trangDau={trangDauTheoVai} duongDan={duongDanHienTai} search={viTri.search} onClick={onClick}>
+      <CongKhaiKhung trangDau={vaoApp} duongDan={duongDanHienTai} onClick={onClick}>
         {tuyenCongKhai?.loai === 'phong' ? <ChiTietPhong id={tuyenCongKhai.id} /> : <TimPhong key={viTri.search} search={viTri.search} />}
       </CongKhaiKhung>
     )
@@ -314,14 +320,14 @@ function App() {
   if (loai === 'xac-thuc-email') return <ManXacThucEmail onClick={onClick} vaoPhien={vaoPhien} />
   // Người đã có phiên vào trang khách: render rỗng một nhịp trong lúc effect ở trên chuyển hướng.
   if (laTrangKhach(tuyenCongKhai) && token) return null
-  if (loai === 'trang-ban') return <TrangBanArdo onClick={onClick} />
+  if (loai === 'trang-ban') return <TrangBanArdo onClick={onClick} vaoApp={vaoApp} />
   if (loai === 'dang-nhap') return <ManDangNhap onClick={onClick} vaoPhien={vaoPhien} dangTaiPhien={dangTaiPhien} healthError={healthError} />
   if (loai === 'dang-ky') return <ManDangKy onClick={onClick} />
   if (loai === 'quen-mat-khau') return <ManQuenMatKhau onClick={onClick} />
   if (loai === 'dat-lai-mat-khau') return <ManDatLaiMatKhau onClick={onClick} />
   if (loai === 'tham-gia' || canToken(tuyenCongKhai)) {
     if (dangTaiPhien) return null
-    if (loai === 'tham-gia') return <ManThamGia token={token} hoTen={hoTenTaiKhoan} vaoPhien={vaoPhien} onLogout={handleLogout} onClick={onClick} chuyenToi={thayTheDuongDan} />
+    if (loai === 'tham-gia') return <ManThamGia token={token} vaoApp={vaoApp} vaoPhien={vaoPhien} onLogout={handleLogout} onClick={onClick} />
     if (!token) return null
     if (loai === 'bat-dau') return <ManBatDau token={token} hoTen={hoTenTaiKhoan} vaoPhien={vaoPhien} onLogout={handleLogout} onClick={onClick} />
     return <ManThietLap token={token} mobile={laManHinhHep} dieuHuong={dieuHuongToi} onClick={onClick} />

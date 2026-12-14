@@ -26,15 +26,16 @@ export function kiemForm(v: Record<Truong, string>, bay = new Date()): Partial<R
 export default function ChiTietPhong({ id }: { id: number }) {
   const { phong, dangTai, loi, taiLai } = useDuLieuCongKhai()
   const p = phong.find((x) => x.id === id)
+  const search = window.location.search
   useEffect(() => { document.title = `${p ? `Phòng ${p.soPhong} · ${p.tenToaNha}` : dangTai ? 'Đang tải' : 'Không tìm thấy phòng'} — Lumor` }, [p, dangTai])
 
   if (dangTai) return <section className="khung trang"><h1 className="tc2">Đang tải phòng…</h1></section>
   if (loi) return <section className="khung trang" role="alert"><h1 className="tc2">Chưa tải được phòng này</h1><p className="le">{loi}</p><button type="button" className="nut nut-muc" onClick={taiLai}>Tải lại</button></section>
-  if (!p) return <section className="khung trang"><h1 className="tc2">Không tìm thấy phòng này</h1><p className="le">Có thể phòng đã ngừng cho thuê hoặc đường dẫn bị sai.</p><a className="nut nut-muc" href="/tim-phong">Xem phòng đang trống</a></section>
-  return <NoiDung key={p.id} p={p} />
+  if (!p) return <section className="khung trang"><h1 className="tc2">Không tìm thấy phòng này</h1><p className="le">Có thể phòng đã ngừng cho thuê hoặc đường dẫn bị sai.</p><a className="nut nut-muc" href={`/tim-phong${search}`}>Xem phòng đang trống</a></section>
+  return <NoiDung key={p.id} p={p} search={search} />
 }
 
-function NoiDung({ p }: { p: PublicPhong }) {
+function NoiDung({ p, search }: { p: PublicPhong; search: string }) {
   const { phong } = useDuLieuCongKhai()
   const trongKhac = phong.filter((x) => laTrong(x) && x.id !== p.id)
   const cungToa = trongKhac.filter((x) => x.toaNhaId === p.toaNhaId)
@@ -50,11 +51,13 @@ function NoiDung({ p }: { p: PublicPhong }) {
 
   // Cột bên dính theo: màn thấp hơn cột thì dính theo đáy (CSS đọc --cao). Thanh đáy điện thoại ẩn khi form đang trong tầm nhìn.
   useEffect(() => {
-    const ben = benRef.current, form = formRef.current, day = dayRef.current
+    const ben = benRef.current, day = dayRef.current
+    const ngayGio = formRef.current?.querySelector('[name="thoiGianHen"]')
     const ro = ben && 'ResizeObserver' in window ? new ResizeObserver(() => ben.style.setProperty('--cao', `${ben.offsetHeight}px`)) : null
     if (ben) ro?.observe(ben)
-    const io = form && day && 'IntersectionObserver' in window ? new IntersectionObserver(([en]) => day.classList.toggle('an', en.isIntersecting)) : null
-    if (form) io?.observe(form)
+    const io = ngayGio && day && 'IntersectionObserver' in window
+      ? new IntersectionObserver(([en]) => day.classList.toggle('an', en.intersectionRatio >= 0.75), { threshold: 0.75, rootMargin: '0px 0px -62px' }) : null
+    if (ngayGio) io?.observe(ngayGio)
     return () => { ro?.disconnect(); io?.disconnect() }
   }, [daGui])
   useEffect(() => { if (daGui) xongRef.current?.focus() }, [daGui])
@@ -62,22 +65,22 @@ function NoiDung({ p }: { p: PublicPhong }) {
   return (
     <>
       <article className="khung trang ct">
-        <a className="lk lui" href={`/tim-phong?toa=${p.toaNhaId}`}><MuiTen /> Phòng ở {p.tenToaNha}</a>
+        <a className="lk lui" href={`/tim-phong${search}`}><MuiTen /> Quay lại kết quả</a>
         <div className="ct-luoi">
           <figure className="ct-anh">
-            <Anh p={p} src={anhChinh} alt={`Phòng ${p.soPhong}, ${p.tenToaNha}`} />
+            <Anh key={anhChinh ?? p.id} p={p} src={anhChinh} alt={`Phòng ${p.soPhong}, ${p.tenToaNha}`} />
             {dsAnh.length > 1 ? <div className="ct-dai" role="group" aria-label="Ảnh khác của phòng">{dsAnh.map((u, i) => <button type="button" key={u} aria-label={`Xem ảnh ${i + 1}`} aria-pressed={u === anhChinh} onClick={() => setChon(u)}><img src={u} alt="" width={120} height={90} loading="lazy" /></button>)}</div> : null}
           </figure>
 
           <aside className="ct-ben" ref={benRef}>
-            <h1 className="tc2">Phòng {p.soPhong}</h1>
             <p className="ct-toa">{p.tenToaNha} · {p.diaChiToaNha}</p>
+            <h1 className="tc2">Phòng {p.soPhong}</h1>
             <p className="ct-mo">{moTaNgan(p)} · tối đa {p.sucChua} người</p>
             <p className="ct-gia"><b><Tien n={p.giaThueMacDinh} /></b> /tháng</p>
             {laTrong(p)
               ? <><p className="tt-cong tt-xong">Đang trống, vào ở được ngay</p>
                 {daGui
-                  ? <XacNhan p={p} d={daGui} xongRef={xongRef} />
+                  ? <XacNhan p={p} d={daGui} xongRef={xongRef} search={search} />
                   : <FormDatLich p={p} formRef={formRef} onXong={setDaGui} />}</>
               : <><p className="tt-cong tt-canh">{nhanTrangThai(p)}</p>
                 <div className="dl"><h2 className="tc4">Phòng này chưa nhận lịch xem</h2><p>Bảng giá bên dưới vẫn đúng với các phòng cùng toà.</p><a className="nut nut-muc nut-day" href={`/tim-phong?toa=${p.toaNhaId}`}>Xem phòng trống ở {p.tenToaNha}</a></div></>}
@@ -112,7 +115,7 @@ function NoiDung({ p }: { p: PublicPhong }) {
         {khac.length ? (
           <section className="ct-khac">
             <h2 className="tc3">Phòng trống khác {cungToa.length ? `ở ${p.tenToaNha}` : `tại ${thanhPho(p.diaChiToaNha)}`}</h2>
-            <div className="luoi-phong">{khac.map((x) => <ThePhong key={x.id} p={x} />)}</div>
+            <div className="luoi-phong">{khac.map((x) => <ThePhong key={x.id} p={x} search={search} />)}</div>
           </section>
         ) : null}
       </article>
@@ -191,7 +194,7 @@ function FormDatLich({ p, formRef, onXong }: { p: PublicPhong; formRef: React.Re
   )
 }
 
-function XacNhan({ p, d, xongRef }: { p: PublicPhong; d: { gio: string; hoTen: string; sdt: string; ma?: number }; xongRef: React.RefObject<HTMLDivElement | null> }) {
+function XacNhan({ p, d, xongRef, search }: { p: PublicPhong; d: { gio: string; hoTen: string; sdt: string; ma?: number }; xongRef: React.RefObject<HTMLDivElement | null>; search: string }) {
   return (
     <div className="dl da-gui" id="dat-lich" role="status" tabIndex={-1} ref={xongRef}>
       <h2 className="tc4">Đã gửi lịch hẹn</h2>
@@ -202,7 +205,7 @@ function XacNhan({ p, d, xongRef }: { p: PublicPhong; d: { gio: string; hoTen: s
         {d.ma ? <div><dt>Mã lịch hẹn</dt><dd>#{so(d.ma)}</dd></div> : null}
       </dl>
       <p>Quản lý toà sẽ gọi {sdtDep(d.sdt)} để xác nhận. Bạn chưa cần chuẩn bị gì thêm.</p>
-      <a className="nut nut-vien nut-day" href="/tim-phong">Xem các phòng trống khác</a>
+      <a className="nut nut-vien nut-day" href={`/tim-phong${search}`}>Xem các phòng trống khác</a>
     </div>
   )
 }

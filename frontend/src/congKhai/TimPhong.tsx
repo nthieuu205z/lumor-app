@@ -34,11 +34,12 @@ export default function TimPhong({ search }: { search: string }) {
   const trong = laTrong
   const datLai = () => { setSoHien(TRANG); setLoc({ noi: '', gia: '', loai: '', q: '', ti: [], tatca: false }) }
 
-  // Ghi bộ lọc lên địa chỉ (replaceState không kích hoạt định tuyến của App).
+  const qs = new URLSearchParams(Object.entries({ tp: b.tp ?? '', toa: b.toa ?? '', gia: loc.gia, loai: loc.loai, q: loc.q, ti: loc.ti.join(','), tatca: loc.tatca ? '1' : '' }).filter(([, v]) => v))
+  const query = qs.size ? `?${qs}` : ''
+  // Không kích hoạt định tuyến khi đang gõ; link chi tiết mang bộ lọc về danh sách.
   useEffect(() => {
-    const qs = new URLSearchParams(Object.entries({ tp: b.tp, toa: b.toa, gia: loc.gia, loai: loc.loai, q: loc.q, ti: loc.ti.join(','), tatca: loc.tatca ? '1' : '' }).filter(([, v]) => v) as string[][])
-    window.history.replaceState(window.history.state, '', `/tim-phong${qs.toString() ? `?${qs}` : ''}`)
-  }, [loc]) // eslint-disable-line react-hooks/exhaustive-deps
+    window.history.replaceState(window.history.state, '', `/tim-phong${query}`)
+  }, [query])
 
   const soTrong = ketQua.filter(trong).length
   const tong = phong.filter(trong)
@@ -49,9 +50,9 @@ export default function TimPhong({ search }: { search: string }) {
         <h1 className="tc2">Tìm phòng</h1>
         <p>{dangTai ? 'Đang tải…' : `${tong.length} phòng đang trống ở ${toa.length} toà${reNhat ? ', giá từ ' : ''}`}{reNhat && !dangTai ? <><Tien n={reNhat.giaThueMacDinh} /> mỗi tháng</> : null}{dangTai ? '' : '.'}</p>
       </div>
-      <div className="v-search"><form className="loc" role="search" aria-label="Lọc phòng" onSubmit={(e) => e.preventDefault()}>
+      <form className="loc" role="search" aria-label="Lọc phòng" onSubmit={(e) => e.preventDefault()}>
         <label className="o"><span>Toà nhà</span>
-          <select value={loc.noi} onChange={(e) => dat({ noi: e.target.value })}>
+          <select aria-label="Toà nhà" value={loc.noi} onChange={(e) => dat({ noi: e.target.value })}>
             <option value="">Tất cả toà</option>
             {tp.map((c) => (
               <optgroup key={c} label={c}>
@@ -62,7 +63,7 @@ export default function TimPhong({ search }: { search: string }) {
           </select>
         </label>
         <label className="o"><span>Mức giá mỗi tháng</span>
-          <select value={loc.gia} onChange={(e) => dat({ gia: e.target.value })}>
+          <select aria-label="Mức giá mỗi tháng" value={loc.gia} onChange={(e) => dat({ gia: e.target.value })}>
             <option value="">Tất cả mức giá</option>
             <option value="DUOI_3_5">Dưới 3.500.000 ₫</option>
             <option value="3_5_DEN_5">3.500.000 đến 5.000.000 ₫</option>
@@ -70,7 +71,7 @@ export default function TimPhong({ search }: { search: string }) {
           </select>
         </label>
         <label className="o"><span>Loại phòng</span>
-          <select value={loc.loai} onChange={(e) => dat({ loai: e.target.value })}>
+          <select aria-label="Loại phòng" value={loc.loai} onChange={(e) => dat({ loai: e.target.value })}>
             <option value="">Tất cả loại</option>
             {loai.map((l) => <option key={l} value={l}>{l}</option>)}
           </select>
@@ -88,7 +89,7 @@ export default function TimPhong({ search }: { search: string }) {
         </div>
       </form>
 
-      <div className="v-results"><div className="kq-dau">
+      <div className="kq-dau">
         <h2 className="tc4" aria-live="polite">
           {dangTai ? 'Đang tải phòng…' : loi ? 'Chưa tải được danh sách phòng'
             : ketQua.length ? <>{ketQua.length} phòng{loc.tatca ? `, ${soTrong} đang trống` : ' đang trống'} <span>Phòng trống trước, giá thấp đến cao</span></> : phong.length ? 'Không có phòng nào khớp' : 'Chưa có phòng nào đang đăng'}
@@ -103,11 +104,11 @@ export default function TimPhong({ search }: { search: string }) {
       ) : !phong.length ? <div className="trong-kq"><p>Các chủ nhà dùng Lumor sẽ đăng phòng trống ở đây. Bạn quay lại sau nhé.</p></div>
       : !ketQua.length ? <KhongKhop loc={loc} phong={phong} dat={dat} datLai={datLai} /> : (
         <>
-          <div className="luoi-phong">{ketQua.slice(0, soHien).map((p) => <ThePhong key={p.id} p={p} />)}</div>
+          <div className="luoi-phong">{ketQua.slice(0, soHien).map((p) => <ThePhong key={p.id} p={p} search={query} />)}</div>
           {ketQua.length > soHien ? <div className="them"><button type="button" className="nut nut-vien" onClick={() => setSoHien((n) => n + TRANG)}>Xem thêm {ketQua.length - soHien} phòng</button></div> : null}
         </>
       )}
-    </div></div></section>
+    </section>
   )
 }
 
@@ -126,10 +127,10 @@ function KhongKhop({ loc, phong, dat, datLai }: { loc: Loc; phong: PublicPhong[]
   )
 }
 
-export function ThePhong({ p }: { p: PublicPhong }) {
+export function ThePhong({ p, search = '' }: { p: PublicPhong; search?: string }) {
   const dv = p.danhSachDichVu.filter((d) => d.loaiThu === 'THEO_CHI_SO').slice(0, 2)
   return (
-    <a className={`phong${laTrong(p) ? '' : ' het'}`} href={`/phong-trong/${p.id}`} data-testid={`card-phong-${p.soPhong}`}>
+    <a className={`phong${laTrong(p) ? '' : ' het'}`} href={`/phong-trong/${p.id}${search}`} data-testid={`card-phong-${p.soPhong}`}>
       <span className="phong-anh"><Anh p={p} alt={`Phòng ${p.soPhong}, ${p.tenToaNha}`} />{laTrong(p) ? null : <span className="nhan">{nhanTrangThai(p)}</span>}</span>
       <span className="phong-gia"><b><Tien n={p.giaThueMacDinh} /></b> /tháng</span>
       <span className="phong-ten">Phòng {p.soPhong} · {p.tenToaNha}</span>

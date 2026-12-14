@@ -225,9 +225,7 @@ describe('App role navigation', () => {
     expect(appShell.querySelectorAll('.ma-no-print')).toHaveLength(2)
   })
 
-  // Đổi theo thiết kế mới: màn đăng nhập là khung Cổng cư dân (CSS lớp, không còn style inline width: min(400px,100%)).
-  // Hợp đồng "xếp một cột ở 360px" nay nằm trong CSS; kiểm ở App.congKhai.test.tsx ("khung đăng nhập: 360px xếp một cột").
-  it('NFR-USA-01 login screen at /dang-nhap renders its form inside the single-column portal frame', async () => {
+  it('NFR-USA-01 login screen at /dang-nhap exposes its named form in main', async () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 360 })
     window.history.replaceState({}, '', '/dang-nhap')
     vi.stubGlobal('fetch', buildFetchMock(MENU_BY_ROLE[2].nguoiDung))
@@ -236,7 +234,7 @@ describe('App role navigation', () => {
     const root = createRoot(container)
     mountedApp = { container, root }
     await act(async () => { root.render(<App />) })
-    await vi.waitFor(() => expect(container.querySelector('.tk-than form')).not.toBeNull())
+    await vi.waitFor(() => expect(container.querySelector('main form[aria-labelledby="auth-title"]')).not.toBeNull())
   })
 
   it('cập nhật tiêu đề tab sau đăng nhập và khi chuyển màn trong app', async () => {

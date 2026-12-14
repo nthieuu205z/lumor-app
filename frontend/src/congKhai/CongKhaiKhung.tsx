@@ -1,131 +1,23 @@
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import type { ThongTinNguoiDung } from '../api'
-import { useDialogTrap } from '../design/feedback/useDialogTrap'
+import type { MouseEvent, ReactNode } from 'react'
+import KhungWeb from './KhungWeb'
 import { NhaCungCapDuLieu, thanhPho, useTaiDuLieuCongKhai } from './dungChung'
 import './congKhai.css'
 
-type Props = {
-  nguoiDung: ThongTinNguoiDung | null
-  /** Trang đầu theo vai của người đã đăng nhập (TRANG_DAU), null khi là khách. */
+/** Một lần tải danh mục cho danh sách, chi tiết và các lối tắt. */
+export default function CongKhaiKhung({ trangDau, duongDan, onClick, children }: {
   trangDau: string | null
   duongDan: string
-  search: string
   onClick: (e: MouseEvent<HTMLElement>) => void
   children: ReactNode
-}
-
-const chuCaiDau = (hoTen: string) => hoTen.trim().split(/\s+/).slice(-2).map((t) => t[0]?.toUpperCase() ?? '').join('')
-
-/** Khung chung của phần công khai: menu trên, menu điện thoại, chân trang; tải dữ liệu API công khai một lần cho mọi màn con. */
-export default function CongKhaiKhung({ nguoiDung, trangDau, duongDan, search, onClick, children }: Props) {
+}) {
   const du = useTaiDuLieuCongKhai()
-  const [moMenu, setMoMenu] = useState(false)
-  const [trong, setTrong] = useState(false)
-  const nutMenu = useRef<HTMLButtonElement>(null)
-  const laChu = duongDan === '/'
-  const dangNhap = duongDan === '/dang-nhap'
-
-  // Sang trang khác thì đóng menu; có neo (#vi-sao) thì cuộn tới đó, không thì lên đầu trang.
-  useEffect(() => {
-    setMoMenu(false)
-    const neo = window.location.hash.slice(1)
-    const el = neo ? document.getElementById(neo) : null
-    if (el) el.scrollIntoView(); else window.scrollTo(0, 0)
-  }, [duongDan, search, du.dangTai])
-
-  useEffect(() => {
-    const mq = window.matchMedia?.('(min-width: 900px)')
-    const dong = (e: MediaQueryListEvent) => { if (e.matches) setMoMenu(false) }
-    mq?.addEventListener?.('change', dong)
-    return () => mq?.removeEventListener?.('change', dong)
-  }, [])
-
-  // Thanh menu trong suốt khi còn nằm trên ảnh hero của trang chủ.
-  useEffect(() => {
-    const doi = () => {
-      const h = document.querySelector<HTMLElement>('.cong .hero')
-      setTrong(!!h && window.scrollY < h.offsetHeight - 80)
-    }
-    doi()
-    window.addEventListener('scroll', doi, { passive: true })
-    return () => window.removeEventListener('scroll', doi)
-  }, [duongDan, du.dangTai])
-
-  const thanhPhoDs = [...new Set(du.toa.map((t) => thanhPho(t.diaChi)))]
-  const cong = nguoiDung && trangDau
-    ? { href: trangDau, nhan: 'Vào trang của tôi', phu: nguoiDung.hoTen }
-    : { href: '/dang-nhap', nhan: 'Đăng nhập', phu: 'Người đang thuê, chủ nhà, quản lý, thợ' }
-  const dongMenu = () => { setMoMenu(false); nutMenu.current?.focus() }
-
-  return (
-    <div className="cong" data-man={duongDan.startsWith('/phong-trong/') ? 'phong' : laChu ? 'chu' : duongDan.slice(1)} onClick={onClick}>
-      <a className="bo-qua" href="#man">Tới nội dung chính</a>
-
-      <header className={`dau${laChu && trong ? ' trong' : ''}`} id="dau">
-        <a className="logo-cong" href="/" aria-label="Lumor, về trang chủ"><img src="/brand/lumor-logo-ngang.svg" alt="Lumor" width={133} height={30} /></a>
-        <nav className="dau-nav" aria-label="Điều hướng chính">
-          <a href="/tim-phong" aria-current={duongDan === '/tim-phong' || duongDan.startsWith('/phong-trong/') ? 'page' : undefined}>Tìm phòng</a>
-          <a href="/#tinh-nang">Phần mềm Lumor</a>
-        </nav>
-        <a className="dau-cong" href={cong.href} aria-current={dangNhap ? 'page' : undefined} aria-label={nguoiDung ? `Vào trang của tôi (${nguoiDung.hoTen})` : undefined}>
-          {nguoiDung ? <span className="av" aria-hidden="true">{chuCaiDau(nguoiDung.hoTen)}</span> : null}{cong.nhan}
-        </a>
-        <button className="dau-menu" type="button" ref={nutMenu} aria-expanded={moMenu} aria-controls="thuc-don" onClick={() => setMoMenu(true)}>Menu</button>
-      </header>
-
-      {moMenu ? <MenuDienThoai cong={cong} onDong={dongMenu} /> : null}
-
-      <main id="man" tabIndex={-1}>
-        <NhaCungCapDuLieu value={du}>{children}</NhaCungCapDuLieu>
-      </main>
-
-      <footer className="chan" id="chan">
-        <div className="khung chan-luoi">
-          <div className="chan-ve">
-            <a className="logo-cong" href="/"><img src="/brand/lumor-trang.svg" alt="Lumor" width={133} height={30} /></a>
-            <p>Phòng trống từ các chủ nhà dùng Lumor, kèm giá điện, nước và từng khoản phí ghi sẵn.</p>
-            <div className="chan-dn"><a className="nut nut-trang nut-nho" href={cong.href}>{cong.nhan}</a></div>
-          </div>
-          <nav aria-label="Tìm phòng theo thành phố">
-            <h2>Tìm phòng</h2>
-            <ul>
-              {thanhPhoDs.map((tp) => <li key={tp}><a href={`/tim-phong?tp=${encodeURIComponent(tp)}`}>{tp}</a></li>)}
-              <li><a href="/tim-phong">Tất cả phòng trống</a></li>
-            </ul>
-          </nav>
-          <nav aria-label="Toà nhà">
-            <h2>Toà nhà</h2>
-            <ul>{du.toa.map((t) => <li key={t.id}><a href={`/tim-phong?toa=${t.id}`}>{t.ten}</a></li>)}</ul>
-          </nav>
-          <nav aria-label="Về Lumor">
-            <h2>Lumor</h2>
-            <ul><li><a href="/#tinh-nang">Phần mềm Lumor</a></li><li><a href={cong.href}>{nguoiDung ? cong.nhan : 'Đăng nhập'}</a></li></ul>
-          </nav>
-        </div>
-        <p className="khung chan-day">© 2026 Lumor <span>Phòng và giá lấy trực tiếp từ hệ thống.</span></p>
-      </footer>
-    </div>
-  )
-}
-
-function MenuDienThoai({ cong, onDong }: { cong: { href: string; nhan: string; phu: string }; onDong: () => void }) {
-  const ref = useRef<HTMLDivElement>(null)
-  useDialogTrap({ open: true, dialogRef: ref, onClose: onDong })
-  useEffect(() => { ref.current?.querySelector('button')?.focus() }, []) // mở menu thì tiêu điểm vào nút Đóng, không rơi vào logo
-  return (
-    <div className="thuc-don" id="thuc-don" ref={ref} role="dialog" aria-modal="true" aria-label="Menu" tabIndex={-1} onClick={(e) => { if ((e.target as HTMLElement).closest('a')) onDong() }}>
-      <div className="td-dau">
-        <a className="logo-cong" href="/"><img src="/brand/lumor-logo-ngang.svg" alt="Lumor" width={133} height={30} /></a>
-        <button className="dau-menu" type="button" onClick={onDong}>Đóng</button>
-      </div>
-      <nav className="td-nav" aria-label="Điều hướng chính trên điện thoại">
-        <a href="/tim-phong">Tìm phòng</a>
-        <a href="/#tinh-nang">Phần mềm Lumor</a>
-      </nav>
-      <div className="td-chan">
-        <a className="td-cong" href={cong.href}>{cong.nhan} <span>{cong.phu}</span></a>
-        <a className="nut nut-muc" href="/tim-phong">Tìm phòng</a>
-      </div>
-    </div>
-  )
+  const cacThanhPho = [...new Set(du.toa.map((t) => thanhPho(t.diaChi)))].filter(Boolean)
+  const chiTiet = duongDan.startsWith('/phong-trong/')
+  const loiTat = du.toa.length ? <nav className="wrap room-jumps" aria-label="Tìm phòng theo thành phố hoặc toà nhà">
+    {cacThanhPho.length ? <div><h2>Thành phố</h2><ul>{cacThanhPho.map((tp) => <li key={tp}><a href={`/tim-phong?tp=${encodeURIComponent(tp)}`}>{tp}</a></li>)}</ul></div> : null}
+    <div><h2>Toà nhà</h2><ul>{du.toa.map((t) => <li key={t.id}><a href={`/tim-phong?toa=${t.id}`}>{t.ten}</a></li>)}</ul></div>
+  </nav> : null
+  return <KhungWeb onClick={onClick} vaoApp={trangDau} className={`lumor-rooms${chiTiet ? ' room-detail-active' : ''}`} extra={loiTat}>
+    <NhaCungCapDuLieu value={du}>{children}</NhaCungCapDuLieu>
+  </KhungWeb>
 }

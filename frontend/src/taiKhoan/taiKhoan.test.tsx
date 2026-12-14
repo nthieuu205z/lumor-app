@@ -65,7 +65,7 @@ describe('đăng ký', () => {
     for (const email of ['a@x.vn', 'da-co-tai-khoan@x.vn']) {
       await mount('/dang-ky', (g) => (g.url === '/api/auth/dang-ky' ? json({ thongBao: 'Nếu thông tin hợp lệ…' }, 202) : undefined))
       expect(container.querySelector('input[type="password"]')).toBeNull()
-      dat(o('#dk-ten'), 'Nguyễn Văn An'); dat(o('#dk-email'), email); dat(o('#dk-sdt'), '0901234567')
+      await act(async () => { dat(o('#dk-ten'), 'Nguyễn Văn An'); dat(o('#dk-email'), email) }); dat(o('#dk-sdt'), '0901234567')
       await gui(container.querySelector('form'))
       await cho(() => expect(container.querySelector('h1')?.textContent).toBe('Kiểm tra email của bạn'))
       expect(goiDen('/api/auth/dang-ky')[0].body).toEqual({ hoTen: 'Nguyễn Văn An', email, soDienThoai: '0901234567' })
@@ -177,17 +177,61 @@ describe('/tham-gia và nhập mã', () => {
     return undefined
   }
 
-  it('chưa đăng nhập: cất mã vào sessionStorage, xoá hash, sang /dang-nhap; đăng nhập xong quay lại /tham-gia với mã đó', async () => {
-    await mount('/tham-gia#ma=7K2MQ-9XA4T', dangNhapDuoc)
-    await cho(() => expect(window.location.pathname).toBe('/dang-nhap'))
-    expect(window.location.hash).toBe('')
-    expect(sessionStorage.getItem('ardo.maThamGia')).toBe('7K2MQ-9XA4T')
-    dat(o('#dn-ten'), 'a@x.vn'); dat(o('#dn-mk'), 'mk-chay-thu')
+  it('lối Có mã mời cho chọn đăng nhập, rồi trở lại ô nhập mã (không tự tạo tổ chức)', async () => {
+    await mount('/tham-gia', dangNhapDuoc)
+    const tiep = container.querySelector<HTMLAnchorElement>('main a[href^="/dang-nhap"]')
+    expect(window.location.pathname).toBe('/tham-gia')
+    expect(tiep).not.toBeNull()
+    expect(container.querySelector('main a[href^="/dang-ky"]')).not.toBeNull()
+    await act(async () => tiep!.click())
+    await act(async () => { dat(o('#dn-ten'), 'a@example.invalid'); dat(o('#dn-mk'), 'mk-chay-thu') })
     await gui(container.querySelector('form'))
-    await cho(() => expect(window.location.pathname).toBe('/tham-gia'))
-    await cho(() => expect(container.textContent).toContain('An Nhiên Homes'))
-    expect(goiDen('/api/tham-gia/xem')[0].body).toEqual({ ma: '7K2MQ-9XA4T' })
+    await cho(() => expect(o('#bd-ma-o')).not.toBeNull())
+    expect(window.location.pathname).toBe('/tham-gia')
+    expect(goiDen('/api/tham-gia/xem')).toHaveLength(0)
+  })
+
+  it.each([true, false])('link có mã: chỉ chuyển mã sang bước xem trước khi chọn đăng nhập từ lời mời (%s)', async (theoLoiMoi) => {
+    const ma = '7K2MQ-9XA4T'
+    await mount(`/tham-gia#ma=${ma}`, dangNhapDuoc)
+    await cho(() => expect(window.location.hash).toBe(''))
+    const tiep = container.querySelector<HTMLAnchorElement>(theoLoiMoi ? 'main a[href^="/dang-nhap"]' : 'header a[href="/dang-nhap"]')
+    expect(tiep).not.toBeNull()
+    await act(async () => tiep!.click())
+    expect(window.location.search).not.toContain(ma)
+    await act(async () => { dat(o('#dn-ten'), 'a@example.invalid'); dat(o('#dn-mk'), 'mk-chay-thu') })
+    await gui(container.querySelector('form'))
+    await cho(() => expect(window.location.pathname).toBe(theoLoiMoi ? '/tham-gia' : '/bat-dau'))
+    if (theoLoiMoi) await cho(() => expect(goiDen('/api/tham-gia/xem')[0]?.body).toEqual({ ma }))
+    else expect(goiDen('/api/tham-gia/xem')).toHaveLength(0)
     expect(sessionStorage.getItem('ardo.maThamGia')).toBeNull()
+    expect(goi.every((g) => !g.url.includes(ma))).toBe(true)
+  })
+
+  it.each(['a@example.invalid', 'b@example.invalid'])('xác thực chỉ giữ lời mời nếu đúng email đã đăng ký từ lời mời: %s', async (emailXacThuc) => {
+    const email = 'a@example.invalid'
+    const xuLy: Xu = (g) => {
+      if (g.url === '/api/auth/dang-ky') return json({}, 202)
+      if (g.url === '/api/auth/xac-thuc-email/xem') return json({ emailChe: '***@example.invalid' })
+      if (g.url === '/api/auth/xac-thuc-email') return json({ token: 't', thoiHanGiay: 1, dangChon: null })
+      if (g.url === '/api/auth/me') return json({ taiKhoan: { id: 1, hoTen: 'Nguyễn Văn An', email: emailXacThuc, soDienThoai: null }, dangChon: null })
+      return dangNhapDuoc(g)
+    }
+    await mount('/tham-gia#ma=7K2MQ-9XA4T', xuLy)
+    const dangKy = container.querySelector<HTMLAnchorElement>('main a[href^="/dang-ky"]')
+    expect(dangKy).not.toBeNull()
+    await act(async () => dangKy!.click())
+    await act(async () => { dat(o('#dk-ten'), 'Nguyễn Văn An'); dat(o('#dk-email'), email) })
+    await gui(container.querySelector('form'))
+    await cho(() => expect(container.querySelector('h1')?.textContent).toBe('Kiểm tra email của bạn'))
+    await act(async () => root.unmount()); document.body.innerHTML = ''
+    await mount('/xac-thuc-email#ma=TEST-VERIFY', xuLy)
+    await cho(() => expect(o('#mk-moi')).not.toBeNull())
+    await act(async () => { dat(o('#mk-moi'), 'mat-khau-dai-1'); dat(o('#mk-lai'), 'mat-khau-dai-1') })
+    await gui(container.querySelector('form'))
+    await cho(() => expect(window.location.pathname).toBe(email === emailXacThuc ? '/tham-gia' : '/bat-dau'))
+    if (email === emailXacThuc) await cho(() => expect(goiDen('/api/tham-gia/xem')[0]?.body).toEqual({ ma: '7K2MQ-9XA4T' }))
+    else expect(goiDen('/api/tham-gia/xem')).toHaveLength(0)
   })
 
   it('gõ thường/thiếu gạch được chuẩn hoá; xem trước hiện tên tổ chức, vai, toà/phòng, tên che; Xác nhận → vào app', async () => {
@@ -339,18 +383,5 @@ describe('lỗi 403 dùng chung', () => {
     await mount('/toa-nha', nenHomNay(json({ ma: 'TO_CHUC_BI_KHOA', thongBao: 'Tổ chức đang tạm khoá' }, 403)))
     await cho(() => expect(container.querySelector('h1')?.textContent).toBe('Tổ chức đang tạm khoá'))
     await cho(() => expect([...container.querySelectorAll('button')].some((b) => b.textContent === 'An Nhiên Homes')).toBe(true))
-  })
-})
-
-describe('trang bán Lumor ở "/"', () => {
-  it('khách thấy 3 CTA đúng đích; người đã đăng nhập đi trang đầu theo vai', async () => {
-    await mount('/')
-    await cho(() => expect(container.querySelector('a[href="/dang-ky"]')?.textContent).toBe('Dùng thử miễn phí'))
-    expect(container.querySelector('a[href="/tim-phong"]')).not.toBeNull()
-    expect(container.querySelector('a[href="/dang-nhap"]')).not.toBeNull()
-    await act(async () => root.unmount()); document.body.innerHTML = ''
-    storeToken('t')
-    await mount('/', (g) => (g.url === '/api/auth/me' ? json(meMau(CHU)) : undefined))
-    await cho(() => expect(window.location.pathname).toBe('/hom-nay'))
   })
 })
