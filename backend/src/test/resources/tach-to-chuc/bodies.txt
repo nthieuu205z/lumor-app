@@ -4,6 +4,7 @@
 DELETE /api/phong/{phongId}/bang-gia/{bangGiaPhongId} | -
 DELETE /api/tai-san/{id} | -
 PATCH /api/lich-hen/{id}/trang-thai | {"trangThai":"DA_XAC_NHAN"}
+POST /api/bao-cao/can-thu/xuat-excel | [["Khách thử","Toà thử","001",2,40,1234.56]]
 POST /api/canh-bao-tieu-thu/{id}/trang-thai | {"trangThai":"DANG_KIEM_TRA","ghiChu":"x"}
 POST /api/cong-to-dung-chung/ghi-chi-so | {"diemDoId":${diemDoId},"kyId":${kyId},"chiSoDau":0,"chiSoCuoi":10,"coThayCongTo":false,"ghiChu":"x"}
 POST /api/dich-vu/{dichVuId}/bac-thang | {"giaBanLeBinhQuan":3000,"ngayHieuLuc":"2040-03-01","cacBac":[{"bac":1,"tuSoLuong":0,"denSoLuong":50,"tyLe":1},{"bac":2,"tuSoLuong":50,"denSoLuong":null,"tyLe":1.2}]}
@@ -34,6 +35,7 @@ POST /api/tho/cong-viec/{id}/bao-gia | {"moTa":"x","ghiChu":"x","dongBaoGia":[{"
 POST /api/tho/cong-viec/{id}/bao-gia/{baoGiaId}/gui-duyet | -
 POST /api/tho/cong-viec/{id}/bao-xong | {"ketQuaSuaChua":"x"}
 POST /api/tho/cong-viec/{id}/khao-sat | {"ghiChuKhaoSat":"x"}
+POST /api/tho/cong-viec/{id}/phan-hoi-loi-moi | {"ma":"00000000-0000-4000-8000-000000000001","nhan":true}
 POST /api/thong-bao/chung | {"toaNhaId":${toaNhaId},"phamVi":"TOA_NHA","tieuDe":"x","noiDung":"x","hetHanLuc":"2041-01-01T00:00:00Z"}
 POST /api/thong-bao/chung/xem-truoc | {"toaNhaId":${toaNhaId},"phamVi":"TOA_NHA","tieuDe":"x","noiDung":"x","hetHanLuc":"2041-01-01T00:00:00Z"}
 POST /api/thong-bao/{thongBaoThamChieu}/da-doc | -

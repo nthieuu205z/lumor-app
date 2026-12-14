@@ -32,8 +32,10 @@ import './DanhMucPhongPanel.css'
 type Props = {
   token: string
   mobile?: boolean
-  toaThemPhong?: number
   dieuHuong?: (href: string) => void
+  toaCoDinhId?: number
+  focusForm?: boolean
+  trongThietLap?: boolean
 }
 
 const TRANG_THAI_PHONG_HIEN_THI: Record<string, { nhan: string; lopCss: string }> = {
@@ -98,15 +100,14 @@ const DAY_PHONG_GOI_Y = [
   { nhan: 'Dãy T4 (6 phòng)', tang: '4', soBatDau: '401', soKetThuc: '406' },
 ] as const
 
-export default function DanhMucPhong({ token, mobile = false, toaThemPhong, dieuHuong = dieuHuongMacDinh }: Props) {
-  // Toà lấy từ bối cảnh khung (Quản lý một toà → ô chọn toà ẩn); ngoài khung (test riêng lẻ) tự tải như cũ.
-  const chiThemPhong = toaThemPhong !== undefined
-  const { buildings: danhSachToa, buildingId, setBuildingId, error: loiToa } = useBuildings(token, !chiThemPhong)
-  const toaDangChonId = chiThemPhong
-    ? danhSachToa.find((t) => t.id === toaThemPhong)?.id ?? null
+export default function DanhMucPhong({ token, mobile = false, dieuHuong = dieuHuongMacDinh, toaCoDinhId, focusForm: chiThemPhong = false, trongThietLap }: Props) {
+  const coDinh = toaCoDinhId !== undefined
+  const { buildings: danhSachToa, buildingId, setBuildingId, error: loiToa, dangTai } = useBuildings(token, !coDinh, coDinh)
+  const toaDangChonId = coDinh
+    ? danhSachToa.find((t) => t.id === toaCoDinhId)?.id ?? null
     : buildingId ?? danhSachToa[0]?.id ?? null
   const chung = useToaDangChon()
-  const hienChonToa = ngoaiProvider(chung) || (chung.toaNhaId === null && !chung.coDinh)
+  const hienChonToa = !coDinh && (ngoaiProvider(chung) || (chung.toaNhaId === null && !chung.coDinh))
   const [tangLoc, setTangLoc] = useState('')
   const [danhSachPhong, setDanhSachPhong] = useState<ThongTinPhong[]>([])
   const [dangTaiPhong, setDangTaiPhong] = useState(false)
@@ -136,7 +137,6 @@ export default function DanhMucPhong({ token, mobile = false, toaThemPhong, dieu
 
   const toaDangChon = danhSachToa.find((item) => item.id === toaDangChonId) ?? null
   const nhomPhongTheoTang = taoNhomPhongTheoTang(danhSachPhong)
-  const dangTai = danhSachToa.length === 0 && !loiToa
   const hrefPhong = (item: ThongTinPhong) => `/phong/${item.id}?toaNhaId=${item.toaNhaId}`
   const moHoSo = (item: ThongTinPhong) => dieuHuong(hrefPhong(item))
   // Bấm chỗ trống của hàng cũng mở hồ sơ; liên kết/nút tự xử lý, khỏi điều hướng hai lần.
@@ -364,12 +364,16 @@ export default function DanhMucPhong({ token, mobile = false, toaThemPhong, dieu
           hanhDong={toaDangChon ? <a className="btn btn-secondary" href={veToa}><Icon name="chevron-left" size="sm" />Về sơ đồ phòng</a> : undefined} />
         {loiNhap || loiToa ? <p role="alert" className="alert alert-danger">{loiNhap ?? loiToa}</p> : null}
         {thongBao ? <p role="status" className="alert alert-success">{thongBao}</p> : null}
-        {toaDangChon ? bieuMauMotPhong : chung.dangTai && !loiToa ? (
+        {toaDangChon ? bieuMauMotPhong : dangTai ? (
           <EmptyState kind="loading" title="Đang tải thông tin toà…" />
         ) : !loiToa ? <p role="alert" className="alert alert-danger">Không tìm thấy toà hoặc bạn không có quyền vào toà này.</p> : null}
       </section>
     )
   }
+
+  if (coDinh && !toaDangChon) return dangTai
+    ? <EmptyState kind="loading" title="Đang tải toà nhà…" />
+    : <EmptyState kind="error" title={loiToa ? 'Không tải được danh sách toà' : 'Không tìm thấy toà nhà trong phạm vi của bạn'} />
 
   return (
     <section
@@ -381,10 +385,17 @@ export default function DanhMucPhong({ token, mobile = false, toaThemPhong, dieu
     >
       <style>{CSS_BANG_QUAN_TRI + CSS_PHONG}</style>
       <DauTrang
+        capTieuDe={trongThietLap ? 2 : undefined}
         tieuDe={<span id="room-management-title">Phòng</span>}
         phu={`${danhSachPhong.length} phòng${toaDangChon ? ` · ${toaDangChon.ten}` : ''} · ${demTrong} trống · ${demDangThue} đang thuê · ${demDangSua} đang sửa`}
-        hanhDong={<Button type="button" onClick={() => setPanel('mot-phong')} aria-haspopup="dialog"><Icon name="plus" />Khai báo phòng mới</Button>}
+        hanhDong={trongThietLap
+          ? <Button type="button" variant="secondary" onClick={() => setPanel('hang-loat')} aria-haspopup="dialog">Khai báo hàng loạt</Button>
+          : <Button type="button" onClick={() => setPanel('mot-phong')} aria-haspopup="dialog"><Icon name="plus" />Khai báo phòng mới</Button>}
       />
+      {trongThietLap && <>
+        {loiNhap && !panel && <p className="alert alert-danger" role="alert">{loiNhap}</p>}
+        {bieuMauMotPhong}
+      </>}
 
       {!mobile && (
         <div className="row-wrap" style={{ justifyContent: 'flex-end' }}>
@@ -515,10 +526,10 @@ export default function DanhMucPhong({ token, mobile = false, toaThemPhong, dieu
               <p>{toaDangChon?.ten ?? 'Chưa chọn toà'}</p></div>
             <Button variant="secondary" aria-label="Đóng panel" blocked={dangLuu || dangXuLyHangLoat} onClick={dongPanel}><Icon name="x" /></Button>
           </header>
-          <div className="row-wrap" role="group" aria-label="Kiểu khai báo phòng">
+          {!trongThietLap && <div className="row-wrap" role="group" aria-label="Kiểu khai báo phòng">
             <button type="button" className="chip" aria-pressed={panel === 'mot-phong'} disabled={dangLuu || dangXuLyHangLoat} onClick={() => chonKieuKhaiBao('mot-phong')}>Một phòng</button>
             <button type="button" className="chip" aria-pressed={panel === 'hang-loat'} disabled={dangLuu || dangXuLyHangLoat} onClick={() => chonKieuKhaiBao('hang-loat')}>Khai báo hàng loạt</button>
-          </div>
+          </div>}
           {loiNhap && <p className="alert alert-danger" role="alert">{loiNhap}</p>}
           {panel === 'mot-phong' ? bieuMauMotPhong : (
             <form className="building-form card" data-testid="room-batch-form" onSubmit={handleXemTruocHangLoat} style={{ display: 'grid', gap: 'var(--ma-space-4)' }}>

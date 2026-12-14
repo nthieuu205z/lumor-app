@@ -7,6 +7,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.prj1.ccm.nguoidung.NguoiDung;
 import com.prj1.ccm.nguoidung.VaiTro;
 import com.prj1.ccm.toanha.PhanQuyenToaService;
+import com.prj1.ccm.thongbao.ThongBaoService;
 import com.prj1.ccm.toanha.TrangThaiPhongService;
 
 import java.math.BigDecimal;
@@ -24,12 +25,15 @@ public class PublicPortalService {
     private final PhanQuyenToaService phanQuyenToaService;
     private final TrangThaiPhongService trangThaiPhongService;
     private final Clock clock;
+    private final ThongBaoService thongBaoService;
 
-    public PublicPortalService(PublicPortalRepository publicPortalRepository, PhanQuyenToaService phanQuyenToaService, TrangThaiPhongService trangThaiPhongService, Clock clock) {
+    public PublicPortalService(PublicPortalRepository publicPortalRepository, PhanQuyenToaService phanQuyenToaService,
+                               TrangThaiPhongService trangThaiPhongService, Clock clock, ThongBaoService thongBaoService) {
         this.publicPortalRepository = publicPortalRepository;
         this.phanQuyenToaService = phanQuyenToaService;
         this.trangThaiPhongService = trangThaiPhongService;
         this.clock = clock;
+        this.thongBaoService = thongBaoService;
     }
 
     public List<PublicToaNhaDto> layDanhSachToaNha() {
@@ -94,7 +98,9 @@ public class PublicPortalService {
             throw new IllegalArgumentException("Thời gian hẹn phải ở hiện tại hoặc tương lai");
         }
 
-        return publicPortalRepository.luuLichHen(yeuCauHopLe);
+        Long lichHenId = publicPortalRepository.luuLichHen(yeuCauHopLe);
+        thongBaoService.taoKhiDatLichHen(lichHenId, toaNhaId);
+        return lichHenId;
     }
 
     public List<LichHenXemPhongDto> layDanhSachLichHen(Long toaNhaId, NguoiDung nguoiDung) {

@@ -26,6 +26,7 @@ import java.util.Map;
 @Service
 @ConditionalOnProperty(name = "lumor.demo.bat", havingValue = "true")
 public class HopCatService {
+    static final String MAU_MA_HOP_CAT = "^hop-cat-[1-9]$";
     private static final Logger LOG = LoggerFactory.getLogger(HopCatService.class);
     private static final long KHOA_DIEU_KHIEN = 72620261212L;
 
@@ -98,9 +99,9 @@ public class HopCatService {
 
     public List<HopCat> danhSach() {
         Map<String, Long> toChucIds = new HashMap<>();
-        jdbc.query("SELECT id, ma FROM TO_CHUC WHERE ma ~ '^hop-cat-[1-9]$'", rs -> {
+        jdbc.query("SELECT id, ma FROM TO_CHUC WHERE ma ~ ?", rs -> {
             toChucIds.put(rs.getString("ma"), rs.getLong("id"));
-        });
+        }, MAU_MA_HOP_CAT);
         List<HopCat> kq = new ArrayList<>(danhSachCauHinh.size());
         for (CauHinhHopCat c : danhSachCauHinh) {
             Long id = toChucIds.get(c.ma());
@@ -124,7 +125,7 @@ public class HopCatService {
         Long toChucId = timToChucIdHoac404(ma);
         // Cùng khoá với khôi phục: tua song song / tua lúc khôi phục không làm DB lệch bộ nhớ.
         int moi = tx.execute(status -> {
-            jdbc.queryForObject("SELECT pg_advisory_xact_lock(" + KHOA_DIEU_KHIEN + ")", Object.class);
+            khoaDieuKhien();
             int cu = dongHo.soNgayLech(toChucId);
             int ngayMoi = dongHo.tuaToi(toChucId, ngay);
             try {
@@ -150,7 +151,7 @@ public class HopCatService {
         kiemTraMatKhau();
         String hash = hasher.hash(matKhau);
         Long moiId = tx.execute(status -> {
-            jdbc.queryForObject("SELECT pg_advisory_xact_lock(" + KHOA_DIEU_KHIEN + ")", Object.class);
+            khoaDieuKhien();
             Long cuId = timToChucId(cfg.ma());
             int cuLech = cuId == null ? 0 : dongHo.soNgayLech(cuId);
             if (cuId != null) {
@@ -187,7 +188,18 @@ public class HopCatService {
         return ids.isEmpty() ? null : ids.getFirst();
     }
 
-    private Long timToChucIdHoac404(String ma) {
+    /** Phải gọi trong transaction, trước khi lấy các khoá dòng của thao tác điều khiển. */
+    public void khoaDieuKhien() {
+        jdbc.queryForObject("SELECT pg_advisory_xact_lock(" + KHOA_DIEU_KHIEN + ")", Object.class);
+    }
+
+    public boolean laHopCat(long toChucId) {
+        return jdbc.queryForList("SELECT ma FROM TO_CHUC WHERE id = ? AND ma ~ ?", String.class, toChucId, MAU_MA_HOP_CAT)
+                .stream().anyMatch(ma -> danhSachCauHinh.stream().anyMatch(c -> c.ma().equals(ma)));
+    }
+
+    Long timToChucIdHoac404(String ma) {
+        timCauHinh(ma);
         Long id = timToChucId(ma);
         if (id == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Tổ chức hộp cát chưa được nạp: " + ma);

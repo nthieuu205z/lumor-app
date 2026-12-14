@@ -54,6 +54,7 @@ describe('HoSoToa360', () => {
     await mount('CHU')
     const o = [...container.querySelectorAll('.rooms a.room')]
     expect(o).toHaveLength(PHONG.length)
+    expect([...container.querySelectorAll('a.btn-secondary')].filter((a) => a.textContent === 'Thêm phòng').map((a) => a.getAttribute('href'))).toEqual(['/toa-nha/3/them-phong'])
     // V3: tầng cao ở trên; ô nợ ghi "nợ …" trong aria-label (đổi vì sơ đồ giờ hiện nợ theo phòng)
     expect(o.map((a) => a.getAttribute('aria-label'))).toEqual(['Phòng 201, Đang sửa', 'Phòng 202, Đang thuê, nợ 900.000 ₫', 'Phòng 203, Đang thuê, nợ 500.000 ₫', 'Phòng 101, Đang thuê, nợ 100.000 ₫', 'Phòng 102, Trống'])
     expect(o[3].getAttribute('href')).toBe('/phong/1?toaNhaId=3')
@@ -61,6 +62,28 @@ describe('HoSoToa360', () => {
     expect(o[3].className).toContain('no')
     expect(o[3].textContent).toContain('nợ 0,1 triệu')
     expect(container.textContent).toContain('Tầng 2')
+  })
+
+  it('thu gọn tầng đông, tìm được phòng đang ẩn và mở đủ liên kết theo tầng', async () => {
+    const them = Array.from({ length: 7 }, (_, i) => phong(20 + i, String(204 + i), 2, 'TRONG', 'Trống'))
+    fetchMock.mockImplementation(async (url: string) => json(url === '/api/toa-nha' ? [TOA] : url === '/api/toa-nha/3/phong' ? [...PHONG, ...them] : []))
+    await mount('QUAN_LY')
+    const tang2 = container.querySelector('#so-do-tang-2')!
+    const nutMo = container.querySelector<HTMLButtonElement>('[aria-controls="so-do-tang-2"]')!
+    expect(tang2.querySelectorAll('a.room')).toHaveLength(8)
+    expect(nutMo.getAttribute('aria-expanded')).toBe('false')
+    await act(async () => nutMo.click())
+    expect([...tang2.querySelectorAll('a.room')].map(a => a.getAttribute('href'))).toEqual(
+      [3, 4, 5, 20, 21, 22, 23, 24, 25, 26].map(id => `/phong/${id}?toaNhaId=3`),
+    )
+    await act(async () => nutMo.click())
+    const tim = container.querySelector<HTMLInputElement>('#map-room input[type="search"]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(tim, '210')
+      tim.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect([...container.querySelectorAll('#map-room a.room')].map(a => a.getAttribute('href'))).toEqual(['/phong/26?toaNhaId=3'])
+    expect(container.querySelector('#map-room a.room')?.getAttribute('aria-label')).toBe('Phòng 210, Trống')
   })
 
   it('"Cần chú ý" xếp người nợ giảm dần, tối đa 3, kèm hợp đồng chờ ký/sắp hết; một nút chính (Thu nợ)', async () => {
@@ -74,7 +97,7 @@ describe('HoSoToa360', () => {
     await act(async () => root.unmount()); root = createRoot(container)
     await mount('QUAN_LY')
     expect(container.querySelectorAll('.btn-primary')).toHaveLength(1) // Khai báo phòng không còn là nút chính
-    expect([...container.querySelectorAll('a.btn-secondary')].find((a) => a.textContent === 'Thêm phòng')?.getAttribute('href')).toBe('/toa-nha/3/them-phong')
+    expect([...container.querySelectorAll('a.btn-secondary')].filter((a) => a.textContent === 'Thêm phòng').map((a) => a.getAttribute('href'))).toEqual(['/toa-nha/3/them-phong'])
     expect(container.querySelector('h1')?.textContent).toBe('Phòng')
     expect(container.querySelector('.ma-vet')).toBeNull()
   })

@@ -158,11 +158,17 @@ describe('ThoCongViec Component', () => {
     vi.restoreAllMocks()
   })
 
-  async function hienThi(ds: unknown[], url = '/viec-cua-toi', { mobile = true, detail = mockDetail, loiBaoXong = false }: { mobile?: boolean; detail?: object; loiBaoXong?: boolean } = {}) {
+  async function hienThi(ds: unknown[], url = '/viec-cua-toi', { mobile = true, detail = mockDetail, loiBaoXong = false, moi = [] }: { mobile?: boolean; detail?: object; loiBaoXong?: boolean; moi?: unknown[] } = {}) {
     window.history.replaceState({}, '', url)
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const u = loaiBo(input)
       goi.push({ url: u, method: init?.method ?? 'GET', body: init?.body as string | undefined })
+      if (u === '/api/tho/loi-moi-sua-chua') return new Response(JSON.stringify(moi), { status: 200 })
+      if (u === '/api/tho/cong-viec/95/phan-hoi-loi-moi') {
+        if (JSON.parse(String(init?.body)).nhan) ds = [{ ...mockJobList[0], id: 95, hangMuc: 'Nước', trangThaiHieuLuc: 'DA_PHAN_CONG' }]
+        moi = []
+        return new Response(null, { status: 204 })
+      }
       if (u === '/api/tho/cong-viec/101/bao-xong') return loiBaoXong ? new Response(JSON.stringify({ message: 'Máy chủ từ chối' }), { status: 400 }) : new Response(null, { status: 204 })
       if (u === '/api/tho/cong-viec/101/bao-gia') return new Response(JSON.stringify({ id: 77 }), { status: 200 })
       if (u === '/api/tho/cong-viec/101/bao-gia/77/gui-duyet') return new Response(JSON.stringify({ id: 77 }), { status: 200 })
@@ -188,6 +194,32 @@ describe('ThoCongViec Component', () => {
   const nutChinh = () => container.querySelectorAll<HTMLElement>('.btn-primary')
   const nutTheoNhan = (nhan: string) => Array.from(container.querySelectorAll<HTMLElement>('button')).find((b) => b.textContent?.includes(nhan))
 
+  it.each([true, false])('phản hồi lời mời nhận=%s với mã hiện hành rồi tải lại công việc', async (nhan) => {
+    await hienThi([], '/viec-cua-toi', { moi: [{ id: 95, hangMuc: 'Nước', toaNha: 'Toà Q', soPhong: '301', loiMoi: { ma: 'ma-hien-hanh' } }] })
+    await vi.waitFor(() => expect(container.textContent).toContain('Lời mời sửa chữa'))
+    await act(async () => nutTheoNhan(nhan ? 'Nhận lời mời' : 'Từ chối lời mời')!.click())
+    expect(goi.find((r) => r.url.endsWith('/phan-hoi-loi-moi'))?.body).toBe(JSON.stringify({ ma: 'ma-hien-hanh', nhan }))
+    expect(container.textContent).not.toContain('Lời mời sửa chữa')
+    expect(goi.filter((r) => r.url.startsWith('/api/tho/cong-viec?')).length).toBeGreaterThan(1)
+    expect(Boolean(container.querySelector('[data-testid="worker-task-row-95"]'))).toBe(nhan)
+  })
+
+  it('khi trở lại màn việc, tải lời mời mới và có thể thử lại nếu GET lỗi', async () => {
+    const moi: unknown[] = []
+    await hienThi([], '/viec-cua-toi', { moi })
+    expect(nutTheoNhan('Nhận lời mời')).toBeUndefined()
+    const fetchGoc = globalThis.fetch
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
+      loaiBo(input) === '/api/tho/loi-moi-sua-chua' ? Promise.resolve(new Response(null, { status: 503 })) : fetchGoc(input, init))
+    await act(async () => window.dispatchEvent(new Event('focus')))
+    expect(container.textContent).toContain('Không tải được lời mời')
+    moi.push({ id: 95, hangMuc: 'Nước', toaNha: 'Toà Q', soPhong: '301', loiMoi: { ma: 'moi-fixture' } })
+    vi.stubGlobal('fetch', fetchGoc)
+    await act(async () => nutTheoNhan('Tải lại lời mời')!.click())
+    expect(container.textContent).not.toContain('Không tải được lời mời')
+    expect(nutTheoNhan('Nhận lời mời')).toBeDefined()
+  })
+
   it('máy tính: khối Làm trước có hạng mục, toà, phòng; chỉ một h1 và hai tab', async () => {
     await hienThi(mockJobList, '/viec-cua-toi', { mobile: false })
     await vi.waitFor(() => expect(container.textContent).toContain('Vòi lavabo rò rỉ nước · phòng 201'))
@@ -196,6 +228,20 @@ describe('ThoCongViec Component', () => {
     expect(container.querySelectorAll('h1')).toHaveLength(1)
     expect(container.querySelector('table')).toBeNull()
     expect(Array.from(container.querySelectorAll('nav[aria-label="Lọc việc"] a')).map((a) => a.textContent)).toEqual(['Đang làm 1', 'Đã xong 1'])
+  })
+
+  it('mở chi tiết từ tiêu đề Làm trước mà không bắt đầu khảo sát', async () => {
+    const viecMoi = { ...mockJobList[0], trangThai: 'DA_PHAN_CONG', trangThaiHieuLuc: 'DA_PHAN_CONG' }
+    await hienThi([viecMoi], '/viec-cua-toi', { detail: { ...mockDetail, ...viecMoi } })
+    await vi.waitFor(() => expect(nutTheoNhan('Bắt đầu khảo sát')).toBeDefined())
+    const tieuDe = container.querySelector<HTMLAnchorElement>('h2 a[href="?yeuCauId=101"]')
+    expect(tieuDe?.textContent).toBe('Vòi lavabo rò rỉ nước · phòng 201')
+    await act(async () => tieuDe!.click())
+    expect(window.location.search).toBe('?yeuCauId=101')
+    await vi.waitFor(() => expect(container.textContent).toContain('Quản lý Trần Hoàng'))
+    expect(goi.filter((c) => c.url === '/api/tho/cong-viec/101').map((c) => c.method)).toEqual(['GET'])
+    expect(goi.every((c) => c.method === 'GET')).toBe(true)
+    expect(nutTheoNhan('Bắt đầu khảo sát')).toBeDefined()
   })
 
   it('hiện trạng thái rỗng khi không có việc nào', async () => {
@@ -251,10 +297,18 @@ describe('ThoCongViec Component', () => {
     expect(Array.from(nutChinh()).map((n) => n.textContent)).toEqual(['Báo đã sửa xong'])
   })
 
-  it('báo đã sửa xong: bắt buộc nhập Đã làm gì rồi gọi /bao-xong với ketQuaSuaChua', async () => {
-    await hienThi(mockJobList, '/viec-cua-toi?yeuCauId=101')
+  it('hiện tiếng Việt thay cho mã mời thợ trong lịch sử công việc', async () => {
+    const moc = { ...mockDetail.lichSuTrangThai[0], hanhDong: 'MOI_THO_SUA_CHUA', tenHanhDong: 'MOI_THO_SUA_CHUA' }
+    await hienThi(mockJobList, '/viec-cua-toi?yeuCauId=101', { detail: { ...mockDetail, lichSuTrangThai: [moc] } })
+    await vi.waitFor(() => expect(container.textContent).toContain('Mời thợ sửa chữa'))
+    expect(container.textContent).not.toContain('MOI_THO_SUA_CHUA')
+  })
+
+  it('báo đã sửa xong: bỏ nhãn rỗng của API và chỉ gửi kết quả thợ nhập', async () => {
+    await hienThi(mockJobList, '/viec-cua-toi?yeuCauId=101', { detail: { ...mockDetail, ketQuaSuaChua: 'Chưa có kết quả' } })
     await vi.waitFor(() => expect(nutTheoNhan('Báo đã sửa xong')).toBeDefined())
     await act(async () => { nutTheoNhan('Báo đã sửa xong')?.click() })
+    expect(container.querySelector<HTMLTextAreaElement>('textarea[placeholder^="Ví dụ: thay công tắc"]')?.value).toBe('')
     const gui = nutTheoNhan('Gửi báo xong')!
     expect(gui.getAttribute('aria-disabled')).toBe('true')
     await act(async () => { gui.click() })

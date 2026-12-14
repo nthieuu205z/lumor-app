@@ -58,9 +58,15 @@ export default function LichSuHoaDon({ token, mobile = false }: Props) {
     )
   }
 
-  if (mobile && lichSu.length > 0) {
-    return (
-      <section {...khung} className="nt" aria-labelledby="invoice-history-title">
+  const chuaCoHoaDon = <EmptyState
+    data-history-empty
+    title="Chưa có hoá đơn nào"
+    body="Hoá đơn sẽ xuất hiện tại đây sau khi hoá đơn tháng đầu tiên được gửi. Đây không phải lỗi kết nối."
+  />
+
+  return (
+    <section {...khung} className={mobile ? 'nt' : undefined} aria-labelledby="invoice-history-title" style={mobile ? undefined : { display: 'grid', gap: 12, minWidth: 0 }}>
+      {mobile ? <>
         <header className="nt-dau">
           <Tieu mobile id="invoice-history-title" className="sr-only">Lịch sử</Tieu>
           <div className="nt-phu">Hoá đơn và điện nước</div>
@@ -68,37 +74,24 @@ export default function LichSuHoaDon({ token, mobile = false }: Props) {
         <DenPhan muc={[["lich-su-hoa-don","Hoá đơn"],["lich-su-dien-nuoc","Điện nước"]]} />
         <section className="nt-khoi" aria-labelledby="lich-su-hoa-don">
           <h2 className="nt-h2" id="lich-su-hoa-don">Hoá đơn</h2>
-          <div data-history-list="mobile">
-            {lichSu.map((hoaDon) => <DongHoaDon key={hoaDon.hoaDonId} hoaDon={hoaDon} />)}
-          </div>
+          {lichSu.length === 0 ? chuaCoHoaDon : (
+            <div data-history-list="mobile">
+              {lichSu.map((hoaDon) => <DongHoaDon key={hoaDon.hoaDonId} hoaDon={hoaDon} />)}
+            </div>
+          )}
         </section>
-        <KhoiDienNuoc token={token} />
-      </section>
-    )
-  }
-
-  return (
-    <section {...khung} aria-labelledby="invoice-history-title" style={{ display: 'grid', gap: 12, minWidth: 0 }}>
-      <div>
-        <Tieu mobile={mobile} id="invoice-history-title" className={mobile ? 'sr-only' : undefined} style={{ margin: 0, font: 'var(--ma-text-screen-title)' }}>Lịch sử hoá đơn</Tieu>
-        {lichSu.length > 0 ? (
-          <div style={{ font: 'var(--ma-text-caption)', color: 'var(--ma-text-muted)', marginTop: 2 }}>
-            {lichSu.length} tháng gần nhất của các phòng bạn đã từng thuê, tháng mới nhất ở trên.
-          </div>
-        ) : null}
-      </div>
-
-      {lichSu.length === 0 ? (
-        <Card>
-          <EmptyState
-            data-history-empty
-            title="Chưa có hoá đơn nào"
-            body="Hoá đơn sẽ xuất hiện tại đây sau khi hoá đơn tháng đầu tiên được gửi. Đây không phải lỗi kết nối."
-          />
-        </Card>
-      ) : (
-        <Card><DanhSachHoaDonDesktop lichSu={lichSu} /></Card>
-      )}
+      </> : <>
+        <div>
+          <Tieu id="invoice-history-title" style={{ margin: 0, font: 'var(--ma-text-screen-title)' }}>Lịch sử hoá đơn</Tieu>
+          {lichSu.length > 0 ? (
+            <div style={{ font: 'var(--ma-text-caption)', color: 'var(--ma-text-muted)', marginTop: 2 }}>
+              {lichSu.length} tháng gần nhất của các phòng bạn đã từng thuê, tháng mới nhất ở trên.
+            </div>
+          ) : null}
+        </div>
+        <Card>{lichSu.length === 0 ? chuaCoHoaDon : <DanhSachHoaDonDesktop lichSu={lichSu} />}</Card>
+      </>}
+      <KhoiDienNuoc token={token} />
     </section>
   )
 }

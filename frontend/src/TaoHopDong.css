@@ -25,12 +25,13 @@
 .hd-thieu li { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--ma-line-100); font-weight: 500; }
 .hd-thieu li.thieu { color: var(--ma-urgent); }
 .hd-thieu li.du { color: var(--ma-text-primary); }
+.hd-loi-gui { flex: 1 0 100%; margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 767px) {
   .hd-moi { grid-template-columns: minmax(0, 1fr); }
   .hd-moi-phai { position: static; }
   .hd-thieu-khoi { order: 1; } /* Thu khi ký sát chân dính, ngay trên nút chính */
   .hd-thu { order: 2; }
-  .hd-moi-phai > .ma-chandinh { order: 3; }
+  .hd-moi-phai > .ma-chandinh { order: 3; flex-wrap: wrap; }
   .hd-luoi, .hd-luoi.ba { grid-template-columns: minmax(0, 1fr); }
   .hd-khoi { padding: 16px; }
   

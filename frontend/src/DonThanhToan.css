@@ -1,0 +1,18 @@
+.dtt-trang { display: grid; gap: 16px; min-width: 0; }
+.dtt-tom-tat { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 12px 16px; border-top: 1px solid var(--ma-line-200); border-bottom: 1px solid var(--ma-line-200); background: var(--ma-bg-card); border-radius: 10px; }
+.dtt-tom-tat b { margin-right: 4px; font-variant-numeric: tabular-nums; }
+.dtt-loc { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.dtt-loc .dtt-tim { flex: 1 1 220px; min-width: min(220px, 100%); }
+.dtt-loc .select, .dtt-loc .input[type="date"] { width: auto; min-width: 150px; }
+.dtt-ma { background: transparent; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--ma-text-primary); cursor: pointer; text-align: left; font-variant-numeric: tabular-nums; }
+.dtt-ma:hover { text-decoration: underline; }
+.dtt-ds-m { display: grid; }
+.dtt-o-m { display: grid; gap: 6px; padding: 12px 14px; border-bottom: 1px solid var(--ma-line-200); text-align: left; background: transparent; border-inline: 0; border-top: 0; cursor: pointer; width: 100%; }
+.dtt-o-m:last-child { border-bottom: 0; }
+.dtt-o-m-hang { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.dtt-chi-tiet-dong { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--ma-line-200); }
+.dtt-chi-tiet-dong:last-child { border-bottom: 0; }
+.dtt-chi-tiet-dong strong { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .dtt-loc .select, .dtt-loc .input[type="date"] { flex: 1 1 140px; min-width: 0; }
+}

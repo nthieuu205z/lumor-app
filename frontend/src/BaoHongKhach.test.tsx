@@ -30,6 +30,54 @@ describe('Báo hỏng (khách thuê)', () => {
     expect(container.querySelector('.nt-su-co')?.textContent).not.toMatch(/đã có thợ nhận|chưa giao thợ|khẩn cấp/i)
   })
 
+  it('quay lại màn tải trạng thái thợ mới mà không mất nội dung báo hỏng đang nhập', async () => {
+    let nguoiXuLyId: number | null = null
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === '/api/cong/hop-dong') return json([])
+      return json([{ id: 7, trangThai: 'DA_PHAN_CONG', nguoiXuLyId }])
+    }))
+    root = createRoot(container)
+    await act(async () => root!.render(<BaoHongKhach token="tenant-token" />))
+    expect(container.querySelector('.nt-su-co')?.textContent).toContain('chưa giao thợ')
+    const moTa = container.querySelector('textarea')!
+    await act(async () => set(moTa, 'Báo hỏng mới đang nhập'))
+    nguoiXuLyId = 4
+    await act(async () => window.dispatchEvent(new Event('focus')))
+    expect(container.querySelector('.nt-su-co')?.textContent).toContain('đã có thợ nhận')
+    expect(moTa.value).toBe('Báo hỏng mới đang nhập')
+  })
+
+  it('chỉ hiện hủy cho phiếu của mình còn mới, xác nhận với lý do rồi cập nhật danh sách', async () => {
+    let huy = false
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url === '/api/cong/hop-dong') return json([])
+      if (url === '/api/yeu-cau-sua-chua/7/huy') {
+        huy = true
+        return json({ id: 7, trangThai: 'DA_HUY', tenTrangThai: 'Đã huỷ' })
+      }
+      if (url.startsWith('/api/cong/yeu-cau-sua-chua')) return json([
+        { id: 7, soPhong: '101', trangThai: huy ? 'DA_HUY' : 'MOI_TIEP_NHAN', tenTrangThai: huy ? 'Đã huỷ' : 'Mới', coTheHuy: !huy },
+        { id: 8, soPhong: '101', trangThai: 'MOI_TIEP_NHAN', tenTrangThai: 'Mới', coTheHuy: false },
+        { id: 9, soPhong: '101', trangThai: 'DA_TIEP_NHAN', tenTrangThai: 'Đã tiếp nhận', coTheHuy: false },
+      ])
+      throw new Error(`Unexpected request ${url} ${init?.method}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    root = createRoot(container)
+    await act(async () => root!.render(<BaoHongKhach token="tenant-token" />))
+    const buttons = () => [...container.querySelectorAll('button')].filter((b) => b.textContent === 'Huỷ yêu cầu…')
+    expect(buttons()).toHaveLength(1)
+    await act(async () => buttons()[0]!.click())
+    expect(huy).toBe(false)
+    await act(async () => set(container.querySelector('.nt-su-co input')!, 'Tự khắc phục'))
+    const form = container.querySelector('.nt-su-co form')!
+    await act(async () => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
+    expect(fetchMock.mock.calls.find(([u]) => u === '/api/yeu-cau-sua-chua/7/huy')?.[1]?.body).toBe('{"lyDo":"Tự khắc phục"}')
+    expect(container.querySelector('.nt-su-co')?.textContent).toContain('Đã huỷ')
+    expect(buttons()).toHaveLength(0)
+  })
+
   it('liệt kê yêu cầu của mình, chọn sẵn phòng duy nhất, gửi form bằng POST /api/yeu-cau-sua-chua', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)

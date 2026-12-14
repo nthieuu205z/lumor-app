@@ -33,9 +33,9 @@ export default function BaoHongKhach({ token, mobile: mobileProp }: { token: str
   const [rooms, setRooms] = useState<Array<{ id: number; soPhong: string }>>([])
   const [rows, setRows] = useState<ThongTinYeuCauSuaChua[]>([])
   const [daTai, setDaTai] = useState(false)
-    const [photos, setPhotos] = useState<File[]>([])
+  const [photos, setPhotos] = useState<File[]>([])
   const [photoUrls, setPhotoUrls] = useState<Record<number, string>>({})
-  const [cancelReasons, setCancelReasons] = useState<Record<number, string>>({})
+  const [lyDoHuy, setLyDoHuy] = useState('')
   const [dangHuy, setDangHuy] = useState<number | null>(null)
   const [form, setForm] = useState({ phongId: '', hangMuc: '', moTa: '', mucDo: 'THUONG' })
   const [loiPhong, setLoiPhong] = useState<string | null>(null)
@@ -45,6 +45,13 @@ export default function BaoHongKhach({ token, mobile: mobileProp }: { token: str
     setRows(await managementRequest(token, '/api/cong/yeu-cau-sua-chua?'))
   }
   useEffect(() => { void action.run(load, '').finally(() => setDaTai(true)) }, [token])
+  useEffect(() => {
+    const khiQuayLai = () => {
+      if (!action.busy) void load().catch((e: Error) => action.setError(e.message))
+    }
+    window.addEventListener('focus', khiQuayLai)
+    return () => window.removeEventListener('focus', khiQuayLai)
+  }, [token, action.busy])
   useEffect(() => {
     let active = true
     fetchHopDongCuaNguoiThue(token)
@@ -151,13 +158,24 @@ export default function BaoHongKhach({ token, mobile: mobileProp }: { token: str
                 </div>
               ) : null}
               {row.trangThai === 'CHO_XAC_NHAN' ? <Button variant="secondary" blocked={action.busy} onClick={() => void command(row.id, 'xac-nhan-dong')}>Xác nhận sửa xong và đóng yêu cầu</Button> : null}
-              {!daKetThuc ? (
+              {row.coTheHuy && row.trangThai === 'MOI_TIEP_NHAN' ? (
                 dangHuy === row.id ? (
-                  <form style={{ display: 'grid', gap: 8 }} onSubmit={(e) => { e.preventDefault(); void command(row.id, 'huy', { lyDo: cancelReasons[row.id] }) }}>
-                    <Field label="Lý do huỷ yêu cầu"><input className="input" required value={cancelReasons[row.id] ?? ''} onChange={(e) => setCancelReasons({ ...cancelReasons, [row.id]: e.target.value })} /></Field>
-                    <Button type="submit" variant="secondary" blocked={action.busy}>Huỷ yêu cầu…</Button>
+                  <form aria-label={`Xác nhận huỷ ${row.maYeuCau}`} style={{ display: 'grid', gap: 8 }} onSubmit={(e) => {
+                    e.preventDefault()
+                    if (action.busy || !lyDoHuy.trim()) return
+                    void action.run(async () => {
+                      const daHuy = await managementRequest<ThongTinYeuCauSuaChua>(token, `/api/yeu-cau-sua-chua/${row.id}/huy`, 'POST', { lyDo: lyDoHuy.trim() })
+                      setRows((ds) => ds.map((r) => r.id === row.id ? { ...r, ...daHuy, coTheHuy: false } : r))
+                      setDangHuy(null)
+                      await load()
+                    }, 'Đã huỷ yêu cầu.')
+                  }}>
+                    <p className="nt-phu">Yêu cầu sẽ không được xử lý sau khi huỷ.</p>
+                    <Field label="Lý do huỷ yêu cầu"><input className="input" required value={lyDoHuy} onChange={(e) => setLyDoHuy(e.target.value)} /></Field>
+                    <Button variant="text" blocked={action.busy} onClick={() => setDangHuy(null)}>Giữ yêu cầu</Button>
+                    <Button type="submit" variant="secondary" blocked={action.busy || !lyDoHuy.trim()}>Xác nhận huỷ</Button>
                   </form>
-                ) : <Button variant="text" onClick={() => setDangHuy(row.id)}>Huỷ yêu cầu…</Button>
+                ) : <Button variant="text" blocked={action.busy} onClick={() => { setLyDoHuy(''); setDangHuy(row.id) }}>Huỷ yêu cầu…</Button>
               ) : null}
             </article>
           )

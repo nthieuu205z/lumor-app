@@ -15,7 +15,8 @@ class PublicPortalServiceTest {
     private final PhanQuyenToaService permissions = mock(PhanQuyenToaService.class);
     private final TrangThaiPhongService rooms = mock(TrangThaiPhongService.class);
     private final PublicPortalService service = new PublicPortalService(repository, permissions, rooms,
-            Clock.fixed(Instant.parse("2026-11-04T00:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh")));
+            Clock.fixed(Instant.parse("2026-11-04T00:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh")),
+            mock(com.prj1.ccm.thongbao.ThongBaoService.class));
     private NguoiDung user(VaiTro role) { return new NguoiDung(3L, "User", "0900000003", "", role, TrangThaiNguoiDung.HOAT_DONG, 0, null); }
 
     @Test void listAndUpdateRejectAnonymousTenantWorkerAndAdministrator() {

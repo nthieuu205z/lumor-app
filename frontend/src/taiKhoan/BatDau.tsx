@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react'
 import { ApiError, TEN_VAI_TRO, type DangChon } from '../api'
 import { layToChucCuaToi, nhanLoiMoi, taoToChuc, thamGia, tuChoiLoiMoi, xemMaThamGia, type ThanhVienCuaToi, type XemTruocMa } from './apiTaiKhoan'
-import '../congKhai/landing.css'
-import { chuanHoaMa, catMaThamGia, docMaTuHash, layMaDaCat, xoaMaDaCat } from './phien'
+import { KhungTaiKhoan } from './KhungTaiKhoan'
+import { chuanHoaMa, catMaThamGia, docMaTuHash, layMaDaCat, LOI_MOI, theoLoiMoi, xoaMaDaCat } from './phien'
 
 export type PhienMoi = { token: string; dangChon: DangChon | null }
 export type VaoPhien = (res: PhienMoi, den?: string) => Promise<void>
@@ -10,20 +10,6 @@ type Props = { token: string; hoTen: string; vaoPhien: VaoPhien; onLogout: () =>
 
 const loiTu = (e: unknown) => (e instanceof Error ? e.message : 'Không thực hiện được. Thử lại sau.')
 const vaiTen = (v: string) => TEN_VAI_TRO[v] ?? v
-
-function KhungBatDau({ hoTen, onLogout, onClick, children }: Omit<Props, 'token' | 'vaoPhien'> & { children: ReactNode }) {
-  return (
-    <div className="ardo" onClick={onClick}>
-      <header className="dau">
-        <div className="khung dau-trong">
-          <a className="logo" href="/" aria-label="Lumor, về trang chủ"><img src="/brand/lumor-logo-nho.svg" alt="" width={115} height={26} /></a>
-          <p className="tk-ai" style={{ marginLeft: 'auto' }}><span>{hoTen}</span> <button type="button" className="lk" onClick={onLogout} style={{ border: 0, background: 'none', cursor: 'pointer' }}>Đăng xuất</button></p>
-        </div>
-      </header>
-      <main className="khung bd">{children}</main>
-    </div>
-  )
-}
 
 /** Thẻ "Nhập mã tham gia": xem trước (tên tổ chức, vai, toà/phòng, tên che) rồi Xác nhận. `maBanDau` có thì tự xem trước. */
 function NhapMa({ token, vaoPhien, maBanDau }: Pick<Props, 'token' | 'vaoPhien'> & { maBanDau?: string }) {
@@ -56,10 +42,10 @@ function NhapMa({ token, vaoPhien, maBanDau }: Pick<Props, 'token' | 'vaoPhien'>
 
   if (choDuyet) return <p role="status"><strong>Đang chờ chủ duyệt.</strong> Khi được duyệt, tổ chức sẽ hiện trong danh sách tổ chức của bạn.</p>
   return (
-    <form onSubmit={gui} noValidate>
+    <form className="form" onSubmit={gui} noValidate>
       <div className="o">
         <label htmlFor="bd-ma-o">Mã tham gia</label>
-        <input id="bd-ma-o" name="ma" type="text" autoCapitalize="characters" autoComplete="off" spellCheck={false} maxLength={14} placeholder="Ví dụ: 7K2MQ-9XA4T" value={ma}
+        <input id="bd-ma-o" name="ma" type="text" autoCapitalize="characters" autoComplete="off" spellCheck={false} maxLength={14} value={ma}
           onChange={(e) => { setMa(chuanHoaMa(e.target.value)); setXem(null); setLoi(null) }} aria-describedby={loi ? 'loi-ma' : undefined} aria-invalid={loi ? true : undefined} />
         {loi ? <p className="loi" id="loi-ma" role="alert">{loi}</p> : null}
       </div>
@@ -72,7 +58,7 @@ function NhapMa({ token, vaoPhien, maBanDau }: Pick<Props, 'token' | 'vaoPhien'>
           {xem.canDuyet ? <span className="nho">Chủ tổ chức sẽ duyệt trước khi bạn vào.</span> : null}
         </div>
       ) : null}
-      <button className="nut nut-lon nut-day" type="submit" disabled={dang || chuanHoaMa(ma).length < 11}>{dang ? 'Đang xử lý…' : xem ? 'Xác nhận tham gia' : 'Tham gia'}</button>
+      <button className="pill" type="submit" disabled={dang || chuanHoaMa(ma).length < 11}>{dang ? 'Đang xử lý…' : xem ? 'Xác nhận tham gia' : 'Xem trước lời mời'}</button>
     </form>
   )
 }
@@ -102,9 +88,9 @@ export function ManBatDau(p: Props) {
   }
   const ten1 = p.hoTen.trim().split(/\s+/).slice(-1)[0] ?? ''
   return (
-    <KhungBatDau {...p}>
-      <h1 className="t2">{ten1 ? `Chào ${ten1}, bạn bắt đầu thế nào?` : 'Bạn bắt đầu thế nào?'}</h1>
-      <p className="dan">Chọn một trong hai. Sau này bạn vẫn tham gia thêm được tổ chức khác.</p>
+    <KhungTaiKhoan onClick={p.onClick} vaoApp="/bat-dau" tieuDe={ten1 ? `Chào ${ten1}, bạn bắt đầu thế nào?` : 'Bạn bắt đầu thế nào?'}
+      moTa="Tổ chức là nơi bạn quản lý tòa nhà, phòng và các thành viên.">
+      <div className="form">
       {moi.length ? (
         <section className="bd-moi" aria-labelledby="bd-moi-td">
           <h2 className="t3" id="bd-moi-td">Lời mời đang chờ</h2>
@@ -112,26 +98,24 @@ export function ManBatDau(p: Props) {
             <div className="bd-moi-o" key={t.nguoiDungId}>
               <p><strong>{t.tenToChuc}</strong> mời bạn làm {vaiTen(t.vaiTro)}.{t.nguoiMoi ? <span className="nho">Người mời: {t.nguoiMoi}.</span> : null}</p>
               <div className="bd-moi-nut">
-                <button className="nut" type="button" onClick={() => void traLoiMoi(t, true)}>Nhận</button>
-                <button className="nut nut-phu" type="button" onClick={() => void traLoiMoi(t, false)}>Từ chối</button>
+                <button className="pill" type="button" onClick={() => void traLoiMoi(t, true)}>Nhận</button>
+                <button className="pill soft" type="button" onClick={() => void traLoiMoi(t, false)}>Từ chối</button>
               </div>
             </div>
           ))}
           {loiMoi ? <p className="loi" role="alert">{loiMoi}</p> : null}
         </section>
       ) : null}
-      <p className="bd-cuoi"><a className="lk" href="/tim-phong">Chỉ đang tìm phòng? Xem phòng trống, không cần tham gia tổ chức nào</a></p>
-      <div className="bd-chon">
         <section className="bd-o" aria-labelledby="bd-tao">
           <h2 className="t3" id="bd-tao">Tạo tổ chức của tôi</h2>
           <p>Dành cho chủ nhà hoặc đơn vị vận hành. Bạn là chủ của tổ chức, thêm toà nhà rồi mời quản lý, thợ, người thuê vào sau.</p>
-          <form onSubmit={tao}>
+          <form className="form" onSubmit={tao}>
             <div className="o">
               <label htmlFor="bd-ten">Tên tổ chức</label>
               <input id="bd-ten" type="text" maxLength={80} autoComplete="organization" placeholder="Ví dụ: Nhà trọ Hoa Sữa" required value={ten} onChange={(e) => setTen(e.target.value)} aria-describedby={loi ? 'bd-loi' : undefined} />
               {loi ? <p className="loi" id="bd-loi" role="alert">{loi}</p> : null}
             </div>
-            <button className="nut nut-lon nut-day" type="submit" disabled={dang}>{dang ? 'Đang tạo…' : 'Tạo tổ chức'}</button>
+            <button className="pill" type="submit" disabled={dang}>{dang ? 'Đang tạo…' : 'Tạo tổ chức'}</button>
           </form>
         </section>
         <section className="bd-o" aria-labelledby="bd-ma">
@@ -139,32 +123,37 @@ export function ManBatDau(p: Props) {
           <p>Dành cho quản lý, thợ và người thuê. Mã gồm 10 ký tự, do chủ nhà hoặc quản lý của bạn gửi qua Zalo, tin nhắn hoặc email.</p>
           <NhapMa token={token} vaoPhien={vaoPhien} />
         </section>
+        <p className="form-foot"><a href="/tim-phong">Chỉ đang tìm phòng? Không cần tham gia tổ chức</a></p>
+        <button type="button" className="pill soft" onClick={p.onLogout}>Đăng xuất</button>
       </div>
-    </KhungBatDau>
+    </KhungTaiKhoan>
   )
 }
 
-/** `/tham-gia#ma=…` (link trong thư/tin nhắn). Chưa đăng nhập: cất mã vào sessionStorage rồi sang đăng nhập; đăng nhập xong quay lại đây. */
-export function ManThamGia({ token, hoTen, vaoPhien, onLogout, onClick, chuyenToi }: Omit<Props, 'token'> & { token: string | null; chuyenToi: (duongDan: string) => void }) {
+/** Mã từ link chỉ vào bộ nhớ tab; URL auth chỉ mang dấu hiệu vào từ lời mời. */
+export function ManThamGia({ token, vaoApp, vaoPhien, onLogout, onClick }: Omit<Props, 'token' | 'hoTen'> & { token: string | null; vaoApp: string | null }) {
   useEffect(() => { document.title = 'Tham gia tổ chức — Lumor' }, [])
-  const [ma, setMa] = useState<string | null | undefined>(undefined)
+  const [ma, setMa] = useState<string | null>(null)
   const daDoc = useRef(false)
   useEffect(() => {
     if (daDoc.current) return
     daDoc.current = true
-    const m = docMaTuHash() ?? layMaDaCat()
+    const tuLink = docMaTuHash()
+    const m = tuLink ?? (theoLoiMoi() ? layMaDaCat() : null)
     if (token) { xoaMaDaCat(); setMa(m); return }
-    if (m) catMaThamGia(m)
-    chuyenToi('/dang-nhap')
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  if (!token || ma === undefined) return null
-  return (
-    <KhungBatDau hoTen={hoTen} onLogout={onLogout} onClick={onClick}>
-      <h1 className="t2">Tham gia tổ chức</h1>
-      <p className="dan">Kiểm tra thông tin dưới đây. Đúng là bạn thì bấm xác nhận.</p>
-      <div className="bd-chon" style={{ gridTemplateColumns: 'minmax(0, 560px)' }}>
-        <section className="bd-o" aria-labelledby="bd-ma"><h2 className="t3" id="bd-ma">Mã tham gia</h2><NhapMa token={token} vaoPhien={vaoPhien} maBanDau={ma ?? undefined} /></section>
-      </div>
-    </KhungBatDau>
-  )
+    if (tuLink) { xoaMaDaCat(); catMaThamGia(tuLink) }
+    else if (!theoLoiMoi()) xoaMaDaCat()
+  }, [token])
+  return <KhungTaiKhoan onClick={onClick} vaoApp={vaoApp} tieuDe={token ? 'Tham gia tổ chức' : 'Bạn có mã mời?'}
+    moTa={token ? 'Kiểm tra tên tổ chức, vai trò và phòng trước khi xác nhận.' : 'Quản lý, thợ và người thuê dùng mã do chủ nhà hoặc quản lý gửi để vào đúng tổ chức.'}>
+    {token ? <div className="form">
+      <NhapMa key={ma} token={token} vaoPhien={vaoPhien} maBanDau={ma ?? undefined} />
+      <button type="button" className="pill soft" onClick={onLogout}>Đăng xuất</button>
+    </div> : <div className="form">
+      <h2>Tiếp tục với tài khoản Lumor</h2>
+      <p className="helper">Đăng nhập hoặc tạo tài khoản, rồi kiểm tra lời mời trước khi xác nhận.</p>
+      <a className="pill" href={`/dang-nhap${LOI_MOI}`}>Đăng nhập để tiếp tục</a>
+      <a className="pill soft" href={`/dang-ky${LOI_MOI}`}>Tạo tài khoản</a>
+    </div>}
+  </KhungTaiKhoan>
 }

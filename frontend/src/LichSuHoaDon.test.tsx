@@ -66,14 +66,16 @@ describe('LichSuHoaDon', () => {
     }
   })
 
-  it('mobile: bảng điện nước gộp điện và nước theo tháng, mới nhất ở trên', async () => {
+  it.each([[true, true], [true, false], [false, true], [false, false]])('bảng điện nước giữ cùng tháng và số liệu (có hoá đơn=%s, mobile=%s)', async (coHoaDon, mobile) => {
     const diem = (nam: number, thang: number, muc: string) => ({ kyId: thang, hoaDonId: thang, nam, thang, hopDongId: 5, soPhong: '101', dichVuId: 1, tenDichVu: 'x', donVi: 'u', chiSoDau: '0', chiSoCuoi: muc, mucTieuThu: muc })
-    vi.stubGlobal('fetch', vi.fn(async (u: RequestInfo | URL) => new Response(JSON.stringify(String(u).includes('tieu-thu') ? { dien: [diem(2026, 9, '96'), diem(2026, 10, '100')], nuoc: [diem(2026, 10, '5')] } : DATA), { status: 200, headers: { 'Content-Type': 'application/json' } })))
+    vi.stubGlobal('fetch', vi.fn(async (u: RequestInfo | URL) => new Response(JSON.stringify(String(u).includes('/api/cong/tieu-thu?') ? { dien: [diem(2026, 9, '96'), diem(2026, 10, '100')], nuoc: [diem(2026, 10, '5.25')] } : coHoaDon ? DATA : []), { status: 200, headers: { 'Content-Type': 'application/json' } })))
     root = createRoot(container)
-    await act(async () => root.render(<LichSuHoaDon token="t" mobile />))
+    await act(async () => root.render(<LichSuHoaDon token="t" mobile={mobile} />))
+    expect(container.querySelector('[data-history-empty]') !== null).toBe(!coHoaDon)
+    expect(container.querySelectorAll('[data-dien-nuoc]')).toHaveLength(1)
     await vi.waitFor(() => expect(container.querySelector('[data-dien-nuoc] tbody')).not.toBeNull())
     const hang = Array.from(container.querySelectorAll('[data-dien-nuoc] tbody tr')).map((r) => Array.from(r.children).map((c) => c.textContent))
-    expect(hang).toEqual([['10/2026', '100', '5'], ['9/2026', '96', '—']])
+    expect(hang).toEqual([['10/2026', '100', '5,25'], ['9/2026', '96', '—']])
   })
 
   it('bấm một kỳ chuyển sang /hoa-don-cua-toi?hoaDonId=', async () => {

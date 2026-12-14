@@ -23,6 +23,7 @@ import HopDongQuanLy from './HopDongQuanLy'
 import HoaDonQuanLy from './HoaDonQuanLy'
 import ThanhVien from './thanhVien/ThanhVien'
 import ThanhToanTuDong from './ThanhToanTuDong'
+import DonThanhToan from './DonThanhToan'
 import NenTang from './nenTang/NenTang'
 import { ViecCuaToi } from './ViecCuaToi'
 import { ThoTongQuan } from './ThoTongQuan'
@@ -67,7 +68,7 @@ import { ManBatDau, ManThamGia, type PhienMoi } from './taiKhoan/BatDau'
 import { ManThietLap } from './taiKhoan/ThietLap'
 import { ManToChucBiKhoa } from './taiKhoan/ToChucBiKhoa'
 import { BoChuyenToChuc } from './taiKhoan/BoChuyenToChuc'
-import { diemDenSauDangNhap } from './taiKhoan/phien'
+import { diemDenSauDangNhap, dungEmailLoiMoi, TIEP_TUC_LOI_MOI, xoaMaDaCat } from './taiKhoan/phien'
 import ChuongThongBao from './ChuongThongBao'
 import HomNay from './HomNay'
 import ChuKyThang from './ChuKyThang'
@@ -115,7 +116,7 @@ const styleCotNoiDung: CSSProperties = {
 
 const styleCotNoiDungMobile: CSSProperties = {
   ...styleCotNoiDung,
-  paddingBottom: 'calc(var(--ma-bottom-nav-height) + var(--ma-space-4))',
+  paddingBottom: 'calc(var(--ma-bottom-nav-height) + env(safe-area-inset-bottom, 0px) + var(--ma-space-4))',
 }
 
 const styleVungNoiDung: CSSProperties = {
@@ -154,7 +155,11 @@ function App() {
     const me = await fetchPhien(res.token)
     storeToken(res.token)
     ganPhien(res.token, me)
-    thayTheDuongDan(den ?? diemDenSauDangNhap(res.dangChon))
+    // Email xác thực do API trả về; không lấy dấu hiệu lời mời từ một lần đăng ký khác.
+    const tuXacThucLoiMoi = duongDanHienTai === '/xac-thuc-email' && dungEmailLoiMoi(me.taiKhoan.email)
+    const dich = den ?? (tuXacThucLoiMoi ? TIEP_TUC_LOI_MOI : diemDenSauDangNhap(res.dangChon))
+    if (dich !== TIEP_TUC_LOI_MOI) xoaMaDaCat()
+    thayTheDuongDan(dich)
   }
 
   useEffect(() => {
@@ -255,7 +260,7 @@ function App() {
   }, [duongDanHienTai, nguoiDung?.vaiTro, token])
 
   // Bảng định tuyến quyết định; đường dẫn cũ đã gộp thì thay thế (không thêm mục lịch sử) rồi đọc lại.
-  // Trang công khai (/tim-phong, /phong-trong/:id) ai cũng xem được. Trang khách (/, /dang-nhap, /dang-ky…) thì người đã có phiên đi tiếp.
+  // Landing và tìm phòng ai cũng xem được. Trang xác thực dành cho khách chuyển phiên có sẵn về app.
   const tuyenCongKhai = layTuyenCongKhai(duongDanHienTai)
   const ketQuaTuyen = nguoiDung && !tuyenCongKhai ? timTuyen(nguoiDung.vaiTro, viTri.duongDan, viTri.search) : null
   const toiChuyen = ketQuaTuyen?.loai === 'chuyen' ? ketQuaTuyen.toi : null
@@ -292,6 +297,7 @@ function App() {
 
   function handleLogout() {
     clearStoredToken()
+    xoaMaDaCat()
     setToken(null)
     setNguoiDung(null)
     setHoTenTaiKhoan('')
@@ -303,9 +309,10 @@ function App() {
   if (toChucBiKhoa && token) return <ManToChucBiKhoa token={token} onLogout={handleLogout} />
 
   const loai = tuyenCongKhai?.loai
+  const vaoApp = token ? trangDauTheoVai ?? '/bat-dau' : null
   if (loai === 'tim-phong' || loai === 'phong') {
     return (
-      <CongKhaiKhung nguoiDung={nguoiDung} trangDau={trangDauTheoVai} duongDan={duongDanHienTai} search={viTri.search} onClick={onClick}>
+      <CongKhaiKhung trangDau={vaoApp} duongDan={duongDanHienTai} onClick={onClick}>
         {tuyenCongKhai?.loai === 'phong' ? <ChiTietPhong id={tuyenCongKhai.id} /> : <TimPhong key={viTri.search} search={viTri.search} />}
       </CongKhaiKhung>
     )
@@ -313,14 +320,14 @@ function App() {
   if (loai === 'xac-thuc-email') return <ManXacThucEmail onClick={onClick} vaoPhien={vaoPhien} />
   // Người đã có phiên vào trang khách: render rỗng một nhịp trong lúc effect ở trên chuyển hướng.
   if (laTrangKhach(tuyenCongKhai) && token) return null
-  if (loai === 'trang-ban') return <TrangBanArdo onClick={onClick} />
+  if (loai === 'trang-ban') return <TrangBanArdo onClick={onClick} vaoApp={vaoApp} />
   if (loai === 'dang-nhap') return <ManDangNhap onClick={onClick} vaoPhien={vaoPhien} dangTaiPhien={dangTaiPhien} healthError={healthError} />
   if (loai === 'dang-ky') return <ManDangKy onClick={onClick} />
   if (loai === 'quen-mat-khau') return <ManQuenMatKhau onClick={onClick} />
   if (loai === 'dat-lai-mat-khau') return <ManDatLaiMatKhau onClick={onClick} />
   if (loai === 'tham-gia' || canToken(tuyenCongKhai)) {
     if (dangTaiPhien) return null
-    if (loai === 'tham-gia') return <ManThamGia token={token} hoTen={hoTenTaiKhoan} vaoPhien={vaoPhien} onLogout={handleLogout} onClick={onClick} chuyenToi={thayTheDuongDan} />
+    if (loai === 'tham-gia') return <ManThamGia token={token} vaoApp={vaoApp} vaoPhien={vaoPhien} onLogout={handleLogout} onClick={onClick} />
     if (!token) return null
     if (loai === 'bat-dau') return <ManBatDau token={token} hoTen={hoTenTaiKhoan} vaoPhien={vaoPhien} onLogout={handleLogout} onClick={onClick} />
     return <ManThietLap token={token} mobile={laManHinhHep} dieuHuong={dieuHuongToi} onClick={onClick} />
@@ -330,7 +337,7 @@ function App() {
   if (!ketQuaTuyen || ketQuaTuyen.loai === 'chuyen') return null
 
   return (
-    <ToaDangChonProvider token={token} vaiTro={nguoiDung.vaiTro} search={viTri.search}>
+    <ToaDangChonProvider token={token} vaiTro={nguoiDung.vaiTro} search={ketQuaTuyen.loai === 'trang' && ketQuaTuyen.khoa === 'ho-so-toa' ? '' : viTri.search}>
       <KhungUngDung
         nguoiDung={nguoiDung}
         token={token}
@@ -412,9 +419,7 @@ function KhungUngDung({ nguoiDung, token, viTri, ketQuaTuyen, laManHinhHep, laMa
     countLabel: muc.duongDan === '/thong-bao' ? `${soThongBaoChuaDoc ?? 0} thông báo chưa đọc` : undefined,
     hot: muc.nong,
   })
-  const menu = cauHinh.nhom.flatMap(n => n.muc)
-  const mucTheoViec = (label: string, ...indices: number[]) => ({label,items:indices.map(i=>taoMuc(menu[i]))})
-  const nhomDieuHuong: NavGroup[] = vaiTro === 'QUAN_LY' ? [mucTheoViec('',0,8),mucTheoViec('Kỳ thu',1,2),mucTheoViec('Vận hành',3,7,6),mucTheoViec('Hồ sơ',4,5)] : vaiTro === 'CHU' && !coThanhDuoi ? [mucTheoViec('',0,7),mucTheoViec('Tài chính',1,6),mucTheoViec('Vận hành',2,5),mucTheoViec('Hồ sơ',3,4)] : cauHinh.nhom.map((nhom) => ({ label: nhom.nhan, items: nhom.muc.map(taoMuc) }))
+  const nhomDieuHuong: NavGroup[] = cauHinh.nhom.map((nhom) => ({ label: nhom.nhan, items: nhom.muc.map(taoMuc) }))
   // Đáy điện thoại của Chủ: chỉ vài mục + "Thêm" mở ngăn nav đầy đủ.
   const nhomThanhDuoi: NavGroup[] = nhomDieuHuong.map((n) => ({ ...n, items: cauHinh.thanhDuoi ? n.items.filter((i) => cauHinh.thanhDuoi!.includes(i.href ?? '')) : n.items }))
   const chanSidebar = cauHinh.chanSidebar.map(taoMuc)
@@ -424,7 +429,10 @@ function KhungUngDung({ nguoiDung, token, viTri, ketQuaTuyen, laManHinhHep, laMa
   useEffect(() => { document.title = tieuDeTab ? `${tieuDeTab} — Lumor` : 'Lumor' }, [tieuDeTab])
 
   const nguoi = { initials: layChuCaiDau(nguoiDung.hoTen), name: nguoiDung.hoTen, role: nguoiDung.tenVaiTro }
-  const oChonToa = quanLy ? <ChonToa collapsed={laManHinhThuGon && !coNgan} /> : undefined
+  const oChonToa = quanLy ? <ChonToa vaiTro={vaiTro} collapsed={laManHinhThuGon && !coNgan}
+    onChon={khoa === 'ho-so-toa' ? (id) => {
+      if (id !== Number(trangProps.thamSo.id)) dieuHuongToi(id === null ? '/toa-nha' : `/toa-nha/${id}`)
+    } : undefined} /> : undefined
   const kieuNav = coThanhDuoi ? 'bar' : coNgan ? 'drawer' : 'side'
 
   return (
@@ -492,11 +500,13 @@ function ManTheoKhoa({ khoa, capNhatChuaDoc, ...p }: TrangProps & { khoa: KhoaTr
     case 'tong-quan': return <ChuDashboard token={token} mobile={mobile} />
     case 'chu-ky': return <ChuKyThang {...p} />
     case 'thu-tien': return <ThuTien token={token} mobile={mobile} vaiTro={vaiTro} />
+    case 'don-thanh-toan': return <DonThanhToan token={token} mobile={mobile} />
     case 'hoa-don': return <ManHoaDon {...p} />
     case 'toa-nha': return <DanhMucToaNha token={token} vaiTro={vaiTro} mobile={mobile} />
     case 'ho-so-toa': return <HoSoToa360 {...p} />
-    case 'phong': return <DanhMucPhong key={p.thamSo.id ?? 'danh-sach'} token={token} mobile={mobile}
-      toaThemPhong={p.thamSo.id === undefined ? undefined : /^[1-9]\d*$/.test(p.thamSo.id) ? Number(p.thamSo.id) : NaN} />
+    case 'phong': return <DanhMucPhong key={`${token}|${p.thamSo.toaNhaId ?? ''}`} token={token} mobile={mobile} dieuHuong={p.dieuHuong}
+      toaCoDinhId={p.thamSo.toaNhaId === undefined ? undefined : /^[1-9]\d*$/.test(p.thamSo.toaNhaId) ? Number(p.thamSo.toaNhaId) : NaN}
+      focusForm={p.thamSo.toaNhaId !== undefined} />
     case 'ho-so-phong': return <HoSoPhong360 {...p} />
     case 'nguoi-thue': return <HoSoNguoiThue token={token} vaiTro={vaiTro} />
     case 'ho-so-nguoi-thue': return <HoSoNguoiThue360 {...p} />

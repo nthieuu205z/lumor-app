@@ -13,9 +13,10 @@ export type ToaDangChon = {
   dangTai: boolean
   loi: string | null
   chon: (id: number | null) => void
+  dongBoToaDaXacThuc: (toa: ThongTinToaNha) => void
 }
 
-const MAC_DINH: ToaDangChon = { toaNhaId: null, danhSach: [], coDinh: true, dangTai: false, loi: null, chon: () => undefined }
+const MAC_DINH: ToaDangChon = { toaNhaId: null, danhSach: [], coDinh: true, dangTai: false, loi: null, chon: () => undefined, dongBoToaDaXacThuc: () => undefined }
 const Ctx = createContext<ToaDangChon>(MAC_DINH)
 
 /** true khi component nằm ngoài `ToaDangChonProvider` (vd test màn riêng lẻ): `useBuildings` quay về tự tải danh sách toà. */
@@ -96,7 +97,16 @@ export function ToaDangChonProvider({ token, vaiTro, search, children, taiToa = 
     setToaNhaId(id); ghiLuu(id)
   }, [coDinh, danhSach])
 
-  const giaTri = useMemo<ToaDangChon>(() => ({ toaNhaId, danhSach, coDinh, dangTai, loi, chon }), [toaNhaId, danhSach, coDinh, dangTai, loi, chon])
+  const dongBoToaDaXacThuc = useCallback((toa: ThongTinToaNha) => {
+    if (!canToa || !token) return
+    setDanhSach((ds) => ds.some((t) => t.id === toa.id)
+      ? ds.map((t) => t.id === toa.id ? toa : t)
+      : [...ds, toa])
+    setToaNhaId(toa.id)
+    ghiLuu(toa.id)
+  }, [canToa, token])
+
+  const giaTri = useMemo<ToaDangChon>(() => ({ toaNhaId, danhSach, coDinh, dangTai, loi, chon, dongBoToaDaXacThuc }), [toaNhaId, danhSach, coDinh, dangTai, loi, chon, dongBoToaDaXacThuc])
   return <Ctx.Provider value={giaTri}>{children}</Ctx.Provider>
 }
 

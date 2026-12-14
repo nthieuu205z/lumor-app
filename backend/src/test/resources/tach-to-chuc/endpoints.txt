@@ -56,6 +56,7 @@ GET /api/thanh-toan/{thanhToanId}/bien-lai-pdf
 GET /api/tho/chung-tu/{id}
 GET /api/tho/cong-viec
 GET /api/tho/cong-viec/{id}
+GET /api/tho/loi-moi-sua-chua
 GET /api/tho/tong-quan
 GET /api/tho/viec-cua-toi
 GET /api/thong-bao
@@ -94,6 +95,7 @@ MIEN POST /api/auth/login
 MIEN POST /api/auth/quen-mat-khau
 MIEN POST /api/auth/xac-thuc-email
 MIEN POST /api/auth/xac-thuc-email/xem
+POST /api/bao-cao/can-thu/xuat-excel
 POST /api/canh-bao-tieu-thu/{id}/trang-thai
 POST /api/cong-to-dung-chung/ghi-chi-so
 POST /api/dich-vu/{dichVuId}/bac-thang
@@ -125,6 +127,7 @@ POST /api/tho/cong-viec/{id}/bao-gia
 POST /api/tho/cong-viec/{id}/bao-gia/{baoGiaId}/gui-duyet
 POST /api/tho/cong-viec/{id}/bao-xong
 POST /api/tho/cong-viec/{id}/khao-sat
+POST /api/tho/cong-viec/{id}/phan-hoi-loi-moi
 POST /api/thong-bao/chung
 POST /api/thong-bao/chung/xem-truoc
 POST /api/thong-bao/{thongBaoThamChieu}/da-doc
@@ -211,6 +214,8 @@ PUT /api/payos/cau-hinh
 DELETE /api/payos/cau-hinh
 POST /api/payos/cau-hinh/kiem-tra
 GET /api/payos/yeu-cau/{id}
+GET /api/payos/don-thanh-toan
+GET /api/payos/don-thanh-toan/{orderCode}
 POST /api/cong/hoa-don/{hoaDonId}/payos
 POST /api/toa-nha/{toaNhaId}/ky-thanh-toan/{kyId}/hoa-don/{hoaDonId}/payos
 POST /api/cong/payos/gop

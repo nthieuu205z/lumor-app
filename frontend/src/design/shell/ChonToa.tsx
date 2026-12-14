@@ -6,7 +6,7 @@ import { tenToaDangChon, useToaDangChon } from '../../toaDangChon'
  * Ô chọn toà ở đầu sidebar. Chủ (nhiều toà): nút mở danh sách "Tất cả N toà" + từng toà.
  * Quản lý (một toà được phân công): ô tĩnh, không bấm.
  */
-export function ChonToa({ collapsed = false }: { collapsed?: boolean }) {
+export function ChonToa({ collapsed = false, vaiTro, onChon }: { collapsed?: boolean; vaiTro: string; onChon?: (id: number | null) => void }) {
   const toa = useToaDangChon()
   const [mo, setMo] = useState(false)
   const [chi, setChi] = useState(0)
@@ -27,12 +27,16 @@ export function ChonToa({ collapsed = false }: { collapsed?: boolean }) {
     return () => document.removeEventListener('mousedown', dongKhiBamNgoai)
   }, [mo])
 
+  useEffect(() => {
+    if (mo) danhSachRef.current?.children[chi]?.scrollIntoView?.({ block: 'nearest' })
+  }, [mo, chi])
+
   if (toa.coDinh) {
     const ten = toa.danhSach.length > 0 ? toa.danhSach[0].ten : toa.dangTai ? 'Đang tải…' : 'Chưa có toà'
     return (
       <div className="sb-toa static" title={collapsed ? ten : undefined}>
         <Icon name="building" />
-        <span className="grow"><span className="t1">{ten}</span><span className="t2">được phân công</span></span>
+        <span className="grow"><span className="t1">{ten}</span><span className="t2">{vaiTro === 'CHU' ? 'Chủ nhà' : 'được phân công'}</span></span>
       </div>
     )
   }
@@ -49,11 +53,13 @@ export function ChonToa({ collapsed = false }: { collapsed?: boolean }) {
     nutRef.current?.focus()
   }
   function chonMuc(i: number) {
-    toa.chon(luaChon[i].id)
+    const id = luaChon[i].id
+    toa.chon(id)
     dong()
+    onChon?.(id)
   }
   function phimTrongDanhSach(event: KeyboardEvent<HTMLUListElement>) {
-    if (event.key === 'Escape') { event.preventDefault(); dong() } else if (event.key === 'ArrowDown') { event.preventDefault(); setChi((i) => Math.min(luaChon.length - 1, i + 1)) } else if (event.key === 'ArrowUp') { event.preventDefault(); setChi((i) => Math.max(0, i - 1)) } else if (event.key === 'Home') { event.preventDefault(); setChi(0) } else if (event.key === 'End') { event.preventDefault(); setChi(luaChon.length - 1) } else if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); chonMuc(chi) } else if (event.key === 'Tab') setMo(false)
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); dong() } else if (event.key === 'ArrowDown') { event.preventDefault(); setChi((i) => Math.min(luaChon.length - 1, i + 1)) } else if (event.key === 'ArrowUp') { event.preventDefault(); setChi((i) => Math.max(0, i - 1)) } else if (event.key === 'Home') { event.preventDefault(); setChi(0) } else if (event.key === 'End') { event.preventDefault(); setChi(luaChon.length - 1) } else if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); chonMuc(chi) } else if (event.key === 'Tab') setMo(false)
   }
 
   return (

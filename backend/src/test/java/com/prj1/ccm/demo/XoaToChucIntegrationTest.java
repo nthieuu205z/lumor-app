@@ -196,10 +196,15 @@ class XoaToChucIntegrationTest {
                 toChuc, ("b" + ma + "0".repeat(64)).substring(0, 64), ("w" + ma + "0".repeat(43)).substring(0, 43), ql);
         long yeuCauPayos = jdbc.queryForObject("INSERT INTO YEU_CAU_THANH_TOAN_PAYOS(order_code, to_chuc_id, hoa_don_id, so_tien, payment_link_id, chuoi_emv, checkout_url, het_han_luc, nguoi_tao_id) VALUES (nextval('seq_payos_order_code'), ?, ?, 1000, 'pl', 'emv', 'https://x', now() + interval '1 hour', ?) RETURNING id", Long.class, toChuc, hoaDon, ql);
         long thanhToanId = jdbc.queryForObject("SELECT id FROM THANH_TOAN WHERE hoa_don_id = ? LIMIT 1", Long.class, hoaDon);
-        jdbc.update("INSERT INTO PAYOS_GIAO_DICH(to_chuc_id, ma_giao_dich, yeu_cau_id, nguon, ket_qua, thanh_toan_id, du_lieu) VALUES (?, ?, ?, 'WEBHOOK', 'DA_GHI', ?, '{}'::jsonb)", toChuc, "gd-" + ma, yeuCauPayos, thanhToanId);
+
         // payOS cọc (V73): yêu cầu gắn hợp đồng + giao dịch webhook của nó
         long yeuCauCoc = jdbc.queryForObject("INSERT INTO YEU_CAU_THANH_TOAN_PAYOS(order_code, to_chuc_id, hop_dong_id, so_tien, payment_link_id, chuoi_emv, checkout_url, het_han_luc, nguoi_tao_id) VALUES (nextval('seq_payos_order_code'), ?, ?, 1000, 'pl', 'emv', 'https://x', now() + interval '1 hour', ?) RETURNING id", Long.class, toChuc, hd, ql);
         jdbc.update("INSERT INTO PAYOS_GIAO_DICH(to_chuc_id, ma_giao_dich, yeu_cau_id, nguon, ket_qua, du_lieu) VALUES (?, ?, ?, 'WEBHOOK', 'DA_GHI', '{}'::jsonb)", toChuc, "gdc-" + ma, yeuCauCoc);
+
+        long giaoDichPayos = jdbc.queryForObject("INSERT INTO PAYOS_GIAO_DICH(to_chuc_id, ma_giao_dich, yeu_cau_id, nguon, ket_qua, thanh_toan_id, du_lieu) VALUES (?, ?, ?, 'WEBHOOK', 'DA_GHI', ?, '{}'::jsonb) RETURNING id", Long.class, toChuc, "gd-" + ma, yeuCauPayos, thanhToanId);
+        jdbc.update("INSERT INTO YEU_CAU_PAYOS_CHI_TIET(yeu_cau_id, giao_dich_id, hoa_don_id, to_chuc_id, so_tien_yeu_cau, so_tien_da_ghi, thanh_toan_id, trang_thai) VALUES (?, ?, ?, ?, 1000, 1000, ?, 'DA_GHI')",
+                yeuCauPayos, giaoDichPayos, hoaDon, toChuc, thanhToanId);
+
         jdbc.update("INSERT INTO DONG_HO_TO_CHUC(to_chuc_id, so_ngay_lech) VALUES (?, 5)", toChuc);
         jdbc.update("INSERT INTO NHAT_KY_THAO_TAC(to_chuc_id, nguoi_dung_id, toa_nha_id, phong_id, dich_vu_id, hanh_dong, doi_tuong) VALUES (?, ?, ?, ?, ?, 'TEST', 'PHONG')",
                 toChuc, ql, toa, phong, dv);

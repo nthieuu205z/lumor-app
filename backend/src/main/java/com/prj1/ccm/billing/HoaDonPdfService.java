@@ -114,6 +114,7 @@ public class HoaDonPdfService {
     private void vietBienLai(Document document, BienLaiPdfDuLieu bienLai) throws DocumentException, IOException {
         boolean laDoiUng = "DOI_UNG".equals(bienLai.loai());
         document.add(tieuDe(laDoiUng ? "BIÊN LAI ĐIỀU CHỈNH" : "BIÊN LAI THANH TOÁN"));
+        if (bienLai.giaLap()) document.add(doanDam("GIẢ LẬP — Không có chuyển tiền thật. Chỉ dùng trong hộp cát."));
         document.add(doan("Mã biên lai: " + bienLai.maBienLai()));
         document.add(doan("Hóa đơn: " + bienLai.maHoaDon()));
         document.add(doanDam("Số tiền: " + dinhDang.tien(bienLai.soTien())));
@@ -122,7 +123,7 @@ public class HoaDonPdfService {
             document.add(doan("Ngày thu: " + dinhDang.ngay(bienLai.thoiDiemTao().toLocalDate())));
             document.add(doanDam("Lý do điều chỉnh: " + bienLai.lyDo()));
         } else {
-            document.add(doan("Hình thức: " + tenHinhThuc(bienLai.hinhThuc())));
+            document.add(doan("Hình thức: " + (bienLai.giaLap() ? "Xác nhận giả lập" : tenHinhThuc(bienLai.hinhThuc()))));
             document.add(doan("Ngày thu: " + dinhDang.ngay(bienLai.ngayThu())));
         }
         document.add(doan("Người thu: " + (bienLai.nguoiThu() == null ? "Không lưu" : bienLai.nguoiThu())));

@@ -28,11 +28,15 @@ public class DemoGuard implements ApplicationRunner {
         if (!env.getProperty("lumor.demo.bat", Boolean.class, false)) {
             return;
         }
+        kiemTraMoiTruong(env, jdbc);
+    }
+
+    public static void kiemTraMoiTruong(Environment env, JdbcTemplate jdbc) {
         if (env.acceptsProfiles(Profiles.of("prod", "production"))) {
             throw new IllegalStateException("Không được bật lumor.demo.bat trong profile prod/production.");
         }
         Long soToChucThat = jdbc.queryForObject(
-                "SELECT count(*) FROM TO_CHUC WHERE ma <> 'demo' AND ma !~ '^hop-cat-[1-9]$'",
+                "SELECT count(*) FROM TO_CHUC WHERE ma <> 'demo' AND ma !~ '" + HopCatService.MAU_MA_HOP_CAT + "'",
                 Long.class
         );
         if (soToChucThat != null && soToChucThat > 0) {
