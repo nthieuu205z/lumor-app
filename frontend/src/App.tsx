@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+import { flushSync } from 'react-dom'
 import {
   ApiError,
   SU_KIEN_TO_CHUC_BI_KHOA,
@@ -139,6 +140,7 @@ function App() {
   const phienBanTaiThongBao = useRef(0)
   const [viTri, setViTri] = useState(() => layViTri())
   const duongDanHienTai = viTri.duongDan
+  const duongDanDaDongBo = useRef(duongDanHienTai)
   const [laManHinhHep, setLaManHinhHep] = useState(() => kiemTraManHinhHep())
   const [laManHinhThuGon, setLaManHinhThuGon] = useState(() => kiemTraManHinhThuGon())
 
@@ -218,8 +220,18 @@ function App() {
       return undefined
     }
 
-    function dongBoDuongDan() {
-      setViTri(layViTri())
+    function dongBoDuongDan(event: PopStateEvent) {
+      const noiBo = !event.isTrusted && event.state?.noiBo === true
+      const quaBanPhim = !event.isTrusted && (noiBo ? event.state?.quaBanPhim === true : dangFocusBangBanPhim())
+      const dongBo = () => {
+        const viTriMoi = layViTri(quaBanPhim)
+        duongDanDaDongBo.current = viTriMoi.duongDan
+        setViTri(viTriMoi)
+      }
+      if (noiBo) return dongBo()
+      // URL đã đổi ngoài hàng chờ; không đẩy lại những mục lịch sử đang chờ chụp.
+      hangChoChuyenTrang.length = 0
+      chuyenTrang(window.location.pathname, dongBo, quaBanPhim, duongDanDaDongBo.current)
     }
 
     window.addEventListener('popstate', dongBoDuongDan)
@@ -337,8 +349,16 @@ function App() {
 
   if (!ketQuaTuyen || ketQuaTuyen.loai === 'chuyen') return null
 
+  let searchToa = viTri.search
+  if (ketQuaTuyen.loai === 'trang' && ketQuaTuyen.khoa === 'ho-so-toa') searchToa = ''
+  if (ketQuaTuyen.loai === 'trang' && ketQuaTuyen.khoa === 'nguoi-thue') {
+    // Back/Forward giữa nhóm không phải là điều hướng lại tới tòa trong link cũ.
+    const thamSo = new URLSearchParams(searchToa)
+    thamSo.delete('nhom')
+    searchToa = thamSo.toString()
+  }
   return (
-    <ToaDangChonProvider token={token} vaiTro={nguoiDung.vaiTro} search={ketQuaTuyen.loai === 'trang' && ketQuaTuyen.khoa === 'ho-so-toa' ? '' : viTri.search}>
+    <ToaDangChonProvider token={token} vaiTro={nguoiDung.vaiTro} search={searchToa}>
       <KhungUngDung
         nguoiDung={nguoiDung}
         token={token}
@@ -360,7 +380,7 @@ export default App
 type KhungProps = {
   nguoiDung: ThongTinNguoiDung
   token: string | null
-  viTri: { duongDan: string; search: string }
+  viTri: ReturnType<typeof layViTri>
   ketQuaTuyen: Exclude<KetQuaTuyen, { loai: 'chuyen' }>
   laManHinhHep: boolean
   laManHinhThuGon: boolean
@@ -398,6 +418,19 @@ function KhungUngDung({ nguoiDung, token, viTri, ketQuaTuyen, laManHinhHep, laMa
   const toa = useToaDangChon()
   const vaiTro = nguoiDung.vaiTro as VaiTro
   const duongDan = viTri.duongDan
+  const manTrang = useRef<HTMLDivElement>(null)
+  const trangTruoc = useRef(duongDan)
+  const quaBanPhim = viTri.quaBanPhim
+  useLayoutEffect(() => {
+    if (trangTruoc.current === duongDan) return
+    trangTruoc.current = duongDan
+    if (typeof document.startViewTransition === 'function' || quaBanPhim || giamChuyenDong()) return
+    const hieuUng = manTrang.current?.animate?.(
+      [{ opacity: 0.72, transform: 'translateY(8px)' }, { opacity: 1, transform: 'translateY(0)' }],
+      { duration: 240, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+    )
+    return () => hieuUng?.cancel()
+  }, [duongDan, quaBanPhim])
   const soDem = useSoDemDieuHuong(token, vaiTro, toa.toaNhaId, duongDan)
   const cauHinh = layCauHinhDieuHuong(vaiTro)
   const coThanhDuoi = laManHinhHep && cauHinh.bottomNav
@@ -481,11 +514,13 @@ function KhungUngDung({ nguoiDung, token, viTri, ketQuaTuyen, laManHinhHep, laMa
             </div>
           ) : null}
           <TabTrang thanhDuoi={coThanhDuoi} vaiTro={vaiTro} duongDan={duongDan} search={viTri.search} className="ma-no-print" />
-          {token && khoa ? (
-            <ManTheoKhoa khoa={khoa} {...trangProps} capNhatChuaDoc={capNhatChuaDoc} />
-          ) : ketQuaTuyen.loai === 'khong-co-quyen' ? (
-            <TrangKhongCoQuyen vaiTro={vaiTro} vaiTroSoHuu={ketQuaTuyen.vaiTroSoHuu} duongDan={duongDan} dieuHuong={dieuHuongToi} />
-          ) : null}
+          <div className="ma-man-trang" ref={manTrang}>
+            {token && khoa ? (
+              <ManTheoKhoa khoa={khoa} {...trangProps} capNhatChuaDoc={capNhatChuaDoc} />
+            ) : ketQuaTuyen.loai === 'khong-co-quyen' ? (
+              <TrangKhongCoQuyen vaiTro={vaiTro} vaiTroSoHuu={ketQuaTuyen.vaiTroSoHuu} duongDan={duongDan} dieuHuong={dieuHuongToi} />
+            ) : null}
+          </div>
         </section>
       </div>
       <TimNhanh {...trangProps} mo={dangMoTim} datMo={setDangMoTim} />
@@ -547,9 +582,9 @@ function ManHoaDon({ token, vaiTro, mobile }: TrangProps) {
   return <HoaDon token={token} {...dinhDanh} vaiTro={vaiTro} mobile={mobile} cheDoNguoiThue={vaiTro === 'NGUOI_THUE'} cheDoCongNo={laDrillDownCongNo} />
 }
 
-function layViTri() {
-  if (typeof window === 'undefined') return { duongDan: '/', search: '' }
-  return { duongDan: window.location.pathname || '/', search: window.location.search }
+function layViTri(quaBanPhim = false) {
+  if (typeof window === 'undefined') return { duongDan: '/', search: '', quaBanPhim }
+  return { duongDan: window.location.pathname || '/', search: window.location.search, quaBanPhim }
 }
 
 export function layDinhDanhHoaDonTuUrl(url: string | URL) {
@@ -574,13 +609,58 @@ function soNguyenDuong(value: string | null) {
   return Number.isSafeInteger(parsed) ? parsed : undefined
 }
 
-function dieuHuongToi(duongDan: string) {
+function giamChuyenDong() {
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+}
+
+function dangFocusBangBanPhim() {
+  return document.activeElement?.matches(':focus-visible') === true
+}
+
+const hangChoChuyenTrang: Array<{ duongDan: string; capNhat: () => void }> = []
+let soChuyenCanh = 0
+let chuyenCanhDangChay: ViewTransition | undefined
+
+function chuyenTrang(duongDan: string, capNhat: () => void, quaBanPhim: boolean, duongDanTruoc = window.location.pathname) {
+  const doiTrang = duongDan !== (hangChoChuyenTrang.at(-1)?.duongDan ?? duongDanTruoc)
+  const boChuyenCanh = quaBanPhim || giamChuyenDong()
+  if (!doiTrang || boChuyenCanh || typeof document.startViewTransition !== 'function' || !document.querySelector('.ma-man-trang')) {
+    if (boChuyenCanh || hangChoChuyenTrang.length) chuyenCanhDangChay?.skipTransition()
+    for (const muc of hangChoChuyenTrang.splice(0)) muc.capNhat()
+    capNhat()
+    return
+  }
+
+  const muc = { duongDan, capNhat }
+  hangChoChuyenTrang.push(muc)
+  const html = document.documentElement
+  html.dataset.chuyenTrang = '1'
+  soChuyenCanh++
+  const chuyenCanh = document.startViewTransition(() => {
+    // Không đợi rAF vì trình duyệt tạm dừng vẽ lúc chụp; flushSync đã commit DOM.
+    flushSync(() => {
+      // Lượt bị ngắt vẫn có thể gọi callback muộn, nên áp cập nhật theo thứ tự bấm.
+      for (const trang of hangChoChuyenTrang.splice(0, hangChoChuyenTrang.indexOf(muc) + 1)) trang.capNhat()
+    })
+  })
+  chuyenCanhDangChay = chuyenCanh
+  void chuyenCanh.ready.catch(() => {})
+  void chuyenCanh.finished.finally(() => {
+    if (chuyenCanhDangChay === chuyenCanh) chuyenCanhDangChay = undefined
+    if (--soChuyenCanh === 0) delete html.dataset.chuyenTrang
+  }).catch(console.error)
+}
+
+function dieuHuongToi(duongDan: string, quaBanPhim?: boolean) {
   if (typeof window === 'undefined') {
     return
   }
 
-  window.history.pushState({}, '', duongDan)
-  window.dispatchEvent(new PopStateEvent('popstate'))
+  const bangBanPhim = quaBanPhim ?? dangFocusBangBanPhim()
+  chuyenTrang(new URL(duongDan, window.location.href).pathname, () => {
+    window.history.pushState({}, '', duongDan)
+    window.dispatchEvent(new PopStateEvent('popstate', { state: { noiBo: true, quaBanPhim: bangBanPhim } }))
+  }, bangBanPhim)
 }
 
 function thayTheDuongDan(duongDan: string) {
@@ -589,7 +669,7 @@ function thayTheDuongDan(duongDan: string) {
   }
 
   window.history.replaceState({}, '', duongDan)
-  window.dispatchEvent(new PopStateEvent('popstate'))
+  window.dispatchEvent(new PopStateEvent('popstate', { state: { noiBo: true } }))
 }
 
 // Chặn click vào <a href> nội bộ (cùng origin, không target/download, không phím bổ trợ) để điều hướng SPA.
@@ -607,7 +687,7 @@ function chanLienKetNoiBo(event: MouseEvent<HTMLElement>) {
   if (url.pathname === '/tong-quan' && !url.search && nhomTabCua('CHU', window.location.pathname) === 'bao-cao') {
     url.search = thamSoKy(docKy())
   }
-  dieuHuongToi(url.pathname + url.search + url.hash)
+  dieuHuongToi(url.pathname + url.search + url.hash, event.detail === 0 && lienKet.matches(':focus-visible'))
 }
 
 function kiemTraManHinhHep() {

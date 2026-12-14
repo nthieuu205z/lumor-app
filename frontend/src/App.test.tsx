@@ -111,6 +111,119 @@ describe('App role navigation', () => {
     },
   )
 
+  describe('chuyển cảnh khi điều hướng', () => {
+    type CapNhat = () => void | Promise<void>
+    let startViewTransition: ReturnType<typeof vi.fn<(cb: CapNhat) => ReturnType<typeof taoChuyenCanh>>>
+    let animate: ReturnType<typeof vi.fn>
+    const html = document.documentElement
+    const lienKet = (href: string) => mountedApp!.container.querySelector<HTMLAnchorElement>(`nav a[href="${href}"]`)!
+    const bamChuot = (href: string) => lienKet(href).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }))
+    const taoChuyenCanh = (p: Promise<void>, finished = p) => ({ ready: p, finished, updateCallbackDone: p, skipTransition() {} })
+    const choXong = async () => {
+      await act(async () => { await startViewTransition.mock.results.at(-1)?.value.finished })
+    }
+
+    beforeEach(async () => {
+      mountedApp = await mountAppAndLogin(MENU_BY_ROLE[2].nguoiDung, '/hom-nay')
+      startViewTransition = vi.fn((cb: CapNhat) => taoChuyenCanh(Promise.resolve(cb())))
+      animate = vi.fn(() => ({ cancel: vi.fn() }))
+      Object.defineProperty(document, 'startViewTransition', { configurable: true, writable: true, value: startViewTransition })
+      Object.defineProperty(Element.prototype, 'animate', { configurable: true, value: animate })
+      vi.stubGlobal('matchMedia', () => ({ matches: false }))
+    })
+
+    afterEach(() => {
+      Reflect.deleteProperty(document, 'startViewTransition')
+      Reflect.deleteProperty(Element.prototype, 'animate')
+      delete html.dataset.chuyenTrang
+      vi.unstubAllGlobals()
+    })
+
+    it('chỉ chuyển cảnh khi đổi trang, không chạy lại khi đổi bộ lọc trên cùng trang', async () => {
+      const nav = mountedApp!.container.querySelector('nav')
+      expect(animate).not.toHaveBeenCalled()
+      await act(async () => {
+        bamChuot('/phong')
+        expect(startViewTransition).toHaveBeenCalledTimes(1)
+        expect(html.dataset.chuyenTrang).toBe('1')
+        expect(mountedApp!.container.querySelector('main')?.dataset.url).toBe('/phong')
+      })
+      expect(window.location.pathname).toBe('/phong')
+      expect(mountedApp!.container.querySelector('nav')).toBe(nav)
+      expect(animate).not.toHaveBeenCalled()
+      await choXong()
+      expect(html.dataset.chuyenTrang).toBeUndefined()
+
+      await act(async () => {
+        window.history.pushState({}, '', '/phong?toaNhaId=2')
+        window.dispatchEvent(new PopStateEvent('popstate'))
+      })
+      expect(startViewTransition).toHaveBeenCalledTimes(1)
+      expect(animate).not.toHaveBeenCalled()
+    })
+
+    it('không chuyển cảnh khi Enter trên liên kết đang focus-visible', async () => {
+      const link = lienKet('/phong')
+      link.focus()
+      // jsdom không mô phỏng focus-visible và click do Enter như trình duyệt thật.
+      const matches = link.matches.bind(link)
+      vi.spyOn(link, 'matches').mockImplementation((selector) => selector === ':focus-visible' || matches(selector))
+      await act(async () => link.click())
+      expect(window.location.pathname).toBe('/phong')
+      expect(startViewTransition).not.toHaveBeenCalled()
+      expect(animate).not.toHaveBeenCalled()
+    })
+
+    it('không chuyển cảnh khi bật giảm chuyển động', async () => {
+      vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)' }))
+      await act(async () => { bamChuot('/phong') })
+      expect(window.location.pathname).toBe('/phong')
+      expect(startViewTransition).not.toHaveBeenCalled()
+      expect(animate).not.toHaveBeenCalled()
+    })
+
+    it('dùng WAAPI khi trình duyệt không có View Transitions', async () => {
+      const cancel = vi.fn()
+      animate.mockReturnValue({ cancel })
+      Reflect.deleteProperty(document, 'startViewTransition')
+      await act(async () => { bamChuot('/phong') })
+      expect(animate).toHaveBeenCalledExactlyOnceWith(
+        [{ opacity: 0.72, transform: 'translateY(8px)' }, { opacity: 1, transform: 'translateY(0)' }],
+        { duration: 240, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+      )
+      expect(html.dataset.chuyenTrang).toBeUndefined()
+      await act(async () => { bamChuot('/hom-nay') })
+      expect(cancel).toHaveBeenCalledTimes(1)
+      expect(animate).toHaveBeenCalledTimes(2)
+    })
+
+    it('giữ tên chuyển cảnh khi bấm nhanh và đến đúng trang dù cập nhật còn chờ', async () => {
+      const capNhat: CapNhat[] = []
+      const ketThuc: Array<() => void> = []
+      startViewTransition.mockImplementation((cb) => {
+        capNhat.push(cb)
+        return taoChuyenCanh(Promise.resolve(), new Promise((resolve) => ketThuc.push(resolve)))
+      })
+      await act(async () => {
+        bamChuot('/phong')
+        bamChuot('/hom-nay')
+        expect(startViewTransition).toHaveBeenCalledTimes(2)
+        expect(html.dataset.chuyenTrang).toBe('1')
+        expect(window.location.pathname).toBe('/hom-nay')
+        await capNhat[0]()
+        ketThuc[0]()
+      })
+      expect(html.dataset.chuyenTrang).toBe('1')
+      await act(async () => {
+        await capNhat[1]()
+        ketThuc[1]()
+      })
+      expect(window.location.pathname).toBe('/hom-nay')
+      expect(html.dataset.chuyenTrang).toBeUndefined()
+      expect(animate).not.toHaveBeenCalled()
+    })
+  })
+
   it('giữ lựa chọn giao diện tối khi dựng lại khung và trở về sáng bằng cùng nút', async () => {
     const html = document.documentElement
     const nut = () => mountedApp!.container.querySelector<HTMLButtonElement>('button[aria-label="Giao diện tối"]')!
@@ -561,6 +674,32 @@ describe('App role navigation', () => {
     expect(nhanToa()).toBe('Toà đang xem: Toà B')
   })
 
+  it('Back/Forward đổi nhóm Người thuê mà không áp lại mã tòa cũ trong URL', async () => {
+    const { nguoiDung } = MENU_BY_ROLE[1]
+    const base = buildFetchMock(nguoiDung)
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => String(input) === '/api/nguoi-thue?q='
+      ? new Response('[]', { headers: { 'Content-Type': 'application/json' } })
+      : base(input, init))
+    mountedApp = await mountAppAndLogin(nguoiDung, '/nguoi-thue?toaNhaId=1', fetchMock)
+    const { container } = mountedApp
+    const toa = () => container.querySelector<HTMLButtonElement>('button.sb-toa')!
+    const nhom = () => container.querySelectorAll<HTMLButtonElement>('.nt-nhom button')[1]
+    await vi.waitFor(() => expect(toa().getAttribute('aria-label')).toBe('Toà đang xem: Toà A'))
+    await act(async () => toa().click())
+    await act(async () => container.querySelector<HTMLElement>('#ma-toa-2')!.click())
+    await vi.waitFor(() => expect(nhom().disabled).toBe(false))
+    await act(async () => nhom().click())
+    const urlNhom = window.location.href
+    for (const url of ['/nguoi-thue?toaNhaId=1', urlNhom]) {
+      await act(async () => {
+        window.history.replaceState({}, '', url)
+        window.dispatchEvent(new PopStateEvent('popstate'))
+      })
+      expect(toa().getAttribute('aria-label')).toBe('Toà đang xem: Toà B')
+    }
+    expect(nhom().getAttribute('aria-pressed')).toBe('true')
+  })
+
   it('FR-BLD-02 lets the manager filter rooms by floor, create a room without client status, preview a batch, and confirm it later', async () => {
     const quanLy = MENU_BY_ROLE[2]
     const fetchMock = buildFetchMock(quanLy.nguoiDung)
@@ -594,7 +733,7 @@ describe('App role navigation', () => {
       setInputValue(roomForm!.querySelector('input[name="tang"]') as HTMLInputElement, '3')
       setInputValue(roomForm!.querySelector('input[name="dienTich"]') as HTMLInputElement, '22.50')
       setInputValue(roomForm!.querySelector('input[name="sucChua"]') as HTMLInputElement, '4')
-      setInputValue(roomForm!.querySelector('input[name="giaThueMacDinh"]') as HTMLInputElement, '3500000.00')
+      setInputValue(roomForm!.querySelector('input[name="giaThueMacDinh"]') as HTMLInputElement, '3.500.000,00')
       setInputValue(roomForm!.querySelector('input[name="loaiPhong"]') as HTMLInputElement, 'Studio')
       roomForm!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     })
@@ -636,7 +775,7 @@ describe('App role navigation', () => {
       setInputValue(previewForm.querySelector('input[name="tang"]') as HTMLInputElement, '2')
       setInputValue(previewForm.querySelector('input[name="dienTich"]') as HTMLInputElement, '20.00')
       setInputValue(previewForm.querySelector('input[name="sucChua"]') as HTMLInputElement, '3')
-      setInputValue(previewForm.querySelector('input[name="giaThueMacDinh"]') as HTMLInputElement, '3200000.00')
+      setInputValue(previewForm.querySelector('input[name="giaThueMacDinh"]') as HTMLInputElement, '3.200.000,00')
       setInputValue(previewForm.querySelector('input[name="loaiPhong"]') as HTMLInputElement, 'Studio')
       previewForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     })
@@ -694,7 +833,7 @@ describe('App role navigation', () => {
       setInputValue(previewForm.querySelector('input[name="tang"]') as HTMLInputElement, String(previewPayload.tang))
       setInputValue(previewForm.querySelector('input[name="dienTich"]') as HTMLInputElement, previewPayload.dienTich)
       setInputValue(previewForm.querySelector('input[name="sucChua"]') as HTMLInputElement, String(previewPayload.sucChua))
-      setInputValue(previewForm.querySelector('input[name="giaThueMacDinh"]') as HTMLInputElement, previewPayload.giaThueMacDinh)
+      setInputValue(previewForm.querySelector('input[name="giaThueMacDinh"]') as HTMLInputElement, '4.500.000,00 đ')
       setInputValue(previewForm.querySelector('input[name="loaiPhong"]') as HTMLInputElement, previewPayload.loaiPhong)
       previewForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     })
@@ -709,7 +848,7 @@ describe('App role navigation', () => {
       setInputValue(previewForm.querySelector('input[name="tang"]') as HTMLInputElement, '5')
       setInputValue(previewForm.querySelector('input[name="dienTich"]') as HTMLInputElement, '99.99')
       setInputValue(previewForm.querySelector('input[name="sucChua"]') as HTMLInputElement, '9')
-      setInputValue(previewForm.querySelector('input[name="giaThueMacDinh"]') as HTMLInputElement, '9999999.99')
+      setInputValue(previewForm.querySelector('input[name="giaThueMacDinh"]') as HTMLInputElement, '9.999.999,99')
       setInputValue(previewForm.querySelector('input[name="loaiPhong"]') as HTMLInputElement, 'Loft')
       findButton(mountedApp!.container, 'Xác nhận tạo dãy phòng').click()
     })
@@ -751,7 +890,7 @@ describe('App role navigation', () => {
       setInputValue(roomForm.querySelector('input[name="tang"]') as HTMLInputElement, '2')
       setInputValue(roomForm.querySelector('input[name="dienTich"]') as HTMLInputElement, '20.00')
       setInputValue(roomForm.querySelector('input[name="sucChua"]') as HTMLInputElement, '3')
-      setInputValue(roomForm.querySelector('input[name="giaThueMacDinh"]') as HTMLInputElement, '3200000.00')
+      setInputValue(roomForm.querySelector('input[name="giaThueMacDinh"]') as HTMLInputElement, '3.200.000,00')
       setInputValue(roomForm.querySelector('input[name="loaiPhong"]') as HTMLInputElement, 'Studio')
       roomForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     })

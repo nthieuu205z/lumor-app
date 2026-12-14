@@ -1,3 +1,4 @@
+import { NhapTien, kiemTraNhapTien } from './design/forms/NhapTien'
 import { useState } from 'react'
 import type { ThongTinHoaDonChiTiet } from './api'
 import { Button } from './design/core/Button'
@@ -37,12 +38,12 @@ export default function InvoiceActions({ token, scope, hoaDon, vaiTro = 'QUAN_LY
       {!draft ? <Button variant="secondary" blocked={busy} blockedReason="Đang cập nhật hoá đơn." onClick={() => void run(() => downloadFinanceFile(token, `${invoiceUrl(scope)}/xuat-pdf`, `${hoaDon.maHoaDon}.pdf`), 'Đã tải PDF hoá đơn.')}>Tải PDF hoá đơn</Button> : null}
     </div>
     {draft ? <details><summary className="t-strong" style={{ cursor: 'pointer', minHeight: 44, display: 'flex', alignItems: 'center' }}>Thêm khoản phát sinh hoặc giảm trừ vào bản nháp</summary>
-      <form className="card-sunken" style={{ display: 'grid', gap: 12, marginTop: 10 }} onSubmit={(event) => { event.preventDefault(); if (validMoney(amount) && name.trim() && reason.trim()) void run(async () => {
+      <form className="card-sunken" style={{ display: 'grid', gap: 12, marginTop: 10 }} onSubmit={(event) => { event.preventDefault(); if (kiemTraNhapTien(event.currentTarget) && validMoney(amount) && name.trim() && reason.trim()) void run(async () => {
         await invoiceAction(token, scope, 'noi-dung', { tenKhoan: name, soTien: amount, loai: kind, lyDo: reason }); setName(''); setAmount(''); setReason('')
       }, 'Đã cập nhật khoản mục bản nháp.') }}>
         <label className="field"><span className="label">Tên khoản</span><Input aria-label="Tên khoản" value={name} onChange={(event) => setName(event.target.value)} required /></label>
         <label className="field"><span className="label">Loại khoản</span><Select value={kind} onChange={(event) => setKind(event.target.value as typeof kind)}><option value="PHAT_SINH">Phát sinh tăng</option><option value="GIAM_TRU">Giảm trừ</option></Select></label>
-        <label className="field"><span className="label">Số tiền (đồng, nhập giá trị dương)</span><Input aria-label="Số tiền khoản mục" value={amount} onChange={(event) => setAmount(event.target.value)} required inputMode="decimal" /></label>
+        <label className="field"><span className="label">Số tiền (đồng, nhập giá trị dương)</span><NhapTien aria-label="Số tiền khoản mục" decimal min={0.01} value={amount} onValueChange={setAmount} required /></label>
         <label className="field"><span className="label">Lý do</span><textarea className="input" aria-label="Lý do khoản mục" value={reason} onChange={(event) => setReason(event.target.value)} required style={AREA} /></label>
         <Button type="submit" blocked={busy || !name.trim() || !reason.trim() || !validMoney(amount)} blockedReason="Nhập đầy đủ tên khoản, số tiền và lý do.">Lưu khoản mục</Button>
       </form>

@@ -72,10 +72,18 @@ describe('QuanLyBaoGiaVaThanhToan', () => {
     expect(t).toContain(dinhDangTien(200000))
     expect(t).toContain(dinhDangTien(400000))
     await act(async () => button('Ghi nhận trả thợ')!.click())
-    expect(container.querySelector<HTMLInputElement>('input[type="number"]')!.value).toBe('400000')
-    // step=1000 + min=1 từng chặn số tròn nghìn như 50.030.000 (trình duyệt đòi 50.029.001)
-    expect(container.querySelector<HTMLInputElement>('input[type="number"]')!.step).toBe('1')
-    expect(button('Lưu giao dịch thanh toán')).toBeDefined()
+    const amount = container.querySelector<HTMLInputElement>('form input[inputmode=numeric]')!
+    expect(amount?.value).toBe('400.000')
+    const nhap = (value: string) => act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(amount, value); amount.dispatchEvent(new Event('input', { bubbles: true })) })
+    for (const value of ['400.001', '300.000,01', '0']) {
+      await nhap(value)
+      await act(async () => button('Lưu giao dịch thanh toán')!.click())
+      expect(calls.some(([, init]) => init?.method === 'POST')).toBe(false)
+    }
+    await nhap('300.000 đ')
+    await act(async () => button('Lưu giao dịch thanh toán')!.click())
+    const post = calls.find(([url, init]) => url.endsWith('/thanh-toan-tho') && init?.method === 'POST')
+    expect(JSON.parse(String(post?.[1]?.body)).soTien).toBe(300000)
   })
 
   it('không còn nợ thợ thì ẩn nút ghi nhận', async () => {

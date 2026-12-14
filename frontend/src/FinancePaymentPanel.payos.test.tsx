@@ -33,9 +33,14 @@ const bam = async () => { await act(async () => { [...container.querySelectorAll
 describe('Thu tiền: QR payOS của QL/Chủ', () => {
   it('số tiền mặc định = còn nợ; QL nhập số nhỏ hơn → POST đúng soTien, vẽ QR data: SVG', async () => {
     await mo()
-    expect(container.querySelector<HTMLInputElement>('input[aria-label="Số tiền QR payOS"]')!.value).toBe('3250000')
+    expect(container.querySelector<HTMLInputElement>('input[aria-label="Số tiền QR payOS"]')!.value).toBe('3.250.000')
     const o = container.querySelector<HTMLInputElement>('input[aria-label="Số tiền QR payOS"]')!
-    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(o, '2000'); o.dispatchEvent(new Event('input', { bubbles: true })) })
+    const nhap = (value: string) => act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(o, value); o.dispatchEvent(new Event('input', { bubbles: true })) })
+    for (const value of ['2.000,01', '3.250.001', '10.000.000.000.000', '0', '', '2.00']) {
+      await nhap(value); await bam()
+      expect(goi.filter((g) => g.method === 'POST')).toEqual([])
+    }
+    await nhap('2.000 đ')
     await bam()
     expect(JSON.parse(goi.find((g) => g.method === 'POST')!.body!)).toEqual({ soTien: '2000' })
     expect(container.querySelector('[data-payos] img[data-qr]')!.getAttribute('src')).toMatch(/^data:image\/svg\+xml/)

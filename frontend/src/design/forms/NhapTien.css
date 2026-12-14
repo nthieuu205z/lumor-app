@@ -1,0 +1,22 @@
+.nhap-tien, .nhap-tien-o {
+  display: block;
+  min-width: 0;
+}
+
+.nhap-tien-o {
+  position: relative;
+}
+
+.nhap-tien-o > input {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.nhap-tien-don-vi {
+  position: absolute;
+  inset-inline-end: .75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ma-text-secondary);
+  pointer-events: none;
+}
