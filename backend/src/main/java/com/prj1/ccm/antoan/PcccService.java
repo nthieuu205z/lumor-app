@@ -1,7 +1,6 @@
 package com.prj1.ccm.antoan;
 
 import com.prj1.ccm.nguoidung.NguoiDung;
-import com.prj1.ccm.nguoidung.VaiTro;
 import com.prj1.ccm.nguoithue.NhatKyThaoTacRepository;
 import com.prj1.ccm.toanha.PhanQuyenToaService;
 import org.springframework.http.HttpStatus;
@@ -45,7 +44,7 @@ public class PcccService {
 
     @Transactional(readOnly = true)
     public TongQuan lay(Long toaId, NguoiDung user) {
-        kiemTraQuyen(toaId, user, false);
+        phanQuyen.layToaNhaNeuNhanVienDuocXem(user, toaId);
         LichKiemTra lich = jdbc.queryForObject("SELECT pccc_chu_ky_thang, pccc_ngay_kiem_tra_tiep FROM TOA_NHA WHERE id = ?",
                 (rs, n) -> new LichKiemTra(rs.getInt(1), rs.getObject(2, LocalDate.class)), toaId);
         List<HoSo> hoSo = jdbc.query("SELECT id, phan_loai, ten, ten_tep, loai_noi_dung, tao_luc FROM PCCC_HO_SO WHERE toa_nha_id = ? ORDER BY tao_luc DESC, id DESC",
@@ -68,7 +67,7 @@ public class PcccService {
 
     @Transactional
     public Long themHoSo(Long toaId, String phanLoai, String ten, MultipartFile tep, NguoiDung user) {
-        kiemTraQuyen(toaId, user, true);
+        phanQuyen.layToaNhaNeuNhanVienDuocXem(user, toaId);
         if (!PHAN_LOAI.contains(phanLoai == null ? "" : phanLoai)) throw loi("Phân loại hồ sơ không hợp lệ.");
         String tenHopLe = chuoi(ten, 255, "Tên hồ sơ");
         if (tep == null || tep.isEmpty() || tep.getSize() > 5L * 1024 * 1024) throw loi("Tệp phải có dữ liệu và không vượt quá 5 MB.");
@@ -87,7 +86,7 @@ public class PcccService {
 
     @Transactional(readOnly = true)
     public Tep docTep(Long toaId, Long id, NguoiDung user) {
-        kiemTraQuyen(toaId, user, false);
+        phanQuyen.layToaNhaNeuNhanVienDuocXem(user, toaId);
         return jdbc.query("SELECT ten_tep, loai_noi_dung, du_lieu FROM PCCC_HO_SO WHERE toa_nha_id = ? AND id = ?",
                 (rs, n) -> new Tep(rs.getString(1), rs.getString(2), rs.getBytes(3)), toaId, id).stream().findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
@@ -95,7 +94,7 @@ public class PcccService {
 
     @Transactional
     public Long luuThietBi(Long toaId, Long id, YeuCauThietBi yeuCau, NguoiDung user) {
-        kiemTraQuyen(toaId, user, true);
+        phanQuyen.layToaNhaNeuNhanVienDuocXem(user, toaId);
         if (yeuCau == null || yeuCau.hanKiemDinh() == null) throw loi("Nhập hạn kiểm định thiết bị.");
         String ten = chuoi(yeuCau.ten(), 255, "Tên thiết bị");
         String viTri = chuoi(yeuCau.viTri(), 500, "Vị trí thiết bị");
@@ -114,7 +113,7 @@ public class PcccService {
 
     @Transactional
     public Long ghiKiemTra(Long toaId, YeuCauKiemTra yeuCau, NguoiDung user) {
-        kiemTraQuyen(toaId, user, true);
+        phanQuyen.layToaNhaNeuNhanVienDuocXem(user, toaId);
         if (yeuCau == null || yeuCau.ngayKiemTra() == null || yeuCau.ngayKiemTra().isAfter(LocalDate.now(clock))
                 || yeuCau.hangMuc() == null || yeuCau.hangMuc().isEmpty() || yeuCau.hangMuc().size() > 50) throw loi("Nhập ngày kiểm tra đã diễn ra và từ 1 đến 50 hạng mục.");
         for (HangMuc muc : yeuCau.hangMuc()) {
@@ -134,16 +133,11 @@ public class PcccService {
 
     @Transactional
     public void luuLich(Long toaId, LichKiemTra lich, NguoiDung user) {
-        kiemTraQuyen(toaId, user, true);
+        phanQuyen.layToaNhaNeuNhanVienDuocXem(user, toaId);
         if (lich == null || lich.chuKyThang() == null || lich.chuKyThang() < 1 || lich.chuKyThang() > 24 || lich.ngayKiemTraTiep() == null) throw loi("Chu kỳ kiểm tra phải từ 1 đến 24 tháng và có ngày kiểm tra tiếp.");
         String truoc = jdbc.queryForObject("SELECT pccc_chu_ky_thang || ';' || pccc_ngay_kiem_tra_tiep FROM TOA_NHA WHERE id = ? FOR UPDATE", String.class, toaId);
         jdbc.update("UPDATE TOA_NHA SET pccc_chu_ky_thang=?, pccc_ngay_kiem_tra_tiep=? WHERE id=?", lich.chuKyThang(), lich.ngayKiemTraTiep(), toaId);
         nhatKy.ghi(user.id(), "DOI_LICH_PCCC", "TOA_NHA:" + toaId, truoc, lich.toString());
-    }
-
-    private void kiemTraQuyen(Long toaId, NguoiDung user, boolean ghi) {
-        if (ghi && (user == null || user.vaiTro() != VaiTro.CHU)) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        phanQuyen.layToaNhaNeuNhanVienDuocXem(user, toaId);
     }
 
     private List<HangMuc> docHangMuc(String json) {

@@ -61,7 +61,7 @@ export function AnToanVanHanh({ token, vaiTro }: { token: string; vaiTro: string
   const [date, setDate] = useState(today())
   const [items, setItems] = useState<InspectionItem[]>([{ ten: 'Lối thoát nạn thông thoáng', dat: true, ghiChu: '' }, { ten: 'Bình chữa cháy còn hạn và sẵn sàng', dat: true, ghiChu: '' }])
   const soHangMuc = items.filter((i) => i.ten.trim()).length
-  const editable = vaiTro === 'CHU'
+  const editable = vaiTro === 'CHU' || vaiTro === 'QUAN_LY'
   const base = `/api/toa-nha/${building.buildingId}/pccc`
   async function load() {
     if (!building.buildingId) return
