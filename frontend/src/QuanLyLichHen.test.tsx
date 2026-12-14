@@ -116,6 +116,33 @@ describe('QuanLyLichHen', () => {
     })
   })
 
+  it('tìm khách bằng tên không dấu hoặc một phần số điện thoại, kết hợp với bộ lọc trạng thái', async () => {
+    const lich = [MOCK_LICH_HEN[0], { ...MOCK_LICH_HEN_NHIEU_NGAY[1], soDienThoai: '0912345678' }]
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify(lich), { status: 200 }))
+    await act(async () => { root.render(<QuanLyLichHen token="test-token" />) })
+    await vi.waitFor(() => expect(container.querySelector('[data-testid="lich-hen-item-13"]')).not.toBeNull())
+    const oTim = container.querySelector<HTMLInputElement>('input[type="search"]')
+    expect(oTim).not.toBeNull()
+    async function nhap(s: string) {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(oTim, s)
+        oTim!.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+    }
+    const ids = () => Array.from(container.querySelectorAll('[data-testid^="lich-hen-item-"]'), (el) => el.getAttribute('data-testid'))
+    await nhap('  TRAN MINH  ')
+    expect(ids()).toEqual(['lich-hen-item-12'])
+    await nhap('345 678')
+    expect(ids()).toEqual(['lich-hen-item-13'])
+    const choXacNhan = [...container.querySelectorAll<HTMLButtonElement>('button.chip')].find(b => b.textContent?.startsWith('Chờ xác nhận'))!
+    await act(async () => choXacNhan.click())
+    expect(ids()).toEqual([])
+    expect(container.textContent).toContain('Không tìm thấy lịch hẹn phù hợp')
+    await act(async () => [...container.querySelectorAll('button')].find(b => b.textContent === 'Xoá tìm kiếm')!.click())
+    expect(oTim!.value).toBe('')
+    expect(ids()).toEqual(['lich-hen-item-12'])
+  })
+
   it('groups appointments by day (past days newest first) and filters by status chip with counts', async () => {
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL) => {
       const url = String(input)
