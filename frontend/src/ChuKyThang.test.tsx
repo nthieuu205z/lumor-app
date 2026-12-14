@@ -141,11 +141,12 @@ describe('ChuKyThang', () => {
     expect(await nhan({ trangThai: 'DA_CHOT', thieu: [], hoaDon: [hd(1, 'DA_PHAT_HANH', '500000')] }, '?b=4')).toEqual(['Ghi thu tiền'])
   })
 
-  it('xem ?b=3 khi dữ liệu đang ở bước 1: có nhãn minh hoạ, nút chính bị chặn, không dựng số giả', async () => {
+  it('xem ?b=3 khi dữ liệu đang ở bước 1: giữ thông báo, không gắn nhãn minh hoạ và không cho thao tác', async () => {
     dungMock({ trangThai: 'DANG_MO', thieu: [{ id: 5, soPhong: '101', tang: 1 }], hoaDon: [] })
     await mo('?b=3')
-    expect(container.querySelector('.ma-nhanmh')?.textContent).toBe('minh hoạ')
-    expect(container.textContent).toContain('Dữ liệu thật đang ở bước 1')
+    const note = container.querySelector('[role="note"]')
+    expect(note?.textContent).toContain('Dữ liệu thật đang ở bước 1')
+    expect(note?.textContent).not.toMatch(/minh ho[ạa]/iu)
     const n = chinh()[0]
     expect(n.getAttribute('aria-disabled')).toBe('true')
     expect(container.textContent).toContain('Chưa có hoá đơn nháp')

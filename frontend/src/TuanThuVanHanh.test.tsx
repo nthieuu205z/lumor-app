@@ -100,6 +100,39 @@ describe('Nhật ký thao tác', () => {
 })
 
 describe('An toàn', () => {
+  it('bỏ dòng PCCC mới để trống, giữ trạng thái và ghi chú của các dòng có tên', async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/toa-nha') return json([{ id: 3, ten: 'Toà C' }])
+      return init?.method === 'POST' ? json({ id: 2 }) : json(pccc)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    root = createRoot(container)
+    await act(async () => root!.render(<AnToanVanHanh token="t" vaiTro="CHU" />))
+    const form = container.querySelector<HTMLFormElement>('.pccc-record')!
+    const nut = (text: string) => [...form.querySelectorAll('button')].find((b) => b.textContent === text)!
+    const xoa = (nhan: string) => form.querySelector<HTMLButtonElement>(`button[aria-label="${nhan}"]`)
+    const ghiChu = form.querySelectorAll<HTMLInputElement>('.pccc-check-item input')[2]
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(ghiChu, 'Không để xe')
+      ghiChu.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => form.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click())
+    await act(async () => nut('Thêm hạng mục').click())
+    expect(form.querySelectorAll('.pccc-check-item')).toHaveLength(3)
+    expect(xoa('Xoá hạng mục 3')).not.toBeNull()
+    await act(async () => xoa('Xoá hạng mục 3')!.click())
+    expect(form.querySelectorAll('.pccc-check-item')).toHaveLength(2)
+    await act(async () => nut('Ghi kết quả kiểm tra').click())
+    const call = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')
+    expect(call?.[0]).toBe('/api/toa-nha/3/pccc/kiem-tra')
+    expect(JSON.parse(String(call?.[1]?.body)).hangMuc).toEqual([
+      { ten: 'Lối thoát nạn thông thoáng', dat: false, ghiChu: 'Không để xe' },
+      { ten: 'Bình chữa cháy còn hạn và sẵn sàng', dat: true, ghiChu: '' },
+    ])
+    await act(async () => xoa('Xoá hạng mục 2: Bình chữa cháy còn hạn và sẵn sàng')!.click())
+    await act(async () => nut('Thêm hạng mục').click())
+    expect(xoa('Xoá hạng mục 1: Lối thoát nạn thông thoáng')?.getAttribute('aria-disabled')).toBe('true')
+  })
   it('chủ toà thấy hồ sơ, thiết bị với hạn kiểm định, kết quả kiểm tra và các form chỉnh sửa', async () => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => String(input) === '/api/toa-nha' ? json([{ id: 3, ten: 'Toà C' }]) : json(pccc)))
     root = createRoot(container)

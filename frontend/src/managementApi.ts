@@ -13,8 +13,15 @@ export async function managementRequest<T>(token: string | null, url: string, me
   return response.json() as Promise<T>
 }
 
-export async function downloadManagementFile(token: string, url: string, filename: string) {
-  const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } })
+export async function downloadManagementFile(token: string, url: string, filename: string, body?: unknown) {
+  const headers: Record<string, string> = { Authorization: `Bearer ${token}` }
+  const request: RequestInit = { headers }
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json'
+    request.method = 'POST'
+    request.body = JSON.stringify(body)
+  }
+  const response = await fetch(url, request)
   if (!response.ok) throw new Error('Không thể tải tệp. Kiểm tra quyền truy cập và thử lại.')
   const objectUrl = URL.createObjectURL(await response.blob())
   const anchor = document.createElement('a')

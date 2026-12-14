@@ -84,14 +84,22 @@ export function ThoChiPhi({ token, mobile = false, onNavigateToTicket }: ThoChiP
           <Card title="Đã xong">
             {xong.length === 0 ? <p style={{ margin: 0 }}>Chưa có việc nào xong.</p> : xong.map((r) => {
               const duyet = r.trangThaiBaoGia === 'DA_DUYET'
+              const tien = (soTien: number) => `${dinhDangTien(soTien)} ₫`
+              const trangThaiTra = !duyet || r.giaTriBaoGia == null ? null
+                : r.giaTriBaoGia === 0 ? `Không thu phí · ${tien(0)}`
+                  : r.conPhaiTra > 0 ? (r.daThanhToan > 0
+                      ? `Đã trả một phần · Đã trả ${tien(r.daThanhToan)} · Còn ${tien(r.conPhaiTra)}`
+                      : `Chưa thanh toán · Còn ${tien(r.conPhaiTra)}`)
+                    : r.conPhaiTra === 0 && r.daThanhToan > 0 ? `Đã thanh toán · ${tien(r.daThanhToan)}` : null
               return (
                 <div key={r.id} data-testid={`tien-cong-${r.id}`}>
                   <a className="irow" href={`/viec-cua-toi?yeuCauId=${r.id}`} onClick={(e) => { if (onNavigateToTicket) { e.preventDefault(); onNavigateToTicket(r.id) } }}>
                     <div className="body">
                       <div className="t">{r.hangMuc} · phòng {r.soPhong.replace(/^P\.?\s*/i, '')}</div>
                       <div className="s" style={{ whiteSpace: 'normal' }}>{r.toaNha}</div>
+                      {trangThaiTra ? <div className="s" style={{ whiteSpace: 'normal' }}>{trangThaiTra}</div> : null}
                     </div>
-                    <b className="money">{duyet ? `${dinhDangTien(r.giaTriBaoGia ?? 0)} ₫` : '—'}</b>
+                    <b className="money">{duyet && r.giaTriBaoGia != null ? tien(r.giaTriBaoGia) : '—'}</b>
                   </a>
                   {duyet ? <Button variant="secondary" onClick={() => void moChungTu(r.id)} blocked={dangTaiVoucher}>Xem phiếu</Button> : null}
                 </div>

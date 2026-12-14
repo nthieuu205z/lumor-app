@@ -160,6 +160,24 @@ describe('ThoChiPhi Component', () => {
     expect(container.querySelector('[data-con-nhan]')?.textContent).toBe('200.000 ₫')
   })
 
+  it.each([false, true])('ghi trạng thái và số đã trả/còn phải trả trên từng việc (mobile=%s)', async (mobile) => {
+    const job = mockJobList[0]
+    await hienThi([...mockJobList,
+      { ...job, id: 103, daThanhToan: 0, conPhaiTra: 450000 },
+      { ...job, id: 104, daThanhToan: 100000, conPhaiTra: 350000 },
+      { ...job, id: 105, trangThaiBaoGia: 'CHO_DUYET', conPhaiTra: 0 },
+    ], mobile)
+    const dong = (id: number) => container.querySelector(`[data-testid="tien-cong-${id}"]`)!
+    await vi.waitFor(() => expect(dong(105)).not.toBeNull())
+    expect(dong(101).textContent).toContain('Đã thanh toán · 450.000 ₫')
+    expect(dong(102).textContent).toContain('Không thu phí · 0 ₫')
+    expect(dong(103).textContent).toContain('Chưa thanh toán · Còn 450.000 ₫')
+    expect(dong(104).textContent).toContain('Đã trả một phần · Đã trả 100.000 ₫ · Còn 350.000 ₫')
+    expect(dong(105).textContent).not.toMatch(/Đã thanh toán|Không thu phí|Đã trả/)
+    expect(dong(105).querySelector('button')).toBeNull()
+    expect(container.querySelector('[data-con-nhan]')?.textContent).toBe('800.000 ₫')
+  })
+
   it('mở phiếu chứng từ có hạng mục, lịch sử thanh toán và chữ ký', async () => {
     await hienThi(mockJobList, true)
     await vi.waitFor(() => expect(container.textContent).toContain('Vòi lavabo rò rỉ nước · phòng 201'))

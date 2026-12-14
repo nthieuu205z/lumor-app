@@ -19,7 +19,7 @@ import { HangTong } from './design/table/HangTong'
 import FinancePaymentPanel, { message } from './FinancePaymentPanel'
 import { financeRequest, getDeposit, type Deposit, type Settlement } from './financeApi'
 import { ApiError } from './api'
-import { fetchYeuCauPayos, managementRequest, taoYeuCauPayosGopNhanVien, type YeuCauPayos } from './managementApi'
+import { downloadManagementFile, fetchYeuCauPayos, managementRequest, taoYeuCauPayosGopNhanVien, type YeuCauPayos } from './managementApi'
 import { today, useBuildings } from './ManagementShared'
 import { demBoLoc, hangTong, locNo, nhomNo, tuCongNo, tuHoaDonQuanLy, type BoLocNo, type DongNo, type NhomNo } from './nhomNoTheoNguoi'
 import QrPayos from './QrPayos'
@@ -46,13 +46,6 @@ function haiThang(iso: string) {
 }
 const congNgay = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10)
 const gioVn = () => new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Ho_Chi_Minh' })
-
-/** CSV (UTF-8 có BOM để Excel đọc đúng tiếng Việt) từ các nhóm nợ. */
-export function taoCsv(ds: NhomNo[]): string {
-  const o = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`
-  const hang = [['Họ tên', 'Toà', 'Phòng', 'Số tháng', 'Trễ lâu nhất (ngày)', 'Còn nợ'], ...ds.map((g) => [g.hoTen, g.tenToaNha, g.soPhong, g.hoaDon.length, g.treLauNhat, g.conLai])]
-  return `\uFEFF${hang.map((h) => h.map(o).join(',')).join('\r\n')}`
-}
 
 /** Trạng thái lọc/trang/tab nằm trên URL (replaceState) để Back và tải lại giữ nguyên; `popstate` đồng bộ khi khung đổi tab. */
 function useQuery() {
@@ -151,11 +144,15 @@ export default function ThuTien({ token, mobile = false, vaiTro }: Props) {
     document.addEventListener('keydown', thoat)
     return () => document.removeEventListener('keydown', thoat)
   }, [chon.size, nganThu, hangNhac.length])
-  const xuatCsv = () => {
-    const url = URL.createObjectURL(new Blob([taoCsv(daChon.length ? daChon : hienThi)], { type: 'text/csv;charset=utf-8' }))
-    const a = document.createElement('a')
-    a.href = url; a.download = 'can-thu.csv'; a.click()
-    URL.revokeObjectURL(url)
+  const xuatExcel = async () => {
+    const dong = (daChon.length ? daChon : hienThi).map((g) => [
+      g.hoTen, g.tenToaNha, g.soPhong, g.hoaDon.length, g.treLauNhat, Number(g.conLai.toFixed(2)),
+    ])
+    try {
+      await downloadManagementFile(token, '/api/bao-cao/can-thu/xuat-excel', 'can-thu.xlsx', dong)
+    } catch (cause) {
+      setThongBao(message(cause))
+    }
   }
 
   // Mở từ nơi khác: ?hoaDonId= mở đúng hoá đơn bằng ngăn cũ; ?nguoiThueId= mở ngăn ghi thu của người đó (không nợ thì không mở).
@@ -183,7 +180,7 @@ export default function ThuTien({ token, mobile = false, vaiTro }: Props) {
   const sangTab = (t: Tab) => dat({ tab: t === 'can-thu' ? null : t, trang: null, xem: null, loc: null, q: null })
   const hanTra = dinhDangNgayIso(congNgay(homNay, 4))
   const sdtCua = (g: NhomNo) => (g.nguoiThueId !== null ? sdt.get(g.nguoiThueId) ?? null : null)
-  const nutExcel = tab === 'can-thu' && nhom.length > 0 ? <Button variant="secondary" onClick={xuatCsv}><Icon name="download" size="sm" />Xuất Excel</Button> : null
+  const nutExcel = tab === 'can-thu' && nhom.length > 0 ? <Button variant="secondary" onClick={() => void xuatExcel()}><Icon name="download" size="sm" />Xuất Excel</Button> : null
   const dsTheoToa = laChu && toaId === null && buildings.length > 1 && !mobile && du ? buildings.map((b) => {
     const n = nhomNo((du.dong).filter((d) => d.toaNhaId === b.id))
     const truocB = (du.hd).filter((h) => hoaDonThat(h) && h.toaNhaId === b.id && thangCua(h) === truoc)

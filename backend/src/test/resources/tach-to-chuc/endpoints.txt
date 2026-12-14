@@ -95,6 +95,7 @@ MIEN POST /api/auth/login
 MIEN POST /api/auth/quen-mat-khau
 MIEN POST /api/auth/xac-thuc-email
 MIEN POST /api/auth/xac-thuc-email/xem
+POST /api/bao-cao/can-thu/xuat-excel
 POST /api/canh-bao-tieu-thu/{id}/trang-thai
 POST /api/cong-to-dung-chung/ghi-chi-so
 POST /api/dich-vu/{dichVuId}/bac-thang

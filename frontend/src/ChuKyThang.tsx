@@ -14,7 +14,6 @@ import { ThanhBuoc, type Buoc } from './design/core/ThanhBuoc'
 import { dinhDangNgayIso, dinhDangTien } from './design/core/format'
 import { ConfirmDialog } from './design/feedback/ConfirmDialog'
 import { EmptyState } from './design/feedback/EmptyState'
-import { NhanMinhHoa } from './design/feedback/NhanMinhHoa'
 import { Card } from './design/layout/Card'
 import { ChanDinh } from './design/layout/ChanDinh'
 import { DauTrang } from './design/layout/DauTrang'
@@ -352,7 +351,7 @@ export default function ChuKyThang({ token, vaiTro, mobile, dieuHuong }: TrangPr
       />
     <div className="chu-ky-bar">{chonThang}{mobile ? null : <>{nut}<span ref={setSlotNut} style={{ display: 'contents' }} /></>}</div>
     <div onClick={chonBuocTuLink}><ThanhBuoc buoc={cacBuoc} nhan={`Các bước tháng ${ky.thang}`} /></div>
-    {xemTruoc ? <div className="banner banner-info" role="note"><Icon name="info" /><div>Bước này mở được sau khi các bước trước xong. Dữ liệu thật đang ở bước {buocHienTai}. <NhanMinhHoa /></div></div> : null}
+    {xemTruoc ? <div className="banner banner-info" role="note"><Icon name="info" /><div>Bước này mở được sau khi các bước trước xong. Dữ liệu thật đang ở bước {buocHienTai}.</div></div> : null}
     {thongBao ? <div className="banner banner-success" role="status"><Icon name="check-circle" /><div>{thongBao}</div></div> : null}
     {loiGhi ? <div className="banner banner-danger" role="alert"><Icon name="alert" /><div>{loiGhi}</div></div> : null}
     <div className={b === 2 ? 'cols' : undefined} aria-busy={dangTai} style={{ display: 'grid', gap: 16, minWidth: 0 }}>
