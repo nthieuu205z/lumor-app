@@ -1,15 +1,17 @@
+import { docKy, doiKy, doiSoatTrongKy, thamSoKy, trongKy } from './kyBaoCao'
+import { khoangCuaThang } from './khoangThoiGianBaoCao'
+import { XuatTieuThu } from './XuatTieuThu'
+import { DenPhan } from './DenPhan'
 import { useEffect, useMemo, useState } from 'react'
 import {
   ApiError,
   fetchDashboardChu,
-  fetchKyThanhToan,
   fetchPhong,
   fetchTieuThuBaoCao,
   type BoLocTieuThuBaoCao,
   type ThongTinDiemTieuThuBaoCao,
   type ThongTinDashboardChu,
   type ThongTinDongTieuThuBaoCao,
-  type ThongTinKyThanhToan,
   type ThongTinPhong,
   type ThongTinTieuThuBaoCao,
 } from './api'
@@ -28,7 +30,7 @@ type Props = { token: string; mobile?: boolean }
 /** FR-RPT-02/FR-RPT-05 renders one owner-scoped electricity and water snapshot. */
 export default function TieuThuBaoCao({ token, mobile = false }: Props): React.ReactElement {
   const [phong, setPhong] = useState<ThongTinPhong[]>([])
-  const [ky, setKy] = useState<ThongTinKyThanhToan[]>([])
+  const [khoang, setKhoang] = useState(() => docKy())
   const [boLoc, setBoLoc] = useState<BoLocTieuThuBaoCao>(() => (
     typeof window === 'undefined' ? boLocRong() : layBoLocTuUrl(window.location.href)
   ))
@@ -46,16 +48,18 @@ export default function TieuThuBaoCao({ token, mobile = false }: Props): React.R
     let mounted = true
     setDoiSoat(undefined)
     if (boLoc.toaNhaId === null) return
-    fetchDashboardChu(token, boLoc.toaNhaId)
-      .then((d) => mounted && setDoiSoat(d.dienNuocDungChung.doiSoat))
+    fetchDashboardChu(token, boLoc.toaNhaId, khoang.tuNgay, khoang.denNgay, khoang.tatCa)
+      .then((d) => {
+        const ds = d.dienNuocDungChung.doiSoat
+        if (mounted) setDoiSoat(doiSoatTrongKy(khoang, ds?.tenKy) ? ds : null)
+      })
       .catch(() => mounted && setDoiSoat(null))
     return () => { mounted = false }
-  }, [boLoc.toaNhaId, token])
+  }, [boLoc.toaNhaId, token, khoang])
 
   useEffect(() => {
     if (boLoc.toaNhaId === null) {
       setPhong([])
-      setKy([])
       setLoiBoLoc(null)
       return
     }
@@ -63,17 +67,14 @@ export default function TieuThuBaoCao({ token, mobile = false }: Props): React.R
     let mounted = true
     setDangTaiBoLoc(true)
     setLoiBoLoc(null)
-    Promise.all([fetchPhong(token, boLoc.toaNhaId), fetchKyThanhToan(token, boLoc.toaNhaId)])
-      .then(([rooms, periods]) => {
-        if (!mounted) return
-        setPhong(rooms)
-        setKy(periods)
+    fetchPhong(token, boLoc.toaNhaId)
+      .then((rooms) => {
+        if (mounted) setPhong(rooms)
       })
       .catch((reason: unknown) => {
         if (mounted) {
           setPhong([])
-          setKy([])
-          setLoiBoLoc(thongBaoLoi(reason, 'Không thể tải bộ lọc phòng và tháng.'))
+          setLoiBoLoc(thongBaoLoi(reason, 'Không thể tải bộ lọc phòng.'))
         }
       })
       .finally(() => {
@@ -83,7 +84,7 @@ export default function TieuThuBaoCao({ token, mobile = false }: Props): React.R
   }, [boLoc.toaNhaId, token])
 
   useEffect(() => {
-    const query = new URLSearchParams()
+    const query = new URLSearchParams(boLoc.kyId === null ? thamSoKy(khoang) : '')
     if (boLoc.toaNhaId !== null) query.set('toaNhaId', String(boLoc.toaNhaId))
     if (boLoc.phongId !== null) query.set('phongId', String(boLoc.phongId))
     if (boLoc.kyId !== null) query.set('kyId', String(boLoc.kyId))
@@ -93,9 +94,17 @@ export default function TieuThuBaoCao({ token, mobile = false }: Props): React.R
     let mounted = true
     setDangTai(true)
     setLoi(null)
+    setBaoCao(null)
     fetchTieuThuBaoCao(token, boLoc)
       .then((data) => {
-        if (mounted) setBaoCao(data)
+        if (!mounted) return
+        // Link cũ dùng kyId của một toà: chuyển thành tháng dùng chung khi biết đúng kỳ.
+        const cu = boLoc.kyId && (data.cacDong[0] ?? data.bieuDo[0])
+        if (cu && cu.kyId === boLoc.kyId) {
+          doiKy(khoangCuaThang(cu.nam, cu.thang), true)
+          return
+        }
+        setBaoCao(data)
       })
       .catch((reason: unknown) => {
         if (mounted) {
@@ -107,10 +116,11 @@ export default function TieuThuBaoCao({ token, mobile = false }: Props): React.R
         if (mounted) setDangTai(false)
       })
     return () => { mounted = false }
-  }, [boLoc, token])
+  }, [boLoc, token, khoang])
 
   useEffect(() => {
     function docLaiBoLocTuLichSu() {
+      setKhoang(docKy())
       setBoLoc(layBoLocTuUrl(window.location.href))
     }
 
@@ -121,17 +131,21 @@ export default function TieuThuBaoCao({ token, mobile = false }: Props): React.R
   if (dangTai && !baoCao) return <BaoCaoDangTai testid="consumption-report-screen" variant={variant} nhan="Đang tải báo cáo tiêu thụ…" />
   if (loi && !baoCao) return <BaoCaoLoi testid="consumption-report-screen" variant={variant} loi={loi} />
 
-  const trong = !baoCao || (baoCao.cacDong.length === 0 && baoCao.bieuDo.length === 0)
+  const rows = baoCao?.cacDong.filter(r => trongKy(khoang,r)) ?? []
+  const points = baoCao?.bieuDo.filter(r => trongKy(khoang,r)) ?? []
+  const trong = rows.length === 0 && points.length === 0
+  const locBot = baoCao && rows.length !== baoCao.cacDong.length
+  const motKy = rows.length && rows.every(r => r.kyId === rows[0].kyId) ? rows[0].kyId : null
   return (
     <div data-testid="consumption-report-screen" data-layout-variant={variant} aria-labelledby="consumption-report-title" className="stack">
       <DauBaoCao
         id="consumption-report-title"
         tieuDe="Tiêu thụ điện và nước"
-        moTa="Bảng và biểu đồ dùng cùng một ảnh chụp dữ liệu, tách riêng theo kWh và m³ để đối soát."
-        action={<ExcelExportButton token={token} report="tieu-thu" filters={boLoc} loading={dangTai} />}
+        moTa="Tính trọn từng tháng ghi chỉ số trong khoảng đã chọn. Không chia mức tiêu thụ theo ngày."
+        action={locBot && !motKy ? <XuatTieuThu rows={rows} /> : <ExcelExportButton token={token} report="tieu-thu" filters={{ ...boLoc, kyId: locBot ? motKy : boLoc.kyId }} loading={dangTai} />}
       />
 
-      <BoLoc boLoc={boLoc} phong={phong} ky={ky} dangTai={dangTaiBoLoc} onChange={setBoLoc} />
+      <BoLoc boLoc={boLoc} phong={phong} dangTai={dangTaiBoLoc} onChange={setBoLoc} />
       {loiBoLoc ? <p className="alert alert-danger" role="alert"><Icon name="alert" />{loiBoLoc}</p> : null}
       {dangTai && baoCao ? <p className="t-2" role="status" aria-live="polite">Đang cập nhật báo cáo tiêu thụ…</p> : null}
       {loi && baoCao ? <p className="alert alert-danger" role="alert"><Icon name="alert" />{loi}</p> : null}
@@ -142,9 +156,10 @@ export default function TieuThuBaoCao({ token, mobile = false }: Props): React.R
         <div className="card"><EmptyState title="Không có dữ liệu tiêu thụ phù hợp bộ lọc." body="Phòng chưa có chỉ số vẫn được giữ trong bảng khi có hợp đồng và dịch vụ theo chỉ số." /></div>
       ) : (
         <>
-          <BieuDoTieuThuBaoCao points={baoCao.bieuDo} rows={baoCao.cacDong} />
-          <BangTieuThu rows={baoCao.cacDong} />
-          <p className="t-meta" style={{ margin: 0 }}>Tính lúc {gioTinh(baoCao.tinhLuc)}. Phòng thiếu chỉ số được hiển thị là chưa có dữ liệu, không quy đổi thành 0.</p>
+          <DenPhan muc={[["consumption-report-table-title", "Đến bảng tiêu thụ"]]} />
+      <BieuDoTieuThuBaoCao points={points} rows={rows} />
+          <BangTieuThu rows={rows} />
+          <p className="t-meta" style={{ margin: 0 }}>Tính lúc {gioTinh(baoCao!.tinhLuc)}. Phòng thiếu chỉ số được hiển thị là chưa có dữ liệu, không quy đổi thành 0.</p>
         </>
       )}
     </div>
@@ -173,7 +188,7 @@ function DoiSoatCongToTong({ toaNhaId, doiSoat }: { toaNhaId: number | null; doi
       ) : doiSoat === undefined ? (
         <p className="t-2" style={{ margin: 0 }} role="status">Đang tải đối soát công tơ tổng…</p>
       ) : doiSoat === null || doiSoat.trangThai === 'CHON_TOA_NHA' ? (
-        <p className="t-2" style={{ margin: 0 }}>Chưa có số đối soát công tơ tổng cho toà này.</p>
+        <p className="t-2" style={{ margin: 0 }}>Chưa có số đối soát công tơ tổng trong kỳ đã chọn.</p>
       ) : (
         <>
           <div className="facts" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))' }}>
@@ -192,13 +207,11 @@ function DoiSoatCongToTong({ toaNhaId, doiSoat }: { toaNhaId: number | null; doi
 function BoLoc({
   boLoc,
   phong,
-  ky,
   dangTai,
   onChange,
 }: {
   boLoc: BoLocTieuThuBaoCao
   phong: ThongTinPhong[]
-  ky: ThongTinKyThanhToan[]
   dangTai: boolean
   onChange: (value: BoLocTieuThuBaoCao) => void
 }): React.ReactElement {
@@ -213,17 +226,6 @@ function BoLoc({
         >
           <option value="">Tất cả phòng</option>
           {phong.map((item) => <option key={item.id ?? item.soPhong} value={item.id ?? ''}>Phòng {item.soPhong}</option>)}
-        </Select>
-      </Field>
-      <Field label="Tháng">
-        <Select
-          aria-label="Lọc tiêu thụ theo tháng"
-          value={boLoc.kyId === null ? '' : String(boLoc.kyId)}
-          disabled={boLoc.toaNhaId === null || dangTai}
-          onChange={(event) => onChange({ ...boLoc, kyId: event.target.value ? Number(event.target.value) : null })}
-        >
-          <option value="">Tất cả tháng</option>
-          {ky.map((item) => <option key={item.id} value={item.id}>Tháng {String(item.thang).padStart(2, '0')}/{item.nam}</option>)}
         </Select>
       </Field>
     </ThanhLoc>

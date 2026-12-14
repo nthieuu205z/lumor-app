@@ -16,6 +16,8 @@ POST /api/hop-dong/{hopDongId}/ho-so/chot | {"expectedRevision":1,"revision":1,"
 POST /api/hop-dong/{hopDongId}/ho-so/ghi-nhan-ky | {"ngayKy":"2040-01-03","ghiChuKy":"x","fileScanDinhKem":"x","expectedRevision":1}
 POST /api/hop-dong/{hopDongId}/ho-so/mo-lai-draft | {"expectedRevision":1,"lyDo":"x"}
 POST /api/hop-dong/{hopDongId}/hoa-don-quyet-toan/{hoaDonId}/thanh-toan | {"soTien":1000,"hinhThuc":"TIEN_MAT","ngayThu":"2040-01-06","xacNhanThuThem":false}
+POST /api/hop-dong/{hopDongId}/hoa-don-quyet-toan/{hoaDonId}/payos | -
+POST /api/hop-dong/{hopDongId}/coc/payos | -
 POST /api/hop-dong/{hopDongId}/khoan-phat-sinh | {"nguonLoai":"PHAT","nguonId":${hopDongId},"tenKhoan":"x","soTien":1000,"loai":"PHAT_SINH"}
 POST /api/hop-dong/{hopDongId}/kich-hoat | -
 POST /api/hop-dong/{hopDongId}/nguoi-o-cung | {"nguoiThueId":${nguoiThueId},"quanHe":"x","tuNgay":"2040-02-01"}
@@ -101,6 +103,7 @@ PUT /api/payos/cau-hinh | SELF
 DELETE /api/payos/cau-hinh | SELF
 POST /api/payos/cau-hinh/kiem-tra | SELF
 POST /api/cong/hoa-don/{hoaDonId}/payos | -
+POST /api/cong/hop-dong/{hopDongId}/coc/payos | -
 POST /api/toa-nha/{toaNhaId}/ky-thanh-toan/{kyId}/hoa-don/{hoaDonId}/payos | {"soTien":1000}
 POST /api/cong/payos/gop | {"hoaDonIds":[${hoaDonId}]}
 POST /api/toa-nha/{toaNhaId}/payos/gop | {"hoaDonIds":[${hoaDonId}]}

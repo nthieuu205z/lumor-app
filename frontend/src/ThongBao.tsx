@@ -45,7 +45,6 @@ export function ThongBao({ token, mobile = false, vaiTro, onUnreadCountChange }:
   const [loiHanhDong, setLoiHanhDong] = useState<string | null>(null)
   const [anhUrls, setAnhUrls] = useState<Record<number, string>>({})
   const [moSoan, setMoSoan] = useState(false)
-  const [xemHet, setXemHet] = useState(false)
   const anhUrlsRef = useRef<Record<number, string>>({})
   const baoDoi = useCallback((n: number) => {
     onUnreadCountChange?.(n)
@@ -120,9 +119,18 @@ export function ThongBao({ token, mobile = false, vaiTro, onUnreadCountChange }:
 
   const soChuaDoc = hopThongBao?.soChuaDoc ?? 0
   const coQuyenSoan = vaiTro === 'CHU' || vaiTro === 'QUAN_LY'
-  // Chủ/Quản lý đọc nhanh ở chuông nên hộp thư ở đây thu gọn 5 tin; Thợ/Khách thấy đủ.
-  const thuGon = coQuyenSoan && !dangXemLuuTru && !xemHet && (hopThongBao?.thongBao.length ?? 0) > 5
-  const dsHien = thuGon ? hopThongBao!.thongBao.slice(0, 5) : (hopThongBao?.thongBao ?? [])
+  const tinDuocChon = new URLSearchParams(window.location.search).get('tin')
+  const idTin = tinDuocChon ? `thong-bao-${encodeURIComponent(tinDuocChon)}` : ''
+  const coTin = !dangTai && !loiTai && !dangXemLuuTru && hopThongBao?.thongBao.some((t) => t.maThamChieu === tinDuocChon)
+  useEffect(() => {
+    if (tinDuocChon) setDangXemLuuTru(false)
+  }, [tinDuocChon])
+  useEffect(() => {
+    if (!coTin) return
+    const tin = document.getElementById(idTin)
+    tin?.focus({ preventScroll: true })
+    tin?.scrollIntoView?.({ block: 'nearest' })
+  }, [coTin, idTin])
 
   return (
     <div
@@ -137,11 +145,6 @@ export function ThongBao({ token, mobile = false, vaiTro, onUnreadCountChange }:
           <p className="sub">{dangXemLuuTru ? 'Lịch sử được giữ lại sau khi thông báo hết hạn.' : 'Cập nhật về việc sửa chữa, hoá đơn và vận hành toà nhà.'}</p>
         </div>
         <div className="topbar-actions">
-          {hopThongBao && !dangXemLuuTru ? (
-            <StatusTag data-testid="notification-unread-count" role="status" aria-live="polite" aria-atomic="true" tone={soChuaDoc > 0 ? 'urgent' : 'neutral'} icon="bell">
-              {soChuaDoc} chưa đọc
-            </StatusTag>
-          ) : null}
           {!dangXemLuuTru && coQuyenSoan && !moSoan ? <Button data-testid="open-common-notification" variant="primary" onClick={() => setMoSoan(true)}><Icon name="megaphone" />Soạn thông báo chung</Button> : null}
         </div>
       </header>
@@ -149,6 +152,12 @@ export function ThongBao({ token, mobile = false, vaiTro, onUnreadCountChange }:
       <div className="table-toolbar" role="group" aria-label="Hộp thông báo" style={{ marginBottom: 0 }}>
         <button type="button" className="chip" aria-pressed={!dangXemLuuTru} onClick={() => setDangXemLuuTru(false)}>Hộp thư</button>
         <button type="button" className="chip" aria-pressed={dangXemLuuTru} onClick={() => setDangXemLuuTru(true)}>Kho lưu trữ</button>
+          {hopThongBao && !dangXemLuuTru ? (
+            <StatusTag data-testid="notification-unread-count" role="status" aria-live="polite" aria-atomic="true" tone={soChuaDoc > 0 ? 'urgent' : 'neutral'} icon="bell">
+              {soChuaDoc} chưa đọc
+            </StatusTag>
+          ) : null}
+
       </div>
 
       {!dangXemLuuTru && coQuyenSoan && moSoan ? <ThongBaoChungForm token={token} mobile={mobile} onDong={() => setMoSoan(false)} /> : null}
@@ -177,11 +186,14 @@ export function ThongBao({ token, mobile = false, vaiTro, onUnreadCountChange }:
       ) : (
         <Card>
           <section aria-label={dangXemLuuTru ? 'Danh sách thông báo lưu trữ' : 'Danh sách thông báo'} className="ma-notification-list stack" style={{ gap: 0 }}>
-            {dsHien.map((thongBao) => {
+            {hopThongBao.thongBao.map((thongBao) => {
               const chuaDoc = !dangXemLuuTru && !thongBao.daDoc
               return (
                 <article
                   key={thongBao.maThamChieu}
+                  id={`thong-bao-${encodeURIComponent(thongBao.maThamChieu)}`}
+                  tabIndex={thongBao.maThamChieu === tinDuocChon ? -1 : undefined}
+                  data-notification-target={!dangXemLuuTru && thongBao.maThamChieu === tinDuocChon ? '' : undefined}
                   data-testid="notification-item"
                   data-read={thongBao.daDoc ? 'true' : 'false'}
                   className="list-row"
@@ -232,7 +244,6 @@ export function ThongBao({ token, mobile = false, vaiTro, onUnreadCountChange }:
               )
             })}
           </section>
-          {thuGon ? <div className="row-wrap" style={{ paddingTop: 12 }}><Button variant="text" size="sm" onClick={() => setXemHet(true)}>Xem cả {hopThongBao!.thongBao.length} thông báo</Button></div> : null}
         </Card>
       )}
     </div>

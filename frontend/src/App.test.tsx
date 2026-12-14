@@ -39,7 +39,7 @@ const MENU_BY_ROLE: Array<{
       vaiTro: 'CHU',
       tenVaiTro: 'Chủ nhà',
     },
-    menuLabels: ['Hôm nay', 'Tiền', 'Toà & phòng', 'Người thuê', 'Hợp đồng', 'Sự cố', 'Báo cáo', 'Giá dịch vụ & cài đặt', 'Thành viên', 'Thanh toán tự động', 'Lịch xem phòng', 'An toàn PCCC', 'Nhật ký'],
+    menuLabels: ['Hôm nay', 'Thông báo', 'Tiền', 'Báo cáo', 'Toà & phòng', 'Sự cố', 'Người thuê', 'Hợp đồng', 'Giá dịch vụ & cài đặt', 'Thành viên', 'Thanh toán tự động', 'Lịch xem phòng', 'An toàn PCCC', 'Nhật ký'],
   },
   {
     nguoiDung: {
@@ -49,7 +49,7 @@ const MENU_BY_ROLE: Array<{
       vaiTro: 'QUAN_LY',
       tenVaiTro: 'Quản lý toà nhà',
     },
-    menuLabels: ['Hôm nay', `Tháng ${new Date().getMonth() + 1}`, 'Thu tiền', 'Phòng', 'Người thuê', 'Hợp đồng', 'Lịch xem phòng', 'Sự cố', 'An toàn PCCC', 'Báo cho cư dân', 'Giá dịch vụ'],
+    menuLabels: ['Hôm nay', 'Thông báo', `Tháng ${new Date().getMonth() + 1}`, 'Thu tiền', 'Phòng', 'Sự cố', 'Lịch xem phòng', 'Người thuê', 'Hợp đồng', 'An toàn PCCC', 'Giá dịch vụ'],
   },
   {
     nguoiDung: {
@@ -111,6 +111,34 @@ describe('App role navigation', () => {
     },
   )
 
+  it('giữ lựa chọn giao diện tối khi dựng lại khung và trở về sáng bằng cùng nút', async () => {
+    const html = document.documentElement
+    const nut = () => mountedApp!.container.querySelector<HTMLButtonElement>('button[aria-label="Giao diện tối"]')!
+    localStorage.removeItem('ma.theme')
+    delete html.dataset.theme
+    try {
+      mountedApp = await mountAppAndLogin(MENU_BY_ROLE[2].nguoiDung)
+      expect(nut()).not.toBeNull()
+      expect(nut().getAttribute('aria-pressed')).toBe('false')
+      expect(html.dataset.theme).not.toBe('dark')
+      await act(async () => nut().click())
+      expect(nut().getAttribute('aria-pressed')).toBe('true')
+      expect(html.dataset.theme).toBe('dark')
+      await act(async () => mountedApp!.root.unmount())
+      mountedApp = null
+      delete html.dataset.theme
+      mountedApp = await mountAppAndLogin(MENU_BY_ROLE[2].nguoiDung)
+      expect(nut().getAttribute('aria-pressed')).toBe('true')
+      expect(html.dataset.theme).toBe('dark')
+      await act(async () => nut().click())
+      expect(nut().getAttribute('aria-pressed')).toBe('false')
+      expect(html.dataset.theme).not.toBe('dark')
+    } finally {
+      localStorage.removeItem('ma.theme')
+      delete html.dataset.theme
+    }
+  })
+
   it('FR-AUT-04 shows the manager shell with job-based groups, a fixed building box and a slim top bar', async () => {
     const quanLyToaNha = MENU_BY_ROLE[2]
     mountedApp = await mountAppAndLogin(quanLyToaNha.nguoiDung)
@@ -152,7 +180,8 @@ describe('App role navigation', () => {
     expect(mountedApp.container.textContent).toContain('Thông báo')
     expect(mountedApp.container.textContent).toContain('Phòng 302 báo hỏng')
     expect(mountedApp.container.querySelector('[data-testid="topbar-notifications"]')?.textContent).toContain('1')
-    expect(mountedApp.container.querySelector('[data-testid="topbar-notifications"]')?.getAttribute('href')).toBe('/thong-bao')
+    expect(mountedApp.container.querySelector('nav a[href="/thong-bao"]')?.getAttribute('aria-current')).toBe('page')
+    expect(mountedApp.container.querySelector('nav a[href="/thong-bao"] .count')?.textContent).toBe('1')
   })
 
   it('FR-MNT-02 removes the shell unread badge after the notification is marked as read', async () => {
@@ -208,6 +237,17 @@ describe('App role navigation', () => {
     mountedApp = { container, root }
     await act(async () => { root.render(<App />) })
     await vi.waitFor(() => expect(container.querySelector('.tk-than form')).not.toBeNull())
+  })
+
+  it('cập nhật tiêu đề tab sau đăng nhập và khi chuyển màn trong app', async () => {
+    mountedApp = await mountAppAndLogin(MENU_BY_ROLE[2].nguoiDung)
+    expect(window.location.pathname).toBe('/hom-nay')
+    expect(document.title).toBe('Hôm nay — Lumor')
+    await act(async () => {
+      window.history.pushState({}, '', '/su-co?id=332')
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    expect(document.title).toBe('Sự cố — Lumor')
   })
 
   it('NFR-USA-01 hides the manager sidebar at 360px behind a ☰ drawer that traps focus, closes on Esc and returns focus', async () => {
@@ -346,7 +386,7 @@ describe('App role navigation', () => {
     await vi.waitFor(() => {
       expect(mountedApp!.container.querySelector('[data-testid="maintenance-cost-report-screen"]')).not.toBeNull()
     })
-    expect(mountedApp.container.querySelector('nav[aria-label="Các mục của trang"] a[aria-current="page"]')?.textContent).toBe('Chi phí bảo trì')
+    expect(mountedApp.container.querySelector('nav[aria-label="Báo cáo"] a[aria-current="page"]')?.textContent).toBe('Chi phí bảo trì')
     expect(mountedApp.container.querySelector('nav[data-navigation-layout] a[aria-current="page"]')?.textContent).toBe('Báo cáo')
 
     const quanLy = MENU_BY_ROLE[2]
@@ -500,9 +540,7 @@ describe('App role navigation', () => {
       expect(mountedApp!.container.textContent).toContain('101')
     })
 
-    const roomForm = mountedApp.container.querySelector('[data-testid="room-form"]')
-    expect(roomForm).not.toBeNull()
-    expect(roomForm?.textContent).not.toContain('Trạng thái')
+    expect(mountedApp.container.querySelector('[data-testid="room-form"]')).toBeNull()
 
     await act(async () => {
       setSelectValue(mountedApp!.container.querySelector('select[name="tangLoc"]') as HTMLSelectElement, '3')
@@ -514,8 +552,12 @@ describe('App role navigation', () => {
       expect(mountedApp!.container.textContent).not.toContain('101')
     })
 
+    await act(async () => findButton(mountedApp!.container, 'Khai báo phòng mới').click())
     await act(async () => {
-      setInputValue(roomForm!.querySelector('input[name="soPhong"]') as HTMLInputElement, '305')
+      const roomForm = mountedApp!.container.querySelector('[data-testid="room-form"]') as HTMLFormElement
+      expect(roomForm.closest('dialog')).not.toBeNull()
+      expect(roomForm.textContent).not.toContain('Trạng thái')
+      setInputValue(roomForm.querySelector('input[name="soPhong"]') as HTMLInputElement, '305')
       setInputValue(roomForm!.querySelector('input[name="tang"]') as HTMLInputElement, '3')
       setInputValue(roomForm!.querySelector('input[name="dienTich"]') as HTMLInputElement, '22.50')
       setInputValue(roomForm!.querySelector('input[name="sucChua"]') as HTMLInputElement, '4')
@@ -545,8 +587,9 @@ describe('App role navigation', () => {
 
     await act(async () => {
       setSelectValue(mountedApp!.container.querySelector('select[name="tangLoc"]') as HTMLSelectElement, '')
-      findButton(mountedApp!.container, 'Xem trước dãy phòng').click()
+      findButton(mountedApp!.container, 'Khai báo phòng mới').click()
     })
+    await act(async () => findButton(mountedApp!.container, 'Khai báo hàng loạt').click())
 
     const previewForm = await vi.waitFor(() => {
       const form = mountedApp!.container.querySelector('[data-testid="room-batch-form"]')
@@ -593,9 +636,8 @@ describe('App role navigation', () => {
       expect(mountedApp!.container.querySelector('[data-testid="room-catalog"]')).not.toBeNull()
     })
 
-    await act(async () => {
-      findButton(mountedApp!.container, 'Xem trước dãy phòng').click()
-    })
+    await act(async () => findButton(mountedApp!.container, 'Khai báo phòng mới').click())
+    await act(async () => findButton(mountedApp!.container, 'Khai báo hàng loạt').click())
 
     const previewForm = await vi.waitFor(() => {
       const form = mountedApp!.container.querySelector('[data-testid="room-batch-form"]')
@@ -669,6 +711,7 @@ describe('App role navigation', () => {
       expect(mountedApp!.container.textContent).not.toContain('201')
     })
 
+    await act(async () => findButton(mountedApp!.container, 'Khai báo phòng mới').click())
     const roomForm = mountedApp!.container.querySelector('[data-testid="room-form"]') as HTMLFormElement
     await act(async () => {
       setInputValue(roomForm.querySelector('input[name="soPhong"]') as HTMLInputElement, '205')

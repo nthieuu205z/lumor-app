@@ -105,11 +105,11 @@ export default function HopDongQuanLy({ token, mobile = false }: Props): React.R
   const cot = useMemo(() => cotHopDong(toa.danhSach.find((t) => t.id === toaNhaId)?.ten ?? ''), [toa.danhSach, toaNhaId])
 
   return (
-    <section data-testid="manager-contract-screen" data-layout-variant={variant} aria-labelledby="manager-contract-title" style={{ display: 'grid', gap: 16, minWidth: 0 }}>
-      <style>{CSS_THE_MOBILE}</style>
+    <section className="hd-trang" data-testid="manager-contract-screen" data-layout-variant={variant} aria-labelledby="manager-contract-title" style={{ display: 'grid', gap: 16, minWidth: 0 }}>
+      <style>{CSS_DANH_SACH}</style>
       <DauTrang
         tieuDe={<span id="manager-contract-title">Hợp đồng</span>}
-        phu={`${tenToa} · ${hieuLuc.length} đang hiệu lực · giữ cọc ${dinhDangTien(tongCoc)} ₫`}
+        phu={tenToa}
         hanhDong={
           <>
           {toa.canChonTaiCho ? (
@@ -126,6 +126,7 @@ export default function HopDongQuanLy({ token, mobile = false }: Props): React.R
         }
       />
 
+      <div className="v-contract-summary"><span>{hieuLuc.length} đang hiệu lực</span><span>Giữ cọc <strong>{dinhDangTien(tongCoc)} ₫</strong></span></div>
       {boLoc.sapHetHan ? (
         <p data-contract-filter className="row-wrap" style={{ margin: '12px 0 0' }}>
           <FilterChip active data-contract-expiring-filter onRemove={() => setBoLoc((current) => ({ ...current, sapHetHan: false }))}>Đang lọc hợp đồng sắp hết hạn</FilterChip>
@@ -167,15 +168,47 @@ export default function HopDongQuanLy({ token, mobile = false }: Props): React.R
   )
 }
 
-const CSS_THE_MOBILE = `@media (min-width: 768px) { .hd-bang .table td { white-space: nowrap } }
-.hd-bang > .tabs { padding: 0 8px; }
+const CSS_DANH_SACH = `
+.hd-trang .ma-dautrang-hang { align-items: center }
+body .ma-app-shell .card.hd-bang { border-top: 0; padding-top: 0 }
+.hd-bang .tabs { padding: 0; min-width: 0 }
+.hd-bang .tab { height: var(--ma-control-h); flex-shrink: 0 }
+.hd-bang .tab .n { min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums }
+body .hd-bang .v-data .table-toolbar { margin-block: 8px 12px }
+.hd-bang .td-acts .btn { min-inline-size: 116px; padding-inline: 6px; white-space: nowrap }
 .hd-cham { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; background: var(--ma-text-muted); }
 .hd-cham.canh { background: var(--ma-waiting-border); }
+.hd-bang .table-wrap { margin-inline: 0; padding-inline: 0 }
+@media (min-width: 768px) {
+  .hd-bang .table :is(th:last-child, td[data-the="hanh-dong"]) { text-align: center; padding-inline: 12px }
+  .hd-bang .td-acts { justify-content: center }
+  .hd-bang td.num { white-space: nowrap }
+}
+@media (min-width: 1100px) {
+  .hd-bang { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 320px); align-items: center; column-gap: 16px }
+  .hd-bang > .v-data { display: contents }
+  .hd-bang > .empty, .hd-bang .v-data > :not(.table-toolbar) { grid-column: 1 / -1; min-width: 0 }
+  body .hd-bang .v-data .table-toolbar { margin-block: 0 }
+  .hd-bang .v-data > :is(.bulkbar, .table-wrap) { margin-top: 12px }
+}
+@media (min-width: 768px) and (max-width: 999px) {
+  .hd-bang .table :is(th, td) { padding-inline: 4px }
+  .hd-bang .table th { white-space: normal }
+  .hd-bang .table :is(th, td):first-child { padding-inline: 0 }
+  .hd-bang .table :is(th, td):last-child { position: sticky; right: 0; padding-inline: 8px }
+  .hd-bang .table td:last-child { background: var(--ma-bg-card) }
+  .hd-bang .table tr.is-selected td:last-child { background: var(--ma-bg-row-selected) }
+  .hd-bang .td-sub { display: none }
+  .hd-bang .td-acts .btn { min-inline-size: 96px; padding-inline: 4px; font-size: 12px }
+}
 @media (max-width: 767px) {
-  .hd-bang > .tabs { padding: 0; } .hd-bang > .tabs .tab { padding: 0 8px; gap: 6px }
-  /* Thẻ một bố cục: ô chọn | dòng 1 Phòng · Toà, dòng 2 người thuê, dòng 3 giá + hạn, dòng 4 tình trạng. */
-  .hd-bang .table.table-cards tbody tr { display: grid; grid-template-columns: 32px auto minmax(0, 1fr); align-items: start; gap: 4px 12px }
-  .hd-bang .table.table-cards tbody td { flex: none; grid-column: 2 / -1; min-width: 0; overflow-wrap: anywhere }
+  .hd-trang .ma-dautrang-act { width: auto }
+  .hd-bang .tabs { flex-wrap: wrap; overflow: visible }
+  .hd-bang .tab { padding-inline: 6px; gap: 4px; font-size: 13px }
+  .hd-bang .tab .n { padding-inline: 4px; font-size: 12px }
+  body .hd-bang .v-data .input-wrap { max-width: none }
+  .hd-bang .table.table-cards tbody tr { display: grid; grid-template-columns: 32px minmax(0, .9fr) minmax(0, 1.1fr); align-items: start; gap: 4px 12px }
+  .hd-bang .table.table-cards tbody td { display: block; flex: none; grid-column: 2 / -1; min-width: 0; height: auto; border: 0; padding: 0; overflow-wrap: anywhere }
   .hd-bang .table.table-cards tbody td:not([data-the])::before { content: none }
   .hd-bang .table.table-cards tbody td[data-label="Người thuê"] { grid-row: 2 }
   .hd-bang .table.table-cards tbody td:first-child { grid-column: 1; grid-row: 1 / span 4; align-self: center }
@@ -185,9 +218,10 @@ const CSS_THE_MOBILE = `@media (min-width: 768px) { .hd-bang .table td { white-s
   .hd-bang .table.table-cards tbody td[data-label="Phòng"] .td-sub { margin: 0 }
   .hd-bang .table.table-cards tbody td[data-label="Giá thuê"] { grid-row: 3; grid-column: 2; text-align: left }
   .hd-bang .table.table-cards tbody td[data-label="Thời hạn"] { grid-row: 3; grid-column: 3; color: var(--ma-text-secondary) }
-  .hd-bang .table.table-cards tbody td[data-label="Cọc"], .hd-bang .table.table-cards tbody td[data-the="hanh-dong"] { display: none }
-  .hd-bang .table.table-cards tbody td[data-label="Tình trạng"] { grid-row: 4 }
-  .hd-bang .table.table-cards tbody td[data-label="Tình trạng"]::before { content: "Tình trạng: "; color: var(--ma-text-secondary) }
+  .hd-bang .table.table-cards tbody td[data-label="Tình trạng"] { grid-row: 4; grid-column: 2; align-self: center }
+  .hd-bang .table.table-cards tbody td[data-the="hanh-dong"] { grid-row: 4; grid-column: 3; justify-self: end }
+  .hd-bang .td-acts .btn { min-height: 44px }
+  .hd-bang .table.table-cards tbody td[data-label="Cọc"] { display: none }
 }`
 
 function soNgayTu(ngay: string): number {

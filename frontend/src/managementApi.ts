@@ -31,7 +31,7 @@ export type Service = { id: number; toaNhaId: number; ten: string; cachTinh: str
 export type Occupant = { id: number; nguoiThueId: number; hoTen: string; quanHe: string; tuNgay: string; denNgay: string | null }
 export type Worker = { id: number; hoTen: string; soDienThoai: string }
 
-/** GET /api/cong/thanh-toan: toà của người thuê và tổ chức đã bật payOS chưa (không còn số tài khoản; false = thanh toán trực tiếp cho quản lý). */
+/** GET /api/cong/thanh-toan: toà của người thuê và tổ chức đã bật payOS chưa (không còn số tài khoản; false = chưa thể thu). */
 export type ThongTinThanhToanCong = { toaNhaId: number; tenToaNha: string; payosBat: boolean }
 export const fetchThanhToanCong = (token: string) => managementRequest<ThongTinThanhToanCong>(token, '/api/cong/thanh-toan')
 
@@ -45,6 +45,7 @@ export const themGhiChuLienHe = (token: string, nguoiThueId: number, noiDung: st
 export type TrangThaiYeuCauPayos = 'CHO' | 'DA_NHAN' | 'DA_NHAN_MOT_PHAN' | 'HET_HAN' | 'HUY' | 'CAN_XU_LY'
 /** POST tạo/dùng lại yêu cầu. `qrCode` là chuỗi EMV; số tiền là chuỗi thập phân như mọi API tiền khác. */
 export type YeuCauPayos = { id: number; trangThai: TrangThaiYeuCauPayos; soTien: string; qrCode: string; checkoutUrl: string; hetHanLuc: string; tenTkNhan?: string | null; cuoi4TkNhan?: string | null; /** Số hoá đơn (tháng) QR trả; thiếu = 1. */ soHoaDon?: number }
+export type KetQuaTaoQrCoc = YeuCauPayos | { trangThai: 'DA_COC'; id: null; soTien: string; qrCode: null; checkoutUrl: null; hetHanLuc: null }
 export type TinhTrangYeuCauPayos = { trangThai: TrangThaiYeuCauPayos; soTien: string; daNhan: string; hoaDonTrangThai: string; conNo: string; hetHanLuc: string }
 export const taoYeuCauPayosCong = (token: string, hoaDonId: number) => managementRequest<YeuCauPayos>(token, `/api/cong/hoa-don/${hoaDonId}/payos`, 'POST')
 /** Một QR trả gộp nhiều hoá đơn còn nợ của cùng hợp đồng; số tiền do server tính. */

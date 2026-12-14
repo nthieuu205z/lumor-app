@@ -27,7 +27,9 @@ import {
   type ThongTinGiaDichVuPhongDto,
 } from './api'
 import { MoiVaoArdo } from './thanhVien/MoiVaoArdo'
-import { downloadManagementFile, managementRequest, type Service, type Tenant } from './managementApi'
+import { downloadManagementFile, fetchYeuCauPayos, managementRequest, type Service, type Tenant, type KetQuaTaoQrCoc } from './managementApi'
+import { financeRequest } from './financeApi'
+import QrPayos from './QrPayos'
 import { BuildingSelect, Field, Feedback, SaveButton, fieldStyle, gridStyle, panelStyle, rowStyle, today, useAction, useBuildings } from './ManagementShared'
 import { Button } from './design/core/Button'
 import { dinhDangTien } from './design/core/format'
@@ -83,11 +85,10 @@ const tabActiveStyle: CSSProperties = {
   fontSize: 13.5,
   fontWeight: 600,
   border: 'none',
-  borderBottom: '3px solid var(--ma-brand-accent)',
-  background: 'transparent',
-  color: 'var(--ma-brand-accent)',
+  borderRadius: 8,
+  background: 'var(--ma-bg-nav-active)',
+  color: 'var(--ma-text-primary)',
   cursor: 'pointer',
-  marginBottom: -2,
 }
 
 const tabInactiveStyle: CSSProperties = {
@@ -96,11 +97,10 @@ const tabInactiveStyle: CSSProperties = {
   fontSize: 13.5,
   fontWeight: 500,
   border: 'none',
-  borderBottom: '3px solid transparent',
+  borderRadius: 8,
   background: 'transparent',
   color: 'var(--ma-text-secondary)',
   cursor: 'pointer',
-  marginBottom: -2,
 }
 
 export type FormTaoHopDong = { phongId: string; nguoiThueId: string; ngayBatDau: string; ngayKetThuc: string; giaThue: string; tienCoc: string; soNgayBaoTruoc: string }
@@ -235,6 +235,11 @@ export default function HopDongThaoTac({
   const isControlled = selectedHopDongId !== undefined
   const [internalSelected, setInternalSelected] = useState<number | null>(null)
   const selected = isControlled ? selectedHopDongId : internalSelected
+  const [hienQrCoc, setHienQrCoc] = useState(false)
+  const taoQrCoc = useCallback(() => financeRequest<KetQuaTaoQrCoc>(token, `/api/hop-dong/${selected}/coc/payos`, 'POST'), [token, selected])
+  const layTinhTrangQrCoc = useCallback((id: number) => fetchYeuCauPayos(token, id), [token])
+
+  useEffect(() => setHienQrCoc(false), [selected])
 
   const setSelected = useCallback((id: number | null) => {
     setInternalSelected(id)
@@ -942,9 +947,12 @@ export default function HopDongThaoTac({
                 </Button>
 
                 {contract.trangThai === 'CHO_KY' ? (
-                  <Button blocked={action.busy} onClick={() => void command('nhan-coc')}>
-                    ✓ Chuyển sang đã cọc
-                  </Button>
+                  <div>
+                    <Button blocked={action.busy} onClick={() => setHienQrCoc((open) => !open)}>
+                      {hienQrCoc ? 'Đóng QR thu cọc' : 'Tạo QR thu cọc'}
+                    </Button>
+                    {hienQrCoc && selected != null ? <QrPayos taoYeuCau={taoQrCoc} layTinhTrang={layTinhTrangQrCoc} onDaNhan={() => { setHienQrCoc(false); void load(activeBuildingId) }} thuCoc /> : null}
+                  </div>
                 ) : null}
 
                 {contract.trangThai === 'DA_COC' ? (
@@ -953,24 +961,7 @@ export default function HopDongThaoTac({
                   </Button>
                 ) : null}
 
-                <a
-                  href="/thu-tien"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    padding: '8px 14px',
-                    borderRadius: 'var(--ma-radius)',
-                    background: 'var(--ma-bg-card)',
-                    border: '1px solid var(--ma-border-default)',
-                    color: 'var(--ma-text-primary)',
-                    textDecoration: 'none',
-                    fontSize: 13,
-                    fontWeight: 600,
-                  }}
-                >
-                  💰 Ghi nhận giao dịch cọc
-                </a>
+
               </div>
             </div>
             )}
@@ -978,7 +969,7 @@ export default function HopDongThaoTac({
             {/* KHU VỰC BỘ HỒ SƠ HỢP ĐỒNG THUÊ & CHỐT PHÁP LÝ (5 BƯỚC) */}
             {tt === 'KY' && (contract.trangThai === 'CHO_KY' || contract.trangThai === 'DA_COC') ? (
               <div style={rowStyle}>
-                {contract.trangThai === 'CHO_KY' ? <Button blocked={action.busy} onClick={() => void command('nhan-coc')}>✓ Chuyển sang đã cọc</Button> : null}
+
                 {contract.trangThai === 'DA_COC' ? <Button blocked={action.busy || hoSo?.trangThaiTaiLieu !== 'DA_GHI_NHAN_KY'} blockedReason={hoSo?.trangThaiTaiLieu === 'DA_GHI_NHAN_KY' ? undefined : 'Cần ghi nhận ký trước (mục Hồ sơ hợp đồng bên dưới).'} onClick={() => void command('kich-hoat')}>⚡ Kích hoạt hợp đồng</Button> : null}
               </div>
             ) : null}
@@ -1473,8 +1464,7 @@ export default function HopDongThaoTac({
                         value={dossierForm.phuongThucThanhToan || 'CHUYEN_KHOAN'}
                         onChange={(e) => setDossierForm({ ...dossierForm, phuongThucThanhToan: e.target.value })}
                       >
-                        <option value="CHUYEN_KHOAN">Chuyển khoản ngân hàng</option>
-                        <option value="TIEN_MAT">Tiền mặt</option>
+                        <option value="CHUYEN_KHOAN">Chuyển khoản qua QR payOS</option>
                       </select>
                     </Field>
 

@@ -120,6 +120,7 @@ export function ManBatDau(p: Props) {
           {loiMoi ? <p className="loi" role="alert">{loiMoi}</p> : null}
         </section>
       ) : null}
+      <p className="bd-cuoi"><a className="lk" href="/tim-phong">Chỉ đang tìm phòng? Xem phòng trống, không cần tham gia tổ chức nào</a></p>
       <div className="bd-chon">
         <section className="bd-o" aria-labelledby="bd-tao">
           <h2 className="t3" id="bd-tao">Tạo tổ chức của tôi</h2>
@@ -139,7 +140,6 @@ export function ManBatDau(p: Props) {
           <NhapMa token={token} vaoPhien={vaoPhien} />
         </section>
       </div>
-      <p className="bd-cuoi"><a className="lk" href="/tim-phong">Chỉ đang tìm phòng? Xem phòng trống, không cần tham gia tổ chức nào</a></p>
     </KhungBatDau>
   )
 }

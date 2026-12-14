@@ -38,6 +38,18 @@ public class YeuCauThanhToanPayosController {
         return service.taoGopChoNhanVien(toaNhaId, yeuCau == null ? null : yeuCau.hoaDonIds(), nguoiDung(request));
     }
 
+    /** QR trả hoá đơn quyết toán (không kỳ); số tiền do server tính. */
+    @PostMapping("/api/hop-dong/{hopDongId}/hoa-don-quyet-toan/{hoaDonId}/payos")
+    public YeuCauPayosDto taoQuyetToan(@PathVariable Long hopDongId, @PathVariable Long hoaDonId, HttpServletRequest request) {
+        return service.taoQuyetToanChoNhanVien(hopDongId, hoaDonId, nguoiDung(request));
+    }
+
+    /** QR thu cọc = cọc thoả thuận trừ cọc đã thu. */
+    @PostMapping("/api/hop-dong/{hopDongId}/coc/payos")
+    public YeuCauPayosDto taoCoc(@PathVariable Long hopDongId, HttpServletRequest request) {
+        return service.taoCocChoNhanVien(hopDongId, nguoiDung(request));
+    }
+
     @GetMapping("/api/payos/yeu-cau/{id}")
     public TinhTrangYeuCauPayosDto tinhTrang(@PathVariable Long id, HttpServletRequest request) {
         return service.tinhTrang(id, nguoiDung(request));

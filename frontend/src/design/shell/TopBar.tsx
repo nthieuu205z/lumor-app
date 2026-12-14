@@ -14,6 +14,7 @@ export interface TopBarProps extends React.HTMLAttributes<HTMLDivElement> {
   onTim?: () => void
   /** Khe của ChuongThongBao (x7). Khe trống thì dùng link `notificationHref`. */
   chuong?: React.ReactNode
+  doiGiaoDien?: React.ReactNode
   notifications?: number
   notificationHref?: string
   /** Chỉ truyền khi không có sidebar (Thợ, Khách thuê): nút Đăng xuất dạng icon. Sidebar/ngăn menu có khối người dùng riêng. */
@@ -28,7 +29,7 @@ export interface TopBarProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 /** Thanh trên: Tìm nhanh + chuông có số. Không còn "Không gian quản lý · ngày" hay breadcrumb lặp tiêu đề. */
-export function TopBar({ tieuDe, toChuc, onMoMenu, menuDangMo = false, onTim, chuong, notifications, notificationHref, onLogout, compact = false, building, period, periodStatus, search = 'Tìm nhanh', className, ...rest }: TopBarProps): React.ReactElement {
+export function TopBar({ tieuDe, toChuc, onMoMenu, menuDangMo = false, onTim, chuong, doiGiaoDien, notifications, notificationHref, onLogout, compact = false, building, period, periodStatus, search = 'Tìm nhanh', className, ...rest }: TopBarProps): React.ReactElement {
   if (building !== undefined) {
     return <TopBarCu building={building} period={period ?? ''} periodStatus={periodStatus} search={search} notifications={notifications} notificationHref={notificationHref} onLogout={onLogout} compact={compact} className={className} {...rest} />
   }
@@ -56,6 +57,7 @@ export function TopBar({ tieuDe, toChuc, onMoMenu, menuDangMo = false, onTim, ch
         </button>
       ) : null}
       <div className="push row">
+        {doiGiaoDien}
         <span className="chuong-slot">{chuong}</span>
         {chuongLink}
         {onLogout ? (

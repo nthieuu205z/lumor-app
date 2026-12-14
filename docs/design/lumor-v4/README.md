@@ -22,7 +22,7 @@ Bảng brief có bảy dòng. Điện và nước là route riêng của Chủ �
 | [Chủ · Báo cáo](prototype/index.html#/chu/bao-cao) | So sánh đã gửi và đã thu theo tháng, tuổi nợ và tổng từng toà. Chọn kỳ, toà, xem Tổng quan để xếp nợ theo số ngày hoặc số tiền. Nút tải cạnh tab xuất bảng. |
 | [Chủ · Điện và nước](prototype/index.html#/chu/bao-cao/tieu-thu) | Lấy phòng 101 vì có chuỗi đo liên tục. Đổi điện/nước, lọc phòng và tháng, tìm chỉ số thiếu, chọn toà để xem tình trạng đối soát. Không so kWh với m³ trên cùng trục. |
 | [Quản lý · Hôm nay](prototype/index.html#/ql/hom-nay) | Đưa số công tơ thiếu và phòng cần bổ sung lên trước. Tách việc khỏi lịch xem phòng; xác nhận ngay tại dòng. |
-| [Quản lý · Thu tiền](prototype/index.html#/ql/thu-tien) | Tìm người, phòng, mã; lọc, sắp xếp, phân trang, nhắc nhiều người, xem nợ từng tháng. Một QR chỉ gộp hoá đơn của một người. Ghi tay là nhánh phụ; chuyển khoản ngoại lệ cần lý do ít nhất 10 ký tự. Có tab đã thu, hoá đơn tháng trước, thu cọc và quyết toán. |
+| [Quản lý · Thu tiền](prototype/index.html#/ql/thu-tien) | Tìm người, phòng, mã; lọc, sắp xếp, phân trang, nhắc nhiều người, xem nợ từng tháng. Một QR chỉ gộp hoá đơn của một người. Chỉ thu qua QR payOS, không tiền mặt (Chủ tịch chốt 13/12/2026); tổ chức chưa bật payOS thì chưa thu được. Tiền cọc cũng thu qua QR; bỏ chuyển khoản ngoại lệ (Chủ tịch chốt 13/12). Tiền công Thợ giữ nguyên. Có tab đã thu, hoá đơn tháng trước, thu cọc và quyết toán. |
 | [Thợ · Việc của tôi](prototype/index.html#/tho/viec-tho) | Phòng, toà, hiện trạng rồi đến gọi và báo xong. Mở liên hệ để xem địa chỉ, quản lý và lịch sử. Hoàn tác trong 10 giây. Tổng quan tách khỏi danh sách cần xử lý. |
 | [Người thuê · Cần trả](prototype/index.html#/khach/can-tra) | Tổng nợ và hạn cũ nhất xuất hiện trước. Trả tất cả hoặc mở một tháng để xem khoản mục và trả riêng. Gói bốn tháng vừa một màn 390×844. |
 | [QTHT · Nền tảng](prototype/index.html#/qtht/nen-tang) | Tìm tên/mã, lọc trạng thái, xem lần đăng nhập và số thành viên trước khi khoá. Từ chối lý do toàn khoảng trắng. Có mở khoá. Đây là dữ liệu minh hoạ. |
@@ -64,5 +64,5 @@ Chạy lại trong thư mục này: đặt `TASTE_CDP` là đường dẫn tuy�
 1. Có giữ Tổng quan riêng với Báo cáo? Đề xuất giữ đường dẫn nhưng gom dưới Báo cáo, mở Doanh thu mặc định để tránh hai nơi bắt đầu.
 2. Mặc định xem khoảng nào? Đề xuất sáu tháng gồm tháng đang mở, ghi rõ kỳ chưa kết thúc để không hiểu nhầm mức giảm.
 3. Nên xếp việc khẩn hay nợ trước trên điện thoại Chủ? Đề xuất việc khẩn sau dải tiền; tổng nợ vẫn bấm được ngay.
-4. Khi vào Thu tiền, mở QR hay ghi tay? Đề xuất mở chọn kỳ payOS mặc định, chỉ đưa ghi tay lên trước khi tổ chức chưa bật.
+4. ~~Mở QR hay ghi tay~~ → Chủ tịch chốt 13/12/2026: chỉ QR payOS, bỏ tiền mặt. Câu 1–3: đã duyệt theo đề xuất.
 5. Thanh đáy người thuê có cần cả sáu mục? Đề xuất đưa Hợp đồng và Điện nước vào menu khi màn hẹp hơn 390px, giữ đủ chức năng.

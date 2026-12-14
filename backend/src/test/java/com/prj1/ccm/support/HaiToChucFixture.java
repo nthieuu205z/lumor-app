@@ -7,6 +7,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Hai tổ chức A, B có dữ liệu thật + 8 danh tính thử cho mỗi tổ chức (spec §5.4).
@@ -14,6 +15,8 @@ import java.util.UUID;
  * dữ liệu của X được gắn cho thành viên X của M1..M4 (quyền toà, thợ xử lý, người nhận thông báo, hồ sơ người thuê).
  */
 public final class HaiToChucFixture {
+    private static final AtomicLong SO = new AtomicLong(100_000);
+
     /** Một tổ chức. {@code thanhVien}: CHU, QL, THO, NT (chỉ thuộc tổ chức này), M1..M4 (thành viên của tài khoản hai nơi). */
     public record ToChuc(String nhan, long id, long toaNhaId, long phongId, long phong2Id, long dichVuId, long kyId,
                          long nguoiThueId, long hopDongId, long hoaDonId, long yeuCauId, long thongBaoChungId,
@@ -154,7 +157,7 @@ public final class HaiToChucFixture {
     }
 
     private String sdt() {
-        return "0966" + String.format("%06d", Math.abs(UUID.randomUUID().getMostSignificantBits()) % 1_000_000);
+        return "0966" + SO.incrementAndGet();
     }
 
     private long phong(long toa, String so) {

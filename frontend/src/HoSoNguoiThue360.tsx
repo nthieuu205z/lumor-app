@@ -353,10 +353,10 @@ export default function HoSoNguoiThue360({ token, mobile, thamSo }: TrangProps) 
         { nhan: 'Hợp đồng', giaTri: dangThue ? `còn ${hd0.soNgayConLai} ngày` : hd0?.tenTrangThai ?? '—', phu: hd0 ? `đến ${dinhDangNgayIso(hd0.ngayKetThuc)}` : undefined },
       ]} />
       {du.khongTai.length ? <p className="banner banner-info" role="status"><Icon name="info" />Chưa tải được: {du.khongTai.join(', ')}. Phần còn lại vẫn đúng. <button type="button" className="nt-phu-nut" onClick={lai}>Tải lại</button></p> : null}
-      <nav className="tabs" aria-label="Các phần của hồ sơ">
+      <nav className="tabs v-record-tabs" aria-label="Các phần của hồ sơ">
         {TAB.map(([k, nhan]) => <a key={k} className="tab" href={tabHref(k)} aria-current={tab === k ? 'page' : undefined}>{nhan}{dem[k] !== undefined ? <span className="n">{dem[k]}</span> : null}</a>)}
       </nav>
-      <div className="cols">
+      <div className="cols v-file">
         <div className="side">{trai}</div>
         <div className="side">{phai}</div>
       </div>

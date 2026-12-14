@@ -1,0 +1,33 @@
+.pccc-trang { display: grid; gap: 16px; min-width: 0; width: 100%; }
+.pccc-trang .ma-dautrang-act:empty { display: none; }
+.pccc-trang .ma-dautrang-hang { align-items: center; }
+.pccc-context { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.pccc-context .den-han { color: var(--ma-waiting); }
+body .pccc-trang .v-jump { gap: 6px; padding-block: 0; }
+body .pccc-trang .v-jump button { min-height: var(--ma-control-h); }
+.pccc-trang .table-wrap { margin-inline: 0; padding-inline: 0; }
+.pccc-trang .td-sub { overflow-wrap: anywhere; }
+.pccc-trang #v-safety .td-acts .btn { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+.pccc-trang .empty { justify-items: start; text-align: start; padding: 8px 0; }
+.pccc-trang .empty .ill { display: none; }
+.pccc-trang .empty .h3 { font: var(--ma-text-body-sm); color: var(--ma-text-secondary); }
+.pccc-trang .tt-form:not(:first-child) { margin-top: 20px; }
+.pccc-trang .pccc-inline { display: flex; flex-wrap: wrap; align-items: end; }
+.pccc-inline .tt-luoi { flex: 1 1 min(100%, 680px); grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); }
+.pccc-inline .field { min-width: 0; }
+.pccc-trang .tt-form :is(.input, .select, .pccc-file) { height: var(--ma-control-h); min-width: 0; }
+.pccc-actions { display: flex; flex: 1 0 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.pccc-inline .pccc-actions { flex: 0 1 auto; margin-inline-start: auto; }
+.pccc-trang .pccc-edit-name { scroll-margin-block: 100px; }
+.pccc-trang .pccc-record { border-block-start: 1px solid var(--ma-line-200); padding-block-start: 20px; }
+.pccc-file { position: relative; display: flex; align-items: center; gap: 8px; padding-inline: 4px 10px; border: 1px solid var(--ma-line-300); border-radius: var(--ma-radius); background: var(--ma-bg-card); }
+.pccc-file input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.pccc-file:focus-within { outline: 2px solid var(--ma-focus-ring); outline-offset: 2px; }
+.pccc-file-button { flex: none; padding: 4px 8px; border-radius: calc(var(--ma-radius) - 3px); background: var(--ma-bg-sunken); color: var(--ma-text-primary); }
+.pccc-file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ma-text-secondary); }
+@media (max-width: 767px) {
+  .pccc-trang .table.table-cards tbody td[data-the="hanh-dong"] { display: block; flex-basis: 100%; }
+  .pccc-trang .table.table-cards tbody td[data-the="hanh-dong"] .td-acts { justify-content: flex-end; }
+  .pccc-trang .tt-form .tt-luoi { grid-template-columns: minmax(0, 1fr); }
+  .pccc-trang .pccc-check-item { padding-block: 12px; border-block-start: 1px solid var(--ma-line-200); }
+}

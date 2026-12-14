@@ -52,17 +52,17 @@ export default function NenTang({ token }: { token: string }) {
   return (
     <section style={{ display: 'grid', gap: 16, minWidth: 0 }} aria-labelledby="nen-tang-tieu-de" data-testid="nen-tang">
       <DauTrang tieuDe={<span id="nen-tang-tieu-de">Nền tảng</span>} phu={`${ds.length} tổ chức · ${dem('HOAT_DONG')} hoạt động · ${dem('BI_KHOA')} đã khoá`} />
+      {loi ? <div role="alert"><ScreenNotice tone="urgent">{loi}</ScreenNotice></div> : null}
+      {tin ? <Toast>{tin}</Toast> : null}
+      {ds.length === 0 && !loi ? <EmptyState title="Chưa có tổ chức nào." /> : (
+        <Card><DataTable rows={ds} columns={cot} getRowId={(t) => t.id} chips={chips} defaultChip="TAT_CA" timTheo={(t) => `${t.ten} ${t.ma}`} searchLabel="Tìm tên hoặc mã tổ chức" noun="tổ chức" pageSize={10} rowLabel={(t) => t.ten} /></Card>
+      )}
       {so ? <KhoiSo so={[
         { nhan: 'Tổ chức hoạt động', giaTri: so.toChucTheoTrangThai.HOAT_DONG ?? 0, phu: `${so.toChucTheoTrangThai.BI_KHOA ?? 0} đã khoá` },
         { nhan: 'Tổ chức mới', giaTri: so.toChucMoi7Ngay, phu: `7 ngày · ${so.toChucMoi30Ngay} trong 30 ngày` },
         { nhan: 'Tài khoản mới', giaTri: so.taiKhoanMoi7Ngay, phu: `7 ngày · ${so.taiKhoanMoi30Ngay} trong 30 ngày` },
         { nhan: 'Tổ chức có đăng nhập', giaTri: so.toChucCoDangNhap7Ngay, phu: '7 ngày qua' },
       ]} /> : null}
-      {loi ? <div role="alert"><ScreenNotice tone="urgent">{loi}</ScreenNotice></div> : null}
-      {tin ? <Toast>{tin}</Toast> : null}
-      {ds.length === 0 && !loi ? <EmptyState title="Chưa có tổ chức nào." /> : (
-        <Card><DataTable rows={ds} columns={cot} getRowId={(t) => t.id} chips={chips} defaultChip="TAT_CA" timTheo={(t) => `${t.ten} ${t.ma}`} searchLabel="Tìm tên hoặc mã tổ chức" noun="tổ chức" pageSize={10} rowLabel={(t) => t.ten} /></Card>
-      )}
       {khoa ? <ConfirmDialog title={`Khoá tổ chức ${khoa.ten}?`} variant="danger" confirmLabel="Khoá tổ chức"
         consequence={<>Toàn bộ {Object.values(khoa.thanhVienTheoVai).reduce((a, b) => a + b, 0)} thành viên <strong>không vào được</strong> cho tới khi mở khoá.
           <label className="field" style={{ display: 'block', marginTop: 12 }}><span className="label">Lý do khoá</span><input className="input" aria-label="Lý do khoá" aria-invalid={loiKhoa ? true : undefined} value={lyDo} onChange={(e) => { setLyDo(e.target.value); if (loiKhoa) setLoiKhoa(null) }} /></label>

@@ -63,6 +63,7 @@ class GiaHanHopDongIntegrationTest {
     void resetDatabase() {
         xoaNeuBangTonTai("NGUOI_O_CUNG");
         xoaNeuBangTonTai("HOP_DONG_DICH_VU");
+        xoaNeuBangTonTai("GIAO_DICH_COC");
         xoaNeuBangTonTai("HOP_DONG");
         jdbcTemplate.update("DELETE FROM NHAT_KY_THAO_TAC");
         jdbcTemplate.update("DELETE FROM NGUOI_THUE");
@@ -94,6 +95,7 @@ class GiaHanHopDongIntegrationTest {
         Long internetId = themDichVuCoBangGia(1L, "Internet", "250000.00");
         Long guiXeId = themDichVuCoBangGia(1L, "Giữ xe", "100000.00");
         Long hopDongCuId = themHopDong(phongId, nguoiThueId, "2040-01-01", "2040-09-01", "3500000.00", "3500000.00", "HIEU_LUC");
+        jdbcTemplate.update("INSERT INTO GIAO_DICH_COC(hop_dong_id, loai, so_tien, ngay, nguoi_thu_id) VALUES (?, 'THU_COC', 3500000, DATE '2040-01-01', 3)", hopDongCuId);
         themDichVuApDung(hopDongCuId, internetId, "250000.00");
         themDichVuApDung(hopDongCuId, guiXeId, "90000.00");
         themNguoiOCung(hopDongCuId, nguoiOCungConOId, "Bạn", "2040-03-01", null);
@@ -182,6 +184,7 @@ class GiaHanHopDongIntegrationTest {
         Long phongId = themPhong(1L, "802");
         Long nguoiThueId = themNguoiThue("Người thuê tăng giá", "0900008201", "079123456821");
         Long hopDongCuId = themHopDong(phongId, nguoiThueId, "2040-01-01", "2040-09-01", "3500000.00", "3500000.00", "HIEU_LUC");
+        jdbcTemplate.update("INSERT INTO GIAO_DICH_COC(hop_dong_id, loai, so_tien, ngay, nguoi_thu_id) VALUES (?, 'THU_COC', 3500000, DATE '2040-01-01', 3)", hopDongCuId);
 
         mockMvc.perform(post("/api/hop-dong/" + hopDongCuId + "/gia-han")
                         .header("Authorization", "Bearer " + managerToken)
@@ -189,7 +192,7 @@ class GiaHanHopDongIntegrationTest {
                         .content("{\"ngayKetThuc\":\"2041-09-01\",\"giaThue\":\"4000000.00\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.hopDong.giaThue").value("4000000.00"))
-                .andExpect(jsonPath("$.hopDong.tienCoc").value("3500000.00"))
+                .andExpect(jsonPath("$.hopDong.tienCoc").value("4000000.00"))
                 .andExpect(jsonPath("$.hopDong.trangThai").value("CHO_KY"))
                 .andExpect(jsonPath("$.tienCocCanThu").value("500000.00"))
                 .andExpect(jsonPath("$.canhBaoThongBaoGiaThue").value(true));

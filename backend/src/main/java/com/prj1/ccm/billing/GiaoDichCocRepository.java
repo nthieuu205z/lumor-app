@@ -21,7 +21,7 @@ class GiaoDichCocRepository {
     Optional<HopDongTrongPhamVi> timHopDong(Long hopDongId) {
         return jdbcTemplate.query(
                         """
-                                SELECT hd.id AS hop_dong_id, p.toa_nha_id, hd.tien_coc
+                                SELECT hd.id AS hop_dong_id, p.toa_nha_id, hd.tien_coc, hd.trang_thai
                                 FROM HOP_DONG hd
                                 JOIN PHONG p ON p.id = hd.phong_id
                                 WHERE hd.id = ?
@@ -36,7 +36,7 @@ class GiaoDichCocRepository {
     Optional<HopDongTrongPhamVi> timHopDongVaKhoa(Long hopDongId) {
         return jdbcTemplate.query(
                         """
-                                SELECT hd.id AS hop_dong_id, p.toa_nha_id, hd.tien_coc
+                                SELECT hd.id AS hop_dong_id, p.toa_nha_id, hd.tien_coc, hd.trang_thai
                                 FROM HOP_DONG hd
                                 JOIN PHONG p ON p.id = hd.phong_id
                                 WHERE hd.id = ?
@@ -50,15 +50,13 @@ class GiaoDichCocRepository {
     }
 
     java.math.BigDecimal tongThuCoc(Long hopDongId) {
-        return jdbcTemplate.queryForObject(
-                """
-                        SELECT COALESCE(SUM(so_tien), CAST(0.00 AS NUMERIC(15,2)))
-                        FROM GIAO_DICH_COC
-                        WHERE hop_dong_id = ? AND loai = 'THU_COC'
-                        """,
-                java.math.BigDecimal.class,
-                hopDongId
-        );
+        return jdbcTemplate.queryForObject("SELECT tong_thu FROM HOP_DONG_SO_DU_COC WHERE id = ?",
+                java.math.BigDecimal.class, hopDongId);
+    }
+
+    java.math.BigDecimal soDuCoc(Long hopDongId) {
+        return jdbcTemplate.queryForObject("SELECT so_du FROM HOP_DONG_SO_DU_COC WHERE id = ?",
+                java.math.BigDecimal.class, hopDongId);
     }
 
     java.math.BigDecimal tongCongNo(Long hopDongId) {
@@ -140,7 +138,8 @@ class GiaoDichCocRepository {
         return new HopDongTrongPhamVi(
                 resultSet.getLong("hop_dong_id"),
                 resultSet.getLong("toa_nha_id"),
-                resultSet.getBigDecimal("tien_coc")
+                resultSet.getBigDecimal("tien_coc"),
+                resultSet.getString("trang_thai")
         );
     }
 
@@ -151,13 +150,13 @@ class GiaoDichCocRepository {
                 LoaiGiaoDichCoc.valueOf(resultSet.getString("loai")),
                 resultSet.getBigDecimal("so_tien"),
                 resultSet.getObject("ngay", LocalDate.class),
-                resultSet.getLong("nguoi_thu_id"),
+                resultSet.getObject("nguoi_thu_id", Long.class),
                 resultSet.getString("ma_bien_lai"),
                 resultSet.getString("ly_do")
         );
     }
 
-    record HopDongTrongPhamVi(Long hopDongId, Long toaNhaId, java.math.BigDecimal tienCoc) {
+    record HopDongTrongPhamVi(Long hopDongId, Long toaNhaId, java.math.BigDecimal tienCoc, String trangThai) {
     }
 
     record GiaoDichCocMoi(

@@ -43,7 +43,6 @@ export function Toast({ children, undoLabel = 'Hoàn tác', onUndo, style, ...re
             minHeight: "var(--ma-hit-mobile)",
             padding: "0 4px",
             cursor: "pointer",
-            textDecoration: "underline",
             textUnderlineOffset: 3,
             whiteSpace: "nowrap",
           }}

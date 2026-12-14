@@ -466,6 +466,23 @@ class YeuCauSuaChuaIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.trangThai").value("DA_DONG"));
 
+        String hoTenTho = jdbcTemplate.queryForObject("SELECT ho_ten FROM NGUOI_DUNG WHERE id = 4", String.class);
+        jdbcTemplate.update("UPDATE NGUOI_DUNG SET ho_ten = 'Thợ lưu trong lịch sử', trang_thai = 'BI_KHOA' WHERE id = 4");
+        try {
+            mockMvc.perform(get("/api/yeu-cau-sua-chua").param("toaNhaId", "1").param("trangThai", "DA_DONG")
+                            .header("Authorization", "Bearer " + managerToken))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[?(@.id == %d)].tenNguoiXuLy".formatted(yeuCauId)).value("Thợ lưu trong lịch sử"));
+            mockMvc.perform(get("/api/yeu-cau-sua-chua/" + yeuCauId).header("Authorization", "Bearer " + managerToken))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.tenNguoiXuLy").value("Thợ lưu trong lịch sử"));
+            mockMvc.perform(get("/api/yeu-cau-sua-chua/" + yeuCauId).header("Authorization", "Bearer " + tenantToken))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.tenNguoiXuLy").doesNotExist());
+        } finally {
+            jdbcTemplate.update("UPDATE NGUOI_DUNG SET ho_ten = ?, trang_thai = 'HOAT_DONG' WHERE id = 4", hoTenTho);
+        }
+
         assertThat(jdbcTemplate.queryForMap(
                 "SELECT hanh_dong, gia_tri_truoc, gia_tri_sau FROM NHAT_KY_THAO_TAC WHERE doi_tuong = ? AND hanh_dong = 'XAC_NHAN_DONG_YEU_CAU_SUA_CHUA'",
                 "YEU_CAU_SUA_CHUA:" + yeuCauId

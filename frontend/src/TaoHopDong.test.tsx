@@ -145,7 +145,8 @@ describe('TaoHopDong một trang', () => {
     expect(chinh()[0].closest('.ma-chandinh')).not.toBeNull()
     expect(container.querySelector('.ma-dautrang-act')).toBeNull()
     const phai = container.querySelector('.hd-moi-phai')!
-    expect(phai.children[0].textContent).toContain('Thu khi ký')
+    expect(phai.children[0].textContent).toContain('Còn thiếu')
+    expect(phai.children[1].textContent).toContain('Thu khi ký')
     expect(phai.lastElementChild?.className).toBe('ma-chandinh')
   })
 

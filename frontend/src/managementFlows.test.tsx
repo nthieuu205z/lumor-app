@@ -79,21 +79,22 @@ describe('new operational screens', () => {
     expect(container.textContent).not.toContain('Phân công thợ')
     expect(container.querySelector('option[value="11"]')?.textContent).toBe('Phòng 101')
   })
-  it('opens a payment period with numeric month/year and authenticated building scope', async () => {
+  it('creates a service from the explicit add action with authenticated building scope', async () => {
     const fetchMock=vi.fn(async(input:RequestInfo|URL,init?:RequestInit)=>{
       const url=String(input)
       if(url==='/api/toa-nha')return json([{id:3,ten:'Toà C'}])
-      if(url.endsWith('/dich-vu'))return json([])
-      if(init?.method==='POST')return json({id:9,nam:2026,thang:11,trangThai:'DANG_MO'})
+      if(url==='/api/toa-nha/3/dich-vu'&&init?.method==='POST')return json({id:9})
       return json([])
     })
     vi.stubGlobal('fetch',fetchMock)
     root=createRoot(container)
     await act(async()=>root!.render(<DichVuVaKy token="manager-token"/>))
     await vi.waitFor(()=>expect(container.querySelector('option[value="3"]')).not.toBeNull())
-    await act(async()=>setValue(container.querySelector('input[type="month"]')!,'2026-11'))
-    await act(async()=>container.querySelector('form')!.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})))
-    expect(fetchMock).toHaveBeenCalledWith('/api/toa-nha/3/ky-thanh-toan',expect.objectContaining({method:'POST',headers:expect.objectContaining({Authorization:'Bearer manager-token'}),body:JSON.stringify({nam:2026,thang:11})}))
+    await act(async()=>Array.from(container.querySelectorAll('button')).find(b=>b.textContent==='Thêm dịch vụ')!.click())
+    await act(async()=>setValue(container.querySelector('dialog input[required]:not([type])')!,'Dịch vụ thử'))
+    await act(async()=>container.querySelector('dialog form')!.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})))
+    expect(fetchMock).toHaveBeenCalledWith('/api/toa-nha/3/dich-vu',expect.objectContaining({method:'POST',headers:expect.objectContaining({Authorization:'Bearer manager-token'}),body:JSON.stringify({ten:'Dịch vụ thử',cachTinh:'THEO_CHI_SO',cheDoGia:'CO_DINH',donVi:'kWh',laDien:false})}))
+    expect(container.textContent).toContain('Thêm phiên bản giá theo ngày hiệu lực')
   })
   it('keeps manager safety records read-only while showing real due work', async () => {
     vi.stubGlobal('fetch',vi.fn(async(input:RequestInfo|URL)=>String(input)==='/api/toa-nha'?json([{id:3,ten:'Toà C'}]):json({chuKyThang:6,ngayKiemTraTiep:'2026-11-10',soViecDenHan:2,hoSo:[],thietBi:[],kiemTra:[]})))
@@ -107,7 +108,7 @@ describe('new operational screens', () => {
     vi.stubGlobal('fetch',vi.fn(async(input:RequestInfo|URL)=>{
       const url=String(input)
       if(url==='/api/toa-nha')return json([{id:3,ten:'Toà C'}])
-      if(url.startsWith('/api/lich-hen')||url.endsWith('/dich-vu')||url.endsWith('/ky-thanh-toan'))return json([])
+      if(url.startsWith('/api/lich-hen')||url.endsWith('/dich-vu'))return json([])
       return json({chuKyThang:6,ngayKiemTraTiep:null,soViecDenHan:0,hoSo:[],thietBi:[],kiemTra:[],content:[],items:[],total:0})
     }))
     const man:Array<[string,React.ReactElement]>=[

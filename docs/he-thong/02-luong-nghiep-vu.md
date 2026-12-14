@@ -268,6 +268,8 @@ Trạng thái yêu cầu (`YEU_CAU_SUA_CHUA.trang_thai`): `MOI_TIEP_NHAN` → `D
 | Ghi chi phí | Quản lý/Chủ | `PUT .../{id}/chi-phi` | Bên chịu `CHU_NHA` hoặc `NGUOI_THUE`; bên người thuê → thành khoản phát sinh vào hoá đơn kế (đúng một lần) |
 | Trả tiền thợ | Quản lý/Chủ | `POST .../{id}/thanh-toan-tho` | Phải có báo giá đã duyệt; không trả quá số còn lại (400); có phương thức "không thu phí" |
 
+Ở màn **Sự cố**, Chủ/Quản lý vẫn thấy tên thợ được giao sau khi đóng yêu cầu, kể cả khi tài khoản thợ đã bị khoá. Bước **Trả tiền thợ** chỉ có dấu ✓ khi sự cố đã đóng và tổng tiền đã ghi nhận trả đủ báo giá có chi phí đã duyệt; trả một phần vẫn hiện số còn lại. Ở màn **Báo hỏng**, khi yêu cầu đã đóng hoặc huỷ, thông tin phòng vẫn hiện nhưng không còn dòng điều phối thợ.
+
 Phòng có yêu cầu đang xử lý chuyển `DANG_SUA` (đồng bộ bởi `TrangThaiPhongService`). Thợ chỉ thấy việc được giao ở tổ chức đang chọn; một thợ làm cho hai Chủ thấy hai danh sách khác nhau theo bộ chuyển tổ chức. Thợ không có quyền ngoài ba màn của mình (`dinhTuyen.ts` chuyển mọi đường dẫn lạ về `/viec-cua-toi`).
 
 File code: `suachua/YeuCauSuaChuaService.java`, `suachua/ThoDashboardService.java`, `suachua/QuyTacTrangThaiYeuCau.java`, `billing/KhoanPhatSinhSuaChuaService.java`.; frontend `BaoHongKhach.tsx`, `TrangSuCo.tsx`, `SuCoQuanLy.tsx`, `QuanLyBaoGiaVaThanhToan.tsx`, `ThoCongViec.tsx`, `ThoChiPhi.tsx`.

@@ -3,7 +3,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ChuKyThang from './ChuKyThang'
-import { ToaDangChonProvider } from './toaDangChon'
+import { KHOA_LUU_TOA, ToaDangChonProvider, useToaDangChon } from './toaDangChon'
 
 declare global { var IS_REACT_ACT_ENVIRONMENT: boolean | undefined }
 
@@ -31,12 +31,17 @@ function dungMock(du: Du) {
   vi.stubGlobal('fetch', mock)
   return goi
 }
-async function mo(search = '') {
+function ChonToaTest() {
+  const toa = useToaDangChon()
+  return <button onClick={() => toa.chon(29)}>Đổi sang Toà B</button>
+}
+async function mo(search = '', vaiTro: 'CHU' | 'QUAN_LY' = 'QUAN_LY') {
   window.history.replaceState({}, '', `/chu-ky${search}`)
   await act(async () => {
     root = createRoot(container)
-    root.render(<ToaDangChonProvider token="t" vaiTro="QUAN_LY" search="">
-      <ChuKyThang token="t" vaiTro="QUAN_LY" mobile={false} thamSo={{}} dieuHuong={() => undefined} />
+    root.render(<ToaDangChonProvider token="t" vaiTro={vaiTro} search={search}>
+      <ChonToaTest />
+      <ChuKyThang token="t" vaiTro={vaiTro} mobile={false} thamSo={{}} dieuHuong={() => undefined} />
     </ToaDangChonProvider>)
   })
   await act(async () => { await new Promise((r) => setTimeout(r, 20)) })
@@ -46,7 +51,79 @@ const chinh = () => [...container.querySelectorAll('.btn-primary')]
 
 describe('ChuKyThang', () => {
   beforeEach(() => { globalThis.IS_REACT_ACT_ENVIRONMENT = true; container = document.createElement('div'); document.body.appendChild(container) })
-  afterEach(async () => { await act(async () => root?.unmount()); container.remove(); vi.unstubAllGlobals(); window.history.replaceState({}, '', '/') })
+  afterEach(async () => { await act(async () => root?.unmount()); container.remove(); vi.unstubAllGlobals(); localStorage.removeItem(KHOA_LUU_TOA); window.history.replaceState({}, '', '/') })
+
+  it.each([['CHU', 17], ['QUAN_LY', 29]] as const)('%s mở kỳ đầu cho toà %i, tải lại đúng toà và bỏ CTA', async (vaiTro, id) => {
+    const path = `/api/toa-nha/${id}/ky-thanh-toan`
+    const goi: [string, string, unknown][] = []
+    let daMo = false
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input), method = init?.method ?? 'GET'
+      if (url === '/api/toa-nha') return json([{ id: 17, ten: 'Toà A' }, { id: 29, ten: 'Toà B' }])
+      if (url === path || method !== 'GET') goi.push([method, url, init?.body ? JSON.parse(String(init.body)) : null])
+      if (url === path && method === 'POST') { daMo = true; return json(KY) }
+      if (url === path) return json(daMo ? [{ ...KY, nam: 2026, thang: 12, trangThai: 'DANG_MO' }] : [])
+      if (url.endsWith('/chi-so')) return json({ tongPhong: 0, daGhi: 0, phong: [] })
+      return json([])
+    }))
+    await mo(`?toaNhaId=${id}`, vaiTro)
+    const input = container.querySelector<HTMLInputElement>('input[type=month]')!
+    expect(input).not.toBeNull()
+    expect(input.required).toBe(true)
+    input.value = ''
+    await act(async () => nut('Mở tháng tính tiền').click())
+    expect(goi).toEqual([['GET', path, null]])
+    input.value = '2026-12'
+    await act(async () => nut('Mở tháng tính tiền').click())
+    expect(goi).toEqual([['GET', path, null], ['POST', path, { nam: 2026, thang: 12 }], ['GET', path, null]])
+    expect(container.querySelector('h1')?.textContent).toBe('Tháng 12/2026')
+    expect(nut('Mở tháng tính tiền')).toBeUndefined()
+  })
+
+  it('giữ tháng đã nhập và lỗi POST, chặn gửi lặp khi đang xử lý rồi cho thử lại', async () => {
+    let traLoi!: (res: Response) => void
+    const dangCho = new Promise<Response>((resolve) => { traLoi = resolve })
+    const post = vi.fn().mockReturnValueOnce(dangCho).mockResolvedValueOnce(json(KY))
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === '/api/toa-nha') return json([{ id: 17, ten: 'Toà A' }])
+      if (init?.method === 'POST') return post(JSON.parse(String(init.body)))
+      if (String(input).endsWith('/chi-so')) return json({ tongPhong: 0, daGhi: 0, phong: [] })
+      return json(String(input).endsWith('/ky-thanh-toan') && post.mock.calls.length === 2 ? [{ ...KY, trangThai: 'DANG_MO' }] : [])
+    }))
+    await mo()
+    expect(container.querySelector('input[type=month]')).not.toBeNull()
+    const input = container.querySelector<HTMLInputElement>('input[type=month]')!
+    input.value = '2026-12'
+    await act(async () => { nut('Mở tháng tính tiền').click(); nut('Mở tháng tính tiền').click() })
+    expect(post.mock.calls).toEqual([[{ nam: 2026, thang: 12 }]])
+    expect(container.querySelector('form button')?.getAttribute('aria-disabled')).toBe('true')
+    await act(async () => traLoi(new Response(JSON.stringify({ thongBao: 'Tháng này chưa thể mở.' }), { status: 409 })))
+    expect(container.querySelector('[role=alert]')?.textContent).toContain('Tháng này chưa thể mở.')
+    expect(input.value).toBe('2026-12')
+    await act(async () => nut('Mở tháng tính tiền').click())
+    expect(post.mock.calls).toEqual([[{ nam: 2026, thang: 12 }], [{ nam: 2026, thang: 12 }]])
+    expect(nut('Mở tháng tính tiền')).toBeUndefined()
+  })
+
+  it('không dùng kết quả rỗng của toà trước khi toà mới đang tải hoặc tải lỗi', async () => {
+    let traLoi!: (res: Response) => void
+    const dangCho = new Promise<Response>((resolve) => { traLoi = resolve })
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === '/api/toa-nha') return json([{ id: 17, ten: 'Toà A' }, { id: 29, ten: 'Toà B' }])
+      if (String(input) === '/api/toa-nha/29/ky-thanh-toan') return dangCho
+      return json([])
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    await mo()
+    expect(nut('Mở tháng tính tiền')).toBeDefined()
+    await act(async () => nut('Đổi sang Toà B').click())
+    expect(nut('Mở tháng tính tiền')).toBeUndefined()
+    expect(container.textContent).not.toContain('Toà này chưa có tháng thanh toán')
+    await act(async () => traLoi(new Response(null, { status: 503 })))
+    expect(container.textContent).toContain('Không tải được tháng này')
+    expect(nut('Mở tháng tính tiền')).toBeUndefined()
+    expect(nut('Tải lại')).toBeDefined()
+  })
 
   it('h1 là "Tháng 8/2026" và mở đúng bước theo dữ liệu: đủ công tơ chưa khoá → bước 2', async () => {
     dungMock({ trangThai: 'DANG_MO', thieu: [], hoaDon: [] })

@@ -7,47 +7,54 @@ import type { TrangProps } from './dinhTuyen'
 import { SU_KIEN_CHUA_DOC } from './ThongBao'
 
 function truocDay(iso: string): string {
-  const phut = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000))
+  const phut = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000))
   if (phut < 1) return 'Vừa xong'
   if (phut < 60) return `${phut} phút trước`
   if (phut < 1440) return `${Math.floor(phut / 60)} giờ trước`
   return new Date(iso).toLocaleDateString('vi-VN')
 }
 
-/** Chuông trên thanh trên: số chưa đọc + hộp 5 tin mới nhất. Số đếm lấy từ `fetchThongBao` như màn /thong-bao. */
-export default function ChuongThongBao({ token, dieuHuong }: TrangProps) {
+export default function ChuongThongBao({ token, dieuHuong, onUnreadCountChange }: TrangProps & {
+  onUnreadCountChange?: (count: number) => void
+}) {
   const [hop, setHop] = useState<ThongTinHopThongBao | null>(null)
   const [mo, setMo] = useState(false)
-  const [loi, setLoi] = useState(false)
+  const [loiTai, setLoiTai] = useState(false)
+  const [loiDanhDau, setLoiDanhDau] = useState(false)
   const [dangDanhDau, setDangDanhDau] = useState(false)
   const goc = useRef<HTMLDivElement>(null)
   const nutRef = useRef<HTMLButtonElement>(null)
+  const popRef = useRef<HTMLDivElement>(null)
 
   const tai = useCallback(async () => {
-    try { setHop(await fetchThongBao(token)); setLoi(false) } catch { setLoi(true) }
-  }, [token])
+    setLoiTai(false)
+    try {
+      const data = await fetchThongBao(token)
+      setHop(data)
+      onUnreadCountChange?.(data.soChuaDoc)
+    } catch { setLoiTai(true) }
+  }, [token, onUnreadCountChange])
 
   useEffect(() => { void tai() }, [tai])
-  // Màn /thong-bao đổi số chưa đọc thì chuông theo ngay, không gọi lại API.
   useEffect(() => {
-    const nghe = (e: Event) => setHop((h) => (h ? { ...h, soChuaDoc: (e as CustomEvent<number>).detail } : h))
+    const nghe = (e: Event) => setHop((h) => h ? { ...h, soChuaDoc: (e as CustomEvent<number>).detail } : h)
     window.addEventListener(SU_KIEN_CHUA_DOC, nghe)
     return () => window.removeEventListener(SU_KIEN_CHUA_DOC, nghe)
   }, [])
 
   const dong = useCallback((traFocus: boolean) => {
     setMo(false)
-    void tai()
     if (traFocus) nutRef.current?.focus()
-  }, [tai])
+  }, [])
 
   useEffect(() => {
     if (!mo) return
+    popRef.current?.focus({ preventScroll: true })
     const phim = (e: KeyboardEvent) => { if (e.key === 'Escape') dong(true) }
-    const ngoai = (e: MouseEvent) => { if (goc.current && !goc.current.contains(e.target as Node)) dong(false) }
+    const ngoai = (e: PointerEvent) => { if (!goc.current?.contains(e.target as Node)) dong(false) }
     document.addEventListener('keydown', phim)
-    document.addEventListener('mousedown', ngoai)
-    return () => { document.removeEventListener('keydown', phim); document.removeEventListener('mousedown', ngoai) }
+    document.addEventListener('pointerdown', ngoai)
+    return () => { document.removeEventListener('keydown', phim); document.removeEventListener('pointerdown', ngoai) }
   }, [mo, dong])
 
   const soChuaDoc = hop?.soChuaDoc ?? 0
@@ -55,41 +62,61 @@ export default function ChuongThongBao({ token, dieuHuong }: TrangProps) {
 
   async function danhDauTatCa() {
     setDangDanhDau(true)
-    try {
-      await Promise.all((hop?.thongBao ?? []).filter((t) => !t.daDoc).map((t) => danhDauThongBaoDaDoc(token, t.maThamChieu)))
-      setLoi(false)
-    } catch { setLoi(true) }
+    setLoiDanhDau(false)
+    const ketQua = await Promise.allSettled((hop?.thongBao ?? []).filter((t) => !t.daDoc).map((t) => danhDauThongBaoDaDoc(token, t.maThamChieu)))
     await tai()
+    setLoiDanhDau(ketQua.some((kq) => kq.status === 'rejected'))
     setDangDanhDau(false)
+    if (popRef.current && document.activeElement === document.body) popRef.current.focus({ preventScroll: true })
+  }
+
+  function moTrang(e: React.MouseEvent<HTMLAnchorElement>) {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    e.preventDefault()
+    dong(false)
+    dieuHuong(e.currentTarget.pathname + e.currentTarget.search)
   }
 
   return (
     <div className="chuong" ref={goc}>
       <button
         type="button" ref={nutRef} className="icon-btn" data-testid="chuong-nut"
-        aria-label={soChuaDoc ? `Thông báo, ${soChuaDoc} chưa đọc` : 'Thông báo'} aria-haspopup="dialog" aria-expanded={mo}
-        onClick={() => (mo ? dong(true) : setMo(true))}
+        aria-label={soChuaDoc ? `Thông báo, ${soChuaDoc} chưa đọc` : 'Thông báo'} aria-haspopup="dialog" aria-expanded={mo} aria-controls={mo ? 'chuong-hop' : undefined}
+        onClick={() => { if (mo) dong(true); else { setMo(true); setLoiDanhDau(false); void tai() } }}
       >
         <Icon name="bell" />
         {soChuaDoc ? <span className="chuong-n" data-testid="chuong-so" aria-hidden="true">{soChuaDoc > 99 ? '99+' : soChuaDoc}</span> : null}
       </button>
       {mo ? (
-        <div className="pop" role="dialog" aria-label="Thông báo">
-          <div className="pop-h">
-            <h2 className="h3">Thông báo</h2>
-            <span className="t-meta">{soChuaDoc} chưa đọc</span>
-            <Button variant="text" size="sm" className="push" blocked={dangDanhDau || soChuaDoc === 0} blockedReason={soChuaDoc === 0 ? 'Không có thông báo chưa đọc.' : 'Đang cập nhật…'} onClick={() => void danhDauTatCa()}>Đánh dấu đã đọc</Button>
+        <div id="chuong-hop" className="pop" role="dialog" aria-label="Thông báo" tabIndex={-1} ref={popRef}>
+          <header className="pop-h">
+            <div>
+              <h2 className="h3">Thông báo</h2>
+              <p className="chuong-caption" aria-live="polite">{soChuaDoc ? `${soChuaDoc} chưa đọc` : 'Xem nhanh các cập nhật gần đây'}</p>
+            </div>
+            <Button variant="text" size="sm" aria-label="Đóng thông báo" onClick={() => dong(true)}><Icon name="x" /></Button>
+          </header>
+          <div className="chuong-content">
+            {loiTai ? <div className="chuong-state" role="alert"><p>Không tải được thông báo.</p><Button variant="secondary" size="sm" onClick={() => void tai()}>Thử lại</Button></div> : null}
+            {loiDanhDau ? <p className="chuong-state" role="alert">Một số thông báo chưa cập nhật được. Thử lại.</p> : null}
+            {!loiTai && !hop ? <p className="chuong-state" role="status">Đang tải thông báo…</p> : null}
+            {!loiTai && hop && tin.length === 0 ? <div className="chuong-state"><Icon name="bell" /><strong>Chưa có thông báo nào</strong><p>Cập nhật về hóa đơn, sự cố và tòa nhà sẽ hiện ở đây.</p></div> : null}
+            {tin.map((t) => (
+              <a key={t.maThamChieu} className="irow" data-unread={!t.daDoc} href={`/thong-bao?tin=${encodeURIComponent(t.maThamChieu)}`} onClick={moTrang}>
+                <span className="chuong-dot" aria-hidden="true" />
+                <div className="chuong-copy">
+                  <span className="chuong-title">{t.tieuDe}</span>
+                  {!t.daDoc ? <span className="sr-only"> · Chưa đọc</span> : null}
+                  <span className="chuong-summary">{t.noiDung}</span>
+                  <time className="chuong-caption" dateTime={t.taoLuc}>{truocDay(t.taoLuc)}</time>
+                </div>
+              </a>
+            ))}
           </div>
-          {loi ? <p className="note" role="alert">Không tải được thông báo. Dữ liệu chưa bị thay đổi.</p> : null}
-          {tin.map((t) => (
-            <a key={t.maThamChieu} className="irow" href="/thong-bao" onClick={(e) => { e.preventDefault(); setMo(false); dieuHuong('/thong-bao') }}>
-              {t.daDoc ? <span style={{ width: 8 }} /> : <span className="unread" aria-label="Chưa đọc" />}
-              <div className="body"><div className="t">{t.tieuDe}</div><div className="s">{t.noiDung}</div></div>
-              <span className="t-meta">{truocDay(t.taoLuc)}</span>
-            </a>
-          ))}
-          {!loi && tin.length === 0 ? <p className="note">Không có thông báo mới.</p> : null}
-          <a className="note" style={{ color: 'var(--ma-text-link)' }} href="/thong-bao" onClick={(e) => { e.preventDefault(); setMo(false); dieuHuong('/thong-bao') }}>Xem tất cả</a>
+          <footer className="chuong-foot">
+            {soChuaDoc > 0 ? <Button variant="text" size="sm" blocked={dangDanhDau} onClick={() => void danhDauTatCa()}>{dangDanhDau ? 'Đang cập nhật…' : 'Đọc tất cả'}</Button> : null}
+            <a className="btn btn-secondary btn-sm" href="/thong-bao" onClick={moTrang}>Xem tất cả <Icon name="chevron-right" size="sm" /></a>
+          </footer>
         </div>
       ) : null}
     </div>

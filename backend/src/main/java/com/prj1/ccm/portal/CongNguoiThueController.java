@@ -136,6 +136,12 @@ public class CongNguoiThueController {
         return payosService.taoChoNguoiThue(yeuCau == null ? null : yeuCau.hoaDonIds(), nguoiDungHienTai(request));
     }
 
+    /** QR payOS cho khoản cọc còn thiếu của hợp đồng đang chờ cọc thuộc người thuê hiện tại. */
+    @PostMapping("/hop-dong/{hopDongId}/coc/payos")
+    public YeuCauPayosDto taoQrTienCoc(@PathVariable Long hopDongId, HttpServletRequest request) {
+        return payosService.taoCocChoNguoiThue(hopDongId, nguoiDungHienTai(request));
+    }
+
     private NguoiDung nguoiDungHienTai(HttpServletRequest request) {
         return (NguoiDung) request.getAttribute(AuthInterceptor.CURRENT_USER_ATTRIBUTE);
     }

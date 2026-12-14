@@ -62,11 +62,11 @@ export default function ThanhToanTuDong({ token }: { token: string }) {
   return (
     <section style={{ display: 'grid', gap: 16, minWidth: 0 }} aria-labelledby="ttd-tieu-de" data-testid="thanh-toan-tu-dong">
       <DauTrang tieuDe={<span id="ttd-tieu-de">Thanh toán tự động</span>} phu="Khách quét QR payOS, tiền về thẳng tài khoản của bạn, hoá đơn tự chuyển Đã thanh toán." />
-      {!ch.mayChuSanSang ? <div role="alert"><ScreenNotice tone="urgent">Máy chủ Lumor chưa bật payOS. Bạn chưa lưu được khoá; khách thanh toán trực tiếp cho quản lý.</ScreenNotice></div> : null}
+      {!ch.mayChuSanSang ? <div role="alert"><ScreenNotice tone="urgent">Máy chủ Lumor chưa bật payOS. Bạn chưa lưu được khoá; hiện chưa thể thu tiền khách.</ScreenNotice></div> : null}
       {loi ? <div role="alert"><ScreenNotice tone="urgent">{loi}</ScreenNotice></div> : null}
       {tin ? <Toast>{tin}</Toast> : null}
 
-      <Card title="Trạng thái" action={trangThai}>
+      <div className="v-setup"><Card title="Trạng thái" action={trangThai}>
         {ch.daCauHinh ? (
           <dl className="ttd-ds" data-ttd-trang-thai>
             <div><dt>Client ID</dt><dd data-ttd-client>{che(ch.cuoi4Client)}</dd></div>
@@ -75,7 +75,7 @@ export default function ThanhToanTuDong({ token }: { token: string }) {
             <div><dt>Tài khoản nhận</dt><dd>{ch.tenTkNhan ? `${ch.tenTkNhan} · ${che(ch.cuoi4TkNhan)}` : 'Chưa có, bấm Kiểm tra kết nối'}</dd></div>
             <div><dt>Webhook</dt><dd>{daXacNhan ? `Đã xác nhận lúc ${luc(ch.webhookXacNhanLuc!)}` : daKiemTra ? 'Chưa nhận được webhook mẫu từ payOS' : 'Chưa kiểm tra'}</dd></div>
           </dl>
-        ) : <EmptyState title="Chưa có khoá payOS." body="Khách chưa thể thanh toán online và sẽ thanh toán trực tiếp cho quản lý. Dán 3 khoá bên dưới để bật thanh toán tự động." />}
+        ) : <EmptyState title="Chưa có khoá payOS." body="Khách chưa thể thanh toán. Dán 3 khoá bên dưới để bật thanh toán QR tự động." />}
         {ch.daCauHinh ? (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
             <Button blocked={dangLam !== null} blockedReason="Đang xử lý, chờ một chút." onClick={() => void chay('kiem-tra', () => kiemTraCauHinhPayos(token), 'Đã gửi kiểm tra tới payOS.')}>{dangLam === 'kiem-tra' ? 'Đang kiểm tra…' : 'Kiểm tra kết nối'}</Button>
@@ -98,9 +98,9 @@ export default function ThanhToanTuDong({ token }: { token: string }) {
           <FormField label="Checksum key"><input className="input" type="password" autoComplete="off" name="payos-checksum-key" value={khoa.checksumKey} onChange={(e) => setKhoa({ ...khoa, checksumKey: e.target.value })} /></FormField>
           <div><Button type="submit" blocked={!day || dangLam !== null || !ch.mayChuSanSang} blockedReason={!ch.mayChuSanSang ? 'Máy chủ chưa bật payOS.' : dangLam ? 'Đang xử lý, chờ một chút.' : 'Dán đủ cả ba khoá.'}>{dangLam === 'luu' ? 'Đang lưu…' : 'Lưu'}</Button></div>
         </form>
-      </Card>
+      </Card></div>
 
-      {hoiXoa ? <ConfirmDialog title="Xoá cấu hình payOS?" consequence={<>Khách sẽ <strong>không thể thanh toán online</strong> và phải thanh toán trực tiếp cho quản lý. Mã QR payOS đang chờ sẽ bị huỷ; tiền khách đã chuyển vào mã cũ có thể không tự ghi.</>} confirmLabel="Xoá cấu hình" variant="danger"
+      {hoiXoa ? <ConfirmDialog title="Xoá cấu hình payOS?" consequence={<>Khách sẽ <strong>không thể thanh toán</strong>. Mã QR payOS đang chờ sẽ bị huỷ; tiền khách đã chuyển vào mã cũ có thể không tự ghi.</>} confirmLabel="Xoá cấu hình" variant="danger"
         onCancel={() => setHoiXoa(false)} onConfirm={() => { setHoiXoa(false); void chay('xoa', () => xoaCauHinhPayos(token), 'Đã xoá cấu hình payOS.') }} /> : null}
     </section>
   )

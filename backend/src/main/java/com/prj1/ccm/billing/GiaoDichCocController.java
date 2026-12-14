@@ -39,15 +39,8 @@ public class GiaoDichCocController {
             @RequestBody JsonNode yeuCau,
             HttpServletRequest request
     ) {
-        NguoiDung nguoiDung = nguoiDungHienTai(request);
-        ThongTinGiaoDichCoc ketQua = giaoDichCocService.thuCoc(
-                hopDongId,
-                chuyenThanhYeuCau(yeuCau),
-                nguoiDung
-        );
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .location(URI.create("/api/hop-dong/" + hopDongId + "/giao-dich-coc/" + ketQua.id()))
-                .body(ketQua);
+        giaoDichCocService.xem(hopDongId, nguoiDungHienTai(request));
+        throw new ResponseStatusException(HttpStatus.GONE, "Chỉ thu qua QR payOS");
     }
 
     /** FR-TNT-04, CR-009, and BR-07 return the agreed deposit, collected total, balance, and receipt history. */

@@ -29,14 +29,10 @@ export function DongNguoiNo({ nhom, sdt, hienToa, rut, mo, onMo, hrefHoSo, onNha
         </div>
         {!rut && nhom.daThu > 0 ? <span className="ma-nguoino-phu">Đã trả {dinhDangTien(nhom.daThu)} ₫</span> : null}
         <span className="ma-nguoino-so">{rut ? '' : 'Còn nợ '}{dinhDangTien(nhom.conLai)} ₫</span>
-        {rut ? goi : (
-          <>
-            {onMo ? <button type="button" className="btn btn-ghost btn-sm" aria-expanded={!!mo} onClick={onMo}>{mo ? 'Thu gọn' : `${soThang} tháng`}</button> : null}
-            {goi}
-            {onNhac ? <button type="button" className="btn btn-secondary btn-sm" onClick={onNhac}>Nhắc</button> : null}
-            {onGhiThu ? <button type="button" className="btn btn-secondary btn-sm" onClick={onGhiThu}>Ghi thu</button> : null}
-          </>
-        )}
+        {!rut && onMo ? <button type="button" className="btn btn-ghost btn-sm" aria-expanded={!!mo} onClick={onMo}>{mo ? 'Thu gọn' : `${soThang} tháng`}</button> : null}
+        {goi}
+        {onNhac ? <button type="button" className="btn btn-secondary btn-sm" aria-label={`Nhắc ${nhom.hoTen}`} onClick={onNhac}>Nhắc</button> : null}
+        {onGhiThu ? <button type="button" className="btn btn-secondary btn-sm" aria-label={`Ghi thu ${nhom.hoTen}`} onClick={onGhiThu}>Ghi thu</button> : null}
       </div>
       {mo && !rut ? (
         <div className="ma-nguoino-con">

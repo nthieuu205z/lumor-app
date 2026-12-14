@@ -1,3 +1,4 @@
+import { DenPhan } from './DenPhan'
 import { useEffect, useState } from 'react'
 import './HoSoHopDongToa.css'
 import { ApiError, fetchCongNoBaoCao, fetchHoaDonQuanLy, fetchHopDongQuanLy, fetchKyThanhToan, fetchPhong, fetchToaNha, type ThongTinHoaDonQuanLy, type ThongTinHopDong, type ThongTinKyThanhToan, type ThongTinPhong, type ThongTinToaNha, type ThongTinYeuCauSuaChua } from './api'
@@ -21,7 +22,6 @@ import type { TrangProps } from './dinhTuyen'
 import { Ngan } from './HoSoHopDong360'
 import { managementRequest } from './managementApi'
 import { CongTacDangToa } from './DangPhong'
-import { taiKhoanNhanHopLe, timNganHangTheoBin } from './nganHangVn'
 
 type KhoanNo = { hopDongId: number; conLai: number; han: string; khoa?: string }
 type DuLieu = {
@@ -88,11 +88,17 @@ function KhoiGiaDichVu({ token, toaId }: { token: string; toaId: number }) {
 
 export default function HoSoToa360({ token, vaiTro, mobile, thamSo, dieuHuong }: TrangProps) {
   const id = Number(thamSo.id)
-  const [du, setDu] = useState<DuLieu | null>(null)
+  const phamVi = `${token}|${vaiTro}|${id}`
+  const [hoSo, setHoSo] = useState<{ phamVi: string; du: DuLieu | null } | null>(null)
+  const du = hoSo?.phamVi === phamVi ? hoSo.du : null
   const [dangTai, setDangTai] = useState(true)
   const [loi, setLoi] = useState<string | null>(null)
   const [lan, setLan] = useState(0)
   const [nganSua, setNganSua] = useState(false)
+  const [timPhong, setTimPhong] = useState('')
+  const [tangMo, setTangMo] = useState<number[]>([])
+
+  useEffect(() => { setTimPhong(''); setTangMo([]) }, [token, id])
   const [thongBao, setThongBao] = useState<string | null>(null)
   const coQuyenVanHanh = vaiTro === 'CHU' || vaiTro === 'QUAN_LY'
 
@@ -100,7 +106,7 @@ export default function HoSoToa360({ token, vaiTro, mobile, thamSo, dieuHuong }:
     let con = true
     setDangTai(true); setLoi(null)
     taiHoSo(token, vaiTro, id)
-      .then((d) => { if (con) setDu(d) })
+      .then((d) => { if (con) setHoSo({ phamVi, du: d }) })
       .catch((e: unknown) => { if (con) setLoi(thongBaoLoi(e, 'Không thể tải hồ sơ toà nhà.')) })
       .finally(() => { if (con) setDangTai(false) })
     return () => { con = false }
@@ -108,7 +114,7 @@ export default function HoSoToa360({ token, vaiTro, mobile, thamSo, dieuHuong }:
 
   if (dangTai && !du) return <EmptyState kind="loading" title="Đang tải hồ sơ toà nhà…" />
   if (loi) return <EmptyState kind="error" title="Không tải được hồ sơ toà nhà" body={`${loi} Dữ liệu chưa bị thay đổi.`} actionLabel="Thử lại" onAction={() => setLan((n) => n + 1)} />
-  if (!du) return <EmptyState title="Không tìm thấy toà nhà này" body="Toà nhà không tồn tại hoặc không thuộc phạm vi bạn được xem." actionLabel="Danh sách toà" onAction={() => dieuHuong('/toa-nha')} />
+  if (!du) return <EmptyState pageTitle title="Không tìm thấy toà nhà này" body="Toà nhà không tồn tại hoặc không thuộc phạm vi bạn được xem." actionLabel="Danh sách toà" onAction={() => dieuHuong('/toa-nha')} />
 
   const { toa, phong, hopDong, no, suCo, ky, hoaDon, pccc } = du
   const hdTheoId = new Map((hopDong ?? []).map((h) => [h.id, h]))
@@ -154,33 +160,52 @@ export default function HoSoToa360({ token, vaiTro, mobile, thamSo, dieuHuong }:
           : null
   const nutViec = viec ? <a className="btn btn-primary" href={viec.href}>{viec.nut}</a> : null
 
+  const timSo = timPhong.trim().toLocaleLowerCase('vi')
+  const phongHien = timSo ? phong.filter((p) => p.soPhong.toLocaleLowerCase('vi').includes(timSo)) : phong
   const soDo = (
-    <Card title="Sơ đồ phòng" action={<span className="hs-chuthich"><span className="no">đang nợ</span><span className="trong">trống</span><span className="sua">đang sửa</span></span>}>
-      {phong.length === 0 ? <p className="t-sm">Toà này chưa có phòng nào.{vaiTro === 'QUAN_LY' ? ' Dùng nút “Khai báo phòng” ở đầu trang.' : ''}</p> : tang.slice().reverse().map((t) => (
-        <div key={t} className="hs-hang-tang">
-          <div className="hs-tang">Tầng {t}</div>
-          <div className="rooms hs-so-do">
-            {phong.filter((p) => p.tang === t).map((p) => {
-              const nguoi = hdHieuLuc.get(p.id ?? -1)?.hoTenNguoiThue
-              const noP = p.id === null ? 0 : noPhong.get(p.id) ?? 0
-              const phu = p.trangThai === 'TRONG' ? 'Trống' : p.trangThai === 'DANG_SUA' ? 'Đang sửa' : noP > 0 ? `nợ ${trieu(noP)}` : p.trangThai === 'DANG_THUE' && nguoi ? nguoi.split(' ').slice(-2).join(' ') : p.tenTrangThai
-              const lop = noP > 0 && p.trangThai === 'DANG_THUE' ? 'room no' : CLASS_PHONG[p.trangThai] ?? 'room'
-              const noi = <><b>{p.soPhong}</b><span>{phu}</span></>
-              const nhan = `Phòng ${p.soPhong}, ${p.tenTrangThai}${noP > 0 ? `, nợ ${tienD(noP)}` : ''}`
-              return p.id === null
-                ? <div key={p.soPhong} className={lop} aria-label={nhan} role="group">{noi}</div>
-                : <a key={p.id} className={lop} href={`/phong/${p.id}${q}`} aria-label={nhan}>{noi}</a>
-            })}
-          </div>
-        </div>
-      ))}
+    <Card id="map-room" title="Sơ đồ phòng" action={<span className="t-meta">{phong.length} phòng · {tang.length} tầng có phòng</span>}>
+      {phong.length > 0 ? <label className="input-wrap hs-tim-phong">
+        <span className="sr-only">Tìm số phòng</span><Icon name="search" />
+        <input className="input" type="search" value={timPhong} placeholder="Tìm số phòng…" onChange={(e) => setTimPhong(e.target.value)} />
+      </label> : null}
+      {phong.length === 0 ? <p className="t-sm">Toà này chưa có phòng nào. Dùng nút “Thêm phòng” ở đầu trang.</p>
+        : phongHien.length === 0 ? <p className="t-sm" role="status">Không tìm thấy phòng phù hợp.</p>
+        : tang.slice().reverse().map((t) => {
+          const danhSach = phongHien.filter((p) => p.tang === t)
+          if (!danhSach.length) return null
+          const mo = tangMo.includes(t)
+          const gioiHan = 8
+          const thuGon = !timSo && danhSach.length > gioiHan
+          return (
+            <div key={t} className="hs-hang-tang">
+              <div className="hs-tang"><strong>Tầng {t}</strong><span>{danhSach.length} phòng</span></div>
+              <div className="rooms hs-so-do" id={`so-do-tang-${t}`}>
+                {(thuGon && !mo ? danhSach.slice(0, gioiHan) : danhSach).map((p) => {
+                  const nguoi = hdHieuLuc.get(p.id ?? -1)?.hoTenNguoiThue
+                  const noP = p.id === null ? 0 : noPhong.get(p.id) ?? 0
+                  const phu = p.trangThai === 'TRONG' ? 'Trống' : p.trangThai === 'DANG_SUA' ? 'Đang sửa' : noP > 0 ? `nợ ${trieu(noP)}` : p.trangThai === 'DANG_THUE' && nguoi ? nguoi.split(' ').slice(-2).join(' ') : p.tenTrangThai
+                  const lop = noP > 0 && p.trangThai === 'DANG_THUE' ? 'room no' : CLASS_PHONG[p.trangThai] ?? 'room'
+                  const noi = <><b>{p.soPhong}</b><span>{phu}</span></>
+                  const nhan = `Phòng ${p.soPhong}, ${p.tenTrangThai}${noP > 0 ? `, nợ ${tienD(noP)}` : ''}`
+                  return p.id === null
+                    ? <div key={p.soPhong} className={lop} aria-label={nhan} role="group">{noi}</div>
+                    : <a key={p.id} className={lop} href={`/phong/${p.id}${q}`} aria-label={nhan}>{noi}</a>
+                })}
+              </div>
+              {thuGon && <button type="button" className="btn btn-secondary btn-sm hs-them-o" aria-expanded={mo} aria-controls={`so-do-tang-${t}`}
+                onClick={() => setTangMo((ds) => mo ? ds.filter((x) => x !== t) : [...ds, t])}>
+                {mo ? 'Thu gọn' : `Xem thêm ${danhSach.length - gioiHan} phòng`} <Icon name={mo ? 'chevron-up' : 'chevron-down'} size="sm" />
+              </button>}
+            </div>
+          )
+        })}
     </Card>
   )
 
   const canChuY = (
-    <Card title="Cần chú ý">
+    <Card id="todo-building" title="Cần chú ý">
       {!no || !hopDong ? <p className="t-sm t-2" role="status">Chưa tải được {[!no && 'công nợ', !hopDong && 'hợp đồng'].filter(Boolean).join(', ')}.</p> : null}
-      <div style={{ margin: '4px -24px -8px' }}>
+      <div className="hs-can-chu-y">
         {nguoiNo.slice(0, 3).map((n) => (
           <a key={n.id} className="irow" href={`/nguoi-thue/${n.id}`}>
             <span className={`avatar sm h${(n.id % 5) + 1}`} aria-hidden="true">{chuCaiDau(n.ten)}</span>
@@ -202,7 +227,7 @@ export default function HoSoToa360({ token, vaiTro, mobile, thamSo, dieuHuong }:
             <StatusTag tone="urgent">Khẩn</StatusTag><Icon name="chevron-right" size="sm" />
           </a>
         ))}
-        {nguoiNo.length === 0 && canXuLy.length === 0 && khanChuaGiao.length === 0 ? <p className="t-sm" style={{ padding: '0 24px 12px' }}>Chưa có gì cần chú ý ở toà này.</p> : null}
+        {nguoiNo.length === 0 && canXuLy.length === 0 && khanChuaGiao.length === 0 ? <p className="t-sm">Chưa có gì cần chú ý ở toà này.</p> : null}
       </div>
     </Card>
   )
@@ -218,15 +243,15 @@ export default function HoSoToa360({ token, vaiTro, mobile, thamSo, dieuHuong }:
   return (
     <div className="hs-toa" style={{ display: 'grid', gap: 16, minWidth: 0 }} data-testid="ho-so-toa">
       <style>{CSS_BANG_QUAN_TRI}</style>
+      <a className="btn btn-secondary btn-sm hs-back" href="/toa-nha"><Icon name="chevron-left" size="sm" />{vaiTro === 'QTHT' ? 'Về danh sách toà' : 'Về Toà & phòng'}</a>
       <DauTrang
-        vet={vaiTro === 'QUAN_LY' ? undefined : [{ nhan: 'Toà & phòng', href: '/toa-nha' }, { nhan: toa.ten, href: `/toa-nha/${toa.id}` }]}
         tieuDe={vaiTro === 'QUAN_LY' ? 'Phòng' : toa.ten}
         phu={`${toa.diaChi} · ${toa.soTang} tầng${coQuyenVanHanh ? ` · ${phong.length} phòng` : ''}`}
         hanhDong={coQuyenVanHanh ? (
           <>
             <a className="btn btn-secondary" href={`/dich-vu${q}`}>Giá dịch vụ</a>
             <Button variant="secondary" onClick={() => { setThongBao(null); setNganSua(true) }}>Sửa thông tin toà</Button>
-            {vaiTro === 'QUAN_LY' ? <a className="btn btn-secondary" href={`/phong${q}&moi=1`}>Khai báo phòng</a> : null}
+            <a className="btn btn-secondary" href={`/toa-nha/${toa.id}/them-phong`}><Icon name="plus" />Thêm phòng</a>
           </>
         ) : undefined}
       />
@@ -236,7 +261,10 @@ export default function HoSoToa360({ token, vaiTro, mobile, thamSo, dieuHuong }:
         <>
           <div className="ma-dongviec hs-viec" data-muc={viec?.muc ?? 'ok'}>
             <span className="ma-dongviec-cham" aria-hidden="true" />
-            <div className="ma-dongviec-than"><span className="ma-dongviec-mt">Việc kế tiếp</span><span className="ma-dongviec-td">{viec ? viec.td : 'Không có việc gấp ở toà này.'}</span></div>
+            <div className="ma-dongviec-than">
+              <span className="ma-dongviec-mt">Việc kế tiếp</span><span className="ma-dongviec-td">{viec ? viec.td : 'Không có việc gấp ở toà này.'}</span>
+              {!dangTai && Array.isArray(ky) && ky.length === 0 ? <a className="link-more brand" href={`/chu-ky${q}`}>Mở kỳ đầu tiên</a> : null}
+            </div>
             {mobile ? null : nutViec}
           </div>
           <KhoiSo so={[
@@ -245,20 +273,8 @@ export default function HoSoToa360({ token, vaiTro, mobile, thamSo, dieuHuong }:
             { nhan: kyTruoc ? `Tháng ${kyTruoc.thang} đã thu` : 'Tháng trước đã thu', giaTri: phanTramThu === null ? '—' : `${phanTramThu}%`, anKhiHep: true },
             { nhan: 'Sự cố đang mở', giaTri: suCo ? suCoMo.length : '—', href: `/su-co${q}` },
           ]} />
-          <div className="card-sunken" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '10px 14px' }}>
-            <span className="t-sm">
-              Tài khoản nhận chuyển khoản:{' '}
-              {taiKhoanNhanHopLe(toa.maNganHang, toa.tkNganHang) ? (
-                <strong style={{ fontVariantNumeric: 'tabular-nums' }}>
-                  {timNganHangTheoBin(toa.maNganHang)?.tenNgan ?? `Ngân hàng (BIN ${toa.maNganHang})`} ({toa.maNganHang}) · STK {toa.tkNganHang}
-                </strong>
-              ) : (
-                <strong className="t-danger">Chưa cấu hình đủ BIN 6 số và số tài khoản</strong>
-              )}
-            </span>
-            <button type="button" className="btn btn-text btn-sm" onClick={() => { setThongBao(null); setNganSua(true) }}>Cập nhật tài khoản nhận</button>
-          </div>
-          <div className="cols" style={{ alignItems: 'start' }}>
+          <DenPhan muc={[["map-room", "Sơ đồ phòng"], ["todo-building", "Cần chú ý"]]} />
+      <div className="cols" style={{ alignItems: 'start' }}>
             <div className="side">{mobile ? canChuY : soDo}{mobile ? soDo : <KhoiGiaDichVu token={token} toaId={toa.id} />}{mobile ? <KhoiGiaDichVu token={token} toaId={toa.id} /> : null}</div>
             <div className="side">{mobile ? null : canChuY}{antoan}<CongTacDangToa token={token} toaId={toa.id} /></div>
           </div>
@@ -279,7 +295,7 @@ export default function HoSoToa360({ token, vaiTro, mobile, thamSo, dieuHuong }:
 
       {nganSua ? (
         <Ngan tieuDe="Sửa thông tin toà" onDong={() => setNganSua(false)}>
-          <FormToaNha token={token} toa={toa} onHuy={() => setNganSua(false)} onXong={(x) => { setDu({ ...du, toa: x }); setNganSua(false); setThongBao('Đã cập nhật thông tin toà nhà.') }} />
+          <FormToaNha token={token} toa={toa} mobile={mobile} onHuy={() => setNganSua(false)} onXong={(x) => { setHoSo({ phamVi, du: { ...du, toa: x } }); setNganSua(false); setThongBao('Đã cập nhật thông tin toà nhà.') }} />
         </Ngan>
       ) : null}
     </div>

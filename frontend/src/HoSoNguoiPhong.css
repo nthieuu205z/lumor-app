@@ -3,14 +3,13 @@
 /* Tab là liên kết (aria-current), không phải role=tab: lặp lại kiểu .tab[aria-selected] của components.css */
 a.tab { text-decoration: none; }
 a.tab[aria-current="page"] { color: var(--ma-text-primary); font-weight: 600; }
-a.tab[aria-current="page"]::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--ma-brand-primary); }
 a.tab:hover { text-decoration: none; color: var(--ma-text-primary); }
 
 .hs-khoi { display: grid; gap: 12px; }
 .hs-so { display: flex; flex-wrap: wrap; gap: 8px 32px; }
 .hs-so .t-meta { margin-bottom: 2px; }
 .hs-hang-link { color: inherit; }
-.hs-hang-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.hs-hang-link:hover { background: var(--ma-bg-sunken); }
 .hs-trong { padding: 4px 0 8px; }
 
 /* Menu "…" */
@@ -47,7 +46,7 @@ tr.nt-hang { cursor: pointer; }
 
 /* Danh sách người thuê (V3) */
 .nt-phu-nut { display: inline-flex; align-items: center; min-height: var(--ma-control-h-sm); font: inherit; font-weight: 600; color: var(--ma-text-link); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
-.nt-phu-nut:hover { text-decoration: underline; }
+.nt-phu-nut:hover { background: var(--ma-bg-sunken); }
 .nt-ten { display: inline-flex; align-items: center; gap: 10px; font-weight: 500; min-height: var(--ma-control-h-sm); }
 .nt-phu { display: block; font-size: 13px; color: var(--ma-text-secondary); }
 .nt-cho { color: var(--ma-waiting); }

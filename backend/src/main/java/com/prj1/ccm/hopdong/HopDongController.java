@@ -95,16 +95,11 @@ public class HopDongController {
         return hopDongService.chiTiet(hopDongId, nguoiDungHienTai(request));
     }
 
-    /**
-     * FR-TNT-04 and CR-005 record that the contract deposit has been received.
-     *
-     * @param hopDongId the contract identifier
-     * @param request the current HTTP request carrying the authenticated user attribute
-     * @return the updated contract
-     */
+    /** Đường cũ luôn từ chối thu tay; service kiểm quyền và phạm vi trước khi trả 410. */
     @PostMapping("/{hopDongId}/nhan-coc")
     public ThongTinHopDong nhanCoc(@PathVariable Long hopDongId, HttpServletRequest request) {
-        return hopDongService.nhanCoc(hopDongId, nguoiDungHienTai(request));
+        hopDongService.chiTiet(hopDongId, nguoiDungHienTai(request));
+        throw new org.springframework.web.server.ResponseStatusException(HttpStatus.GONE, "Chỉ thu qua QR payOS");
     }
 
     /**
@@ -135,8 +130,8 @@ public class HopDongController {
     @PostMapping("/{hopDongId}/hoa-don-quyet-toan/{hoaDonId}/thanh-toan")
     public ResponseEntity<ThongTinThanhToan> thanhToanHoaDonQuyetToan(@PathVariable Long hopDongId, @PathVariable Long hoaDonId,
                                                                        @RequestBody YeuCauThanhToan yeuCau, HttpServletRequest request) {
-        ThongTinThanhToan ketQua = thanhToanService.ghiNhanHoaDonQuyetToan(hopDongId, hoaDonId, yeuCau, nguoiDungHienTai(request));
-        return ResponseEntity.status(HttpStatus.CREATED).body(ketQua);
+        thanhToanService.kiemTraQuyenGhiNhanThuTayQuyetToan(hopDongId, hoaDonId, nguoiDungHienTai(request));
+        throw new org.springframework.web.server.ResponseStatusException(HttpStatus.GONE, "Chỉ thu qua QR payOS");
     }
 
     /**

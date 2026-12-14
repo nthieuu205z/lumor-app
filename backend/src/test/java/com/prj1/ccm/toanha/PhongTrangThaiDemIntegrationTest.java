@@ -59,6 +59,8 @@ class PhongTrangThaiDemIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+    @Autowired
+    private com.prj1.ccm.hopdong.HopDongService hopDongService;
 
     @Autowired
     private PasswordHasher passwordHasher;
@@ -122,9 +124,9 @@ class PhongTrangThaiDemIntegrationTest {
 
         assertTrangThaiPhongTrongDanhSach(managerToken, phongId, "TRONG");
 
-        mockMvc.perform(post("/api/hop-dong/" + hopDongId + "/nhan-coc")
-                        .header("Authorization", "Bearer " + managerToken))
-                .andExpect(status().isOk());
+        // nhận cọc tay đã bỏ (Ticket A): cọc đủ về qua payOS thì hợp đồng tự sang DA_COC và phòng đồng bộ theo
+        hopDongService.ghiNhanCocTuPayos(hopDongId, jdbcTemplate.queryForObject("SELECT tien_coc FROM HOP_DONG WHERE id = ?", java.math.BigDecimal.class, hopDongId),
+                jdbcTemplate.queryForObject("SELECT id FROM NGUOI_DUNG WHERE vai_tro = 'QUAN_LY' LIMIT 1", Long.class));
 
         assertTrangThaiPhongTrongCoSoDuLieu(phongId, "DA_COC");
         assertTrangThaiPhongTrongDanhSach(managerToken, phongId, "DA_COC");

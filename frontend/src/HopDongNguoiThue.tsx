@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { ApiError, fetchHopDongCuaNguoiThue, type ThongTinHopDong } from './api'
 import { dinhDangNgayIso, dinhDangTien } from './design/core/format'
 import { StatusTag } from './design/core/StatusTag'
@@ -7,7 +7,9 @@ import { Icon, type IconName } from './design/core/Icon'
 import { EmptyState } from './design/feedback/EmptyState'
 import { Card } from './design/layout/Card'
 import { DataTable } from './design/table/DataTable'
-import { downloadManagementFile } from './managementApi'
+import { downloadManagementFile, fetchYeuCauPayos, type KetQuaTaoQrCoc } from './managementApi'
+import { financeRequest } from './financeApi'
+import QrPayos from './QrPayos'
 import { Tieu } from './CanTra'
 import './CanTra.css'
 
@@ -100,10 +102,10 @@ export default function HopDongNguoiThue({ token, mobile = false }: Props) {
         </Card>
       ) : mobile ? (
         <div data-contract-list="mobile" className="nt-than">
-          {hopDongs.map((hopDong) => <HopDongCard key={hopDong.id} hopDong={hopDong} token={token} />)}
+          {hopDongs.map((hopDong) => <HopDongCard key={hopDong.id} hopDong={hopDong} token={token} onDaNhan={() => setSoLanTaiLai((count) => count + 1)} />)}
         </div>
       ) : (
-        <Card><HopDongTable hopDongs={hopDongs} token={token} /></Card>
+        <Card><HopDongTable hopDongs={hopDongs} token={token} onDaNhan={() => setSoLanTaiLai((count) => count + 1)} /></Card>
       )}
     </section>
   )
@@ -122,7 +124,7 @@ function useTaiPdf(token: string) {
   return { dangTai, tai }
 }
 
-function HopDongCard({ hopDong, token }: { hopDong: ThongTinHopDong; token: string }) {
+function HopDongCard({ hopDong, token, onDaNhan }: { hopDong: ThongTinHopDong; token: string; onDaNhan: () => void }) {
   const trangThai = xacDinhTrangThai(hopDong, true)
   const { dangTai, tai } = useTaiPdf(token)
 
@@ -135,21 +137,23 @@ function HopDongCard({ hopDong, token }: { hopDong: ThongTinHopDong; token: stri
         <div className="nt-dong"><span className="nt-ten">Bắt đầu thuê</span><span className="nt-tien">{dinhDangNgayIso(hopDong.ngayBatDau)}</span></div>
         <div className="nt-dong"><span className="nt-ten">Tiền phòng</span><span className="nt-tien">{dinhDangTien(hopDong.giaThue)} ₫ / tháng</span></div>
         <div className="nt-dong"><span className="nt-ten">Tiền cọc thoả thuận</span><span className="nt-tien">{dinhDangTien(hopDong.tienCoc)} ₫</span></div>
-      </section>
-
-      <section className="nt-khoi" aria-labelledby={`dv-${hopDong.id}`}>
-        <h2 className="nt-h2" id={`dv-${hopDong.id}`}>Giá dịch vụ</h2>
-        <DanhSachDichVu hopDong={hopDong} />
+        <QrTienCoc hopDong={hopDong} token={token} onDaNhan={onDaNhan} />
       </section>
 
       <Button variant="secondary" className="btn-block" blocked={dangTai === hopDong.id} onClick={() => tai(hopDong.id)}>
         <Icon name="download" /> Tải hợp đồng (PDF)
       </Button>
+      <section className="nt-khoi" aria-labelledby={`dv-${hopDong.id}`}>
+        <h2 className="nt-h2" id={`dv-${hopDong.id}`}>Giá dịch vụ</h2>
+        <DanhSachDichVu hopDong={hopDong} />
+      </section>
+
+
     </div>
   )
 }
 
-function HopDongTable({ hopDongs, token }: { hopDongs: ThongTinHopDong[]; token: string }) {
+function HopDongTable({ hopDongs, token, onDaNhan }: { hopDongs: ThongTinHopDong[]; token: string; onDaNhan: () => void }) {
   const { dangTai, tai } = useTaiPdf(token)
   return (
     <DataTable
@@ -168,7 +172,7 @@ function HopDongTable({ hopDongs, token }: { hopDongs: ThongTinHopDong[]; token:
             </div>
           ),
         },
-        { key: 'tt', label: 'Trạng thái', render: (h) => <ThongBaoTrangThai trangThai={xacDinhTrangThai(h)} compact /> },
+        { key: 'tt', label: 'Trạng thái', render: (h) => <><ThongBaoTrangThai trangThai={xacDinhTrangThai(h)} compact /><QrTienCoc hopDong={h} token={token} onDaNhan={onDaNhan} /></> },
         {
           key: 'tien',
           label: 'Giá thuê / cọc',
@@ -192,6 +196,19 @@ function HopDongTable({ hopDongs, token }: { hopDongs: ThongTinHopDong[]; token:
         },
       ]}
     />
+  )
+}
+
+function QrTienCoc({ hopDong, token, onDaNhan }: { hopDong: ThongTinHopDong; token: string; onDaNhan: () => void }) {
+  const [mo, setMo] = useState(false)
+  const tao = useCallback(() => financeRequest<KetQuaTaoQrCoc>(token, `/api/cong/hop-dong/${hopDong.id}/coc/payos`, 'POST'), [token, hopDong.id])
+  const layTinhTrang = useCallback((id: number) => fetchYeuCauPayos(token, id), [token])
+  if (hopDong.trangThai !== 'CHO_KY') return null
+  return (
+    <div data-tenant-deposit-pay={hopDong.id}>
+      <Button variant="primary" size="sm" onClick={() => setMo((open) => !open)}>{mo ? 'Đóng mã QR' : 'Tạo QR nộp cọc'}</Button>
+      {mo ? <QrPayos taoYeuCau={tao} layTinhTrang={layTinhTrang} thuCoc onDaNhan={() => { setMo(false); onDaNhan() }} /> : null}
+    </div>
   )
 }
 

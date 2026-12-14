@@ -92,6 +92,10 @@ public class HopDongService {
     @Autowired(required = false)
     private BangGiaPhongRepository bangGiaPhongRepository;
 
+    @Autowired
+    @org.springframework.context.annotation.Lazy
+    private com.prj1.ccm.payos.YeuCauThanhToanPayosService payos;
+
     public void setBangGiaPhongRepository(BangGiaPhongRepository bangGiaPhongRepository) {
         this.bangGiaPhongRepository = bangGiaPhongRepository;
     }
@@ -163,12 +167,16 @@ public class HopDongService {
                 phanQuyenToaService, trangThaiPhongService, null, null, null, null, clock);
     }
 
+    /** Hợp đồng cọc 0 khởi tạo ở DA_COC; không ghi giao dịch thu. */
     @Transactional
     public ThongTinHopDong tao(YeuCauHopDong yeuCau, NguoiDung nguoiDung) {
         kiemTraVaiTro(nguoiDung);
         HopDongDaChuanHoa hopDongDaChuanHoa = chuanHoa(yeuCau, nguoiDung);
         try {
             Long hopDongId = hopDongRepository.insert(hopDongDaChuanHoa.hopDong());
+            if (hopDongDaChuanHoa.hopDong().tienCoc().signum() == 0) {
+                nhatKyThaoTacRepository.ghi(nguoiDung.id(), "TAO_HOP_DONG_KHONG_COC", "HOP_DONG:" + hopDongId, null, "DA_COC;tienCoc=0.00");
+            }
             hopDongRepository.insertDichVuApDung(
                     hopDongDaChuanHoa.dichVuApDung().stream()
                             .map(item -> new HopDongDichVu(hopDongId, item.dichVuId(), item.donGiaApDung()))
@@ -229,6 +237,29 @@ public class HopDongService {
         return chuyenTrangThai(hopDongId, TrangThaiHopDong.CHO_KY, TrangThaiHopDong.DA_COC, nguoiDung, false);
     }
 
+    /** Tiền cọc payOS về: ghi giao dịch cọc; cọc đủ và hợp đồng đang CHO_KY thì tự chuyển DA_COC (thay cho bấm tay nhận cọc). */
+    @Transactional
+    public void ghiNhanCocTuPayos(Long hopDongId, BigDecimal soTien, Long nguoiTaoYeuCauId) {
+        BigDecimal conThieu = giaoDichCocService.ghiThuCocTuPayos(hopDongId, soTien);
+        HopDong hopDong = hopDongRepository.findViewById(hopDongId).orElseThrow().hopDong();
+        if (conThieu.signum() <= 0 && hopDong.trangThai() == TrangThaiHopDong.CHO_KY) {
+            hopDongRepository.updateTrangThai(hopDongId, TrangThaiHopDong.DA_COC);
+            trangThaiPhongService.dongBoTheoPhongId(hopDong.phongId());
+            nhatKyThaoTacRepository.ghi(nguoiTaoYeuCauId, "NHAN_COC_PAYOS", "HOP_DONG:" + hopDongId, "CHO_KY", "DA_COC");
+        }
+    }
+
+    /** Chốt hợp đồng chờ ký đã đủ cọc, không phát sinh giao dịch thu. */
+    @Transactional
+    public void danhDauDaCocKhongCanThu(Long hopDongId, Long nguoiThucHienId) {
+        HopDong hopDong = hopDongRepository.findViewById(hopDongId).orElseThrow().hopDong();
+        if (hopDong.trangThai() == TrangThaiHopDong.CHO_KY) {
+            hopDongRepository.updateTrangThai(hopDongId, TrangThaiHopDong.DA_COC);
+            trangThaiPhongService.dongBoTheoPhongId(hopDong.phongId());
+            nhatKyThaoTacRepository.ghi(nguoiThucHienId, "NHAN_COC_PAYOS_KHONG_CAN_THU", "HOP_DONG:" + hopDongId, "CHO_KY", "DA_COC");
+        }
+    }
+
     @Transactional
     public ThongTinHopDong kichHoat(Long hopDongId, NguoiDung nguoiDung) {
         kiemTraVaiTro(nguoiDung);
@@ -245,6 +276,8 @@ public class HopDongService {
     public ThongTinHopDong thanhLy(Long hopDongId, YeuCauThanhLy yeuCau, NguoiDung nguoiDung) {
         kiemTraVaiTro(nguoiDung);
         HopDongRepository.HopDongView hopDongView = layHopDongTrongPhamVi(hopDongId, nguoiDung);
+        hopDongRepository.khoa(hopDongId);
+        hopDongView = layHopDongTrongPhamVi(hopDongId, nguoiDung);
         TrangThaiHopDong trangThaiHienTai = hopDongView.hopDong().trangThai();
         if (trangThaiHienTai != TrangThaiHopDong.CHO_KY
                 && trangThaiHienTai != TrangThaiHopDong.DA_COC
@@ -253,6 +286,7 @@ public class HopDongService {
         }
         ToaNha toaNha = phanQuyenToaService.layToaNhaNeuNhanVienDuocXem(nguoiDung, hopDongView.toaNhaId());
 
+        kiemTraCocCanDoiChieu(hopDongId);
         Long phongId = hopDongView.hopDong().phongId();
         HopDongRepository.BienBanBanGiaoRecord bienBanDung = null;
         if (yeuCau != null && yeuCau.bienBanId() != null) {
@@ -302,6 +336,7 @@ public class HopDongService {
         Long hoaDonCuoiId = taoHoaDonHangLoatService.taoHoaDonKyCuoi(toaNha.id(), hopDongId, nguoiDung);
         com.prj1.ccm.billing.ThongTinQuyetToan quyetToan = giaoDichCocService.quyetToan(hopDongId, hoaDonCuoiId, yeuCau == null ? null : yeuCau.khauTruHuHong(), yeuCau == null ? null : yeuCau.lyDo(), toaNha.maToa(), toaNha.soNgayHanTt(), nguoiDung);
         hopDongRepository.updateTrangThai(hopDongId, TrangThaiHopDong.DA_THANH_LY);
+        if (payos != null) payos.huyChoCuaHopDong(hopDongId);
         BigDecimal khauTruQuyetToan = new BigDecimal(quyetToan.khauTru());
         boolean coChenhLech = bienBanDung != null && bienBanDung.tongTienKhauTru() != null
                 && khauTruQuyetToan.compareTo(bienBanDung.tongTienKhauTru()) != 0;
@@ -348,8 +383,9 @@ public class HopDongService {
     @Transactional
     public ThongTinGiaHanHopDong giaHan(Long hopDongId, YeuCauGiaHanHopDong yeuCau, NguoiDung nguoiDung) {
         kiemTraVaiTro(nguoiDung);
-        HopDongRepository.HopDongView hopDongView = layHopDongTrongPhamVi(hopDongId, nguoiDung);
-        HopDong hopDongCu = hopDongView.hopDong();
+        layHopDongTrongPhamVi(hopDongId, nguoiDung);
+        hopDongRepository.khoa(hopDongId);
+        HopDong hopDongCu = layHopDongTrongPhamVi(hopDongId, nguoiDung).hopDong();
         LocalDate homNay = LocalDate.now(clock);
         if (hopDongCu.trangThai() != TrangThaiHopDong.HIEU_LUC || !hopDongCu.sapHetHan(homNay)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, THONG_BAO_GIA_HAN_KHONG_HOP_LE);
@@ -365,7 +401,16 @@ public class HopDongService {
         BigDecimal giaThueMoi = yeuCau.giaThue() == null
                 ? hopDongCu.giaThue()
                 : chuanHoaSoKhongAm(yeuCau.giaThue());
-        BigDecimal tienCocCanThu = tinhTienCocCanThu(hopDongCu, giaThueMoi);
+        kiemTraCocCanDoiChieu(hopDongId);
+        if (hopDongRepository.daChuyenCoc(hopDongId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, THONG_BAO_GIA_HAN_KHONG_HOP_LE);
+        }
+        BigDecimal tienCocMoi = hopDongCu.tienCoc().add(giaThueMoi.subtract(hopDongCu.giaThue()).max(BigDecimal.ZERO));
+        BigDecimal cocChuyenSang = hopDongRepository.soDuCoc(hopDongId);
+        if (tienCocMoi.precision() > 15 || cocChuyenSang.precision() > 15) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Tiền cọc vượt giới hạn lưu sổ, cần đối chiếu trước khi gia hạn.");
+        }
+        BigDecimal tienCocCanThu = tienCocMoi.subtract(cocChuyenSang).max(BigDecimal.ZERO).setScale(2);
         HopDong hopDongMoi = new HopDong(
                 null,
                 hopDongCu.phongId(),
@@ -373,13 +418,13 @@ public class HopDongService {
                 ngayBatDauMoi,
                 yeuCau.ngayKetThuc(),
                 giaThueMoi,
-                hopDongCu.tienCoc(),
+                tienCocMoi,
                 hopDongCu.soNgayBaoTruoc(),
                 tienCocCanThu.signum() == 0 ? TrangThaiHopDong.DA_COC : TrangThaiHopDong.CHO_KY
         );
         Long hopDongMoiId;
         try {
-            hopDongMoiId = hopDongRepository.insert(hopDongMoi);
+            hopDongMoiId = hopDongRepository.insert(hopDongMoi, hopDongId, cocChuyenSang);
         } catch (DataIntegrityViolationException exception) {
             chuyenDoiNgoaiLeChongNgay(hopDongMoi, exception);
             throw exception;
@@ -415,6 +460,11 @@ public class HopDongService {
             boolean canToiNgayBatDau
     ) {
         HopDongRepository.HopDongView hopDongView = layHopDongTrongPhamVi(hopDongId, nguoiDung);
+        if (sangTrangThai == TrangThaiHopDong.HIEU_LUC) {
+            hopDongRepository.khoa(hopDongId);
+            hopDongView = layHopDongTrongPhamVi(hopDongId, nguoiDung);
+            kiemTraCocCanDoiChieu(hopDongId);
+        }
         HopDong hopDong = hopDongView.hopDong();
         if (hopDong.trangThai() != tuTrangThai) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, THONG_BAO_CHUYEN_TRANG_THAI);
@@ -479,7 +529,7 @@ public class HopDongService {
                         giaThue,
                         tienCoc,
                         yeuCau.soNgayBaoTruoc(),
-                        TrangThaiHopDong.CHO_KY
+                        tienCoc.signum() == 0 ? TrangThaiHopDong.DA_COC : TrangThaiHopDong.CHO_KY
                 ),
                 dichVuApDung
         );
@@ -547,13 +597,10 @@ public class HopDongService {
         }
     }
 
-    private BigDecimal tinhTienCocCanThu(HopDong hopDongCu, BigDecimal giaThueMoi) {
-        boolean tienCocDaDuocThu = hopDongCu.trangThai() == TrangThaiHopDong.DA_COC
-                || hopDongCu.trangThai() == TrangThaiHopDong.HIEU_LUC;
-        if (!tienCocDaDuocThu) {
-            return hopDongCu.tienCoc();
+    private void kiemTraCocCanDoiChieu(Long hopDongId) {
+        if (hopDongRepository.canDoiChieuCoc(hopDongId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cần đối chiếu tiền cọc của hợp đồng cũ trước khi tiếp tục.");
         }
-        return giaThueMoi.subtract(hopDongCu.giaThue()).max(BigDecimal.ZERO).setScale(2, RoundingMode.UNNECESSARY);
     }
 
     private void kiemTraVaiTro(NguoiDung nguoiDung) {

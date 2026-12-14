@@ -18,6 +18,7 @@ export interface NavItem {
   active?: boolean
   /** Số việc tồn. Chỉ hiện khi > 0. */
   count?: number
+  countLabel?: string
   /** Số đỏ (cần xử lý ngay); mặc định xám trung tính ở sidebar. */
   hot?: boolean
   /** urgent (đỏ, mặc định) hoặc waiting (cam). */
@@ -152,7 +153,7 @@ export function NavPanel({ product = 'Lumor', subtitle, groups, footerItems = []
                     {it.count ? (
                       <b
                         className={it.hot ? 'count hot' : 'count'}
-                        aria-label={`${it.count} việc cần xử lý`}
+                        aria-label={it.countLabel ?? `${it.count} việc cần xử lý`}
                         style={it.countTone === 'waiting' ? { background: 'var(--ma-waiting-bg)', color: 'var(--ma-waiting)' } : undefined}
                       >
                         {it.count}

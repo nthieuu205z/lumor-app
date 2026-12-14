@@ -67,6 +67,9 @@ class GiaoDichCocIntegrationTest {
     @Autowired
     private GiaoDichCocRepository giaoDichCocRepository;
 
+    @Autowired
+    private GiaoDichCocService giaoDichCocService;
+
     private Long hopDongId;
     private Long hopDongNgoaiPhamViId;
 
@@ -128,25 +131,8 @@ class GiaoDichCocIntegrationTest {
                 hopDongId
         );
 
-        mockMvc.perform(post(giaoDichCocUrl())
-                        .header("Authorization", "Bearer " + managerToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(thuCocPayload("2000000.00", "2040-01-10", "Đợt cọc thứ nhất")))
-                .andExpect(status().isCreated())
-                .andExpect(header().exists("Location"))
-                .andExpect(jsonPath("$.hopDongId").value(hopDongId))
-                .andExpect(jsonPath("$.loai").value("THU_COC"))
-                .andExpect(jsonPath("$.soTien").value("2000000.00"))
-                .andExpect(jsonPath("$.nguoiThuId").value(3))
-                .andExpect(jsonPath("$.maBienLai").isNotEmpty());
-
-        mockMvc.perform(post(giaoDichCocUrl())
-                        .header("Authorization", "Bearer " + managerToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(thuCocPayload("4000000.00", "2040-01-11", "Đợt cọc thứ hai")))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.loai").value("THU_COC"))
-                .andExpect(jsonPath("$.soTien").value("4000000.00"));
+        giaoDichCocService.ghiThuCocTuPayos(hopDongId, new BigDecimal("2000000.00"));
+        giaoDichCocService.ghiThuCocTuPayos(hopDongId, new BigDecimal("4000000.00"));
 
         mockMvc.perform(get(giaoDichCocUrl())
                         .header("Authorization", "Bearer " + managerToken))
@@ -179,36 +165,20 @@ class GiaoDichCocIntegrationTest {
                 Integer.class,
                 hopDongId
         )).isEqualTo(2);
-        assertThat(jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM NHAT_KY_THAO_TAC WHERE hanh_dong = 'THU_COC' AND nguoi_dung_id = ?",
-                Integer.class,
-                3L
-        )).isEqualTo(2);
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM NHAT_KY_THAO_TAC WHERE hanh_dong = 'THU_COC'", Integer.class)).isZero();
     }
 
     @Test
-    void FR_TNT_04_CR_009_BR_07_chanTongThuCocVuotMucThoaThuanVaNoiRoHaiSoTien() throws Exception {
-        String managerToken = login(3L, "0900000003");
-
-        mockMvc.perform(post(giaoDichCocUrl())
-                        .header("Authorization", "Bearer " + managerToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(thuCocPayload("4000000.00", "2040-01-10", "Đợt đầu")))
-                .andExpect(status().isCreated());
-
-        mockMvc.perform(post(giaoDichCocUrl())
-                        .header("Authorization", "Bearer " + managerToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(thuCocPayload("3000000.00", "2040-01-11", "Đợt vượt mức")))
-                .andExpect(status().isConflict())
-                .andExpect(content().string(containsString("4000000.00")))
-                .andExpect(content().string(containsString("6000000.00")));
+    void FR_TNT_04_CR_009_BR_07_payOSRecordsActualDepositEvenWhenItExceedsAgreement() {
+        giaoDichCocService.ghiThuCocTuPayos(hopDongId, new BigDecimal("4000000.00"));
+        giaoDichCocService.ghiThuCocTuPayos(hopDongId, new BigDecimal("3000000.00"));
 
         assertThat(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM GIAO_DICH_COC WHERE hop_dong_id = ?",
                 Integer.class,
                 hopDongId
-        )).isEqualTo(1);
+        )).isEqualTo(2);
+        assertThat(giaoDichCocRepository.tongThuCoc(hopDongId)).isEqualByComparingTo("7000000.00");
     }
 
     @Test
@@ -314,11 +284,7 @@ class GiaoDichCocIntegrationTest {
     @Test
     void FR_TNT_04_CR_009_BR_07_xemTongVaDanhSachCungMotSnapshotKhiCoGiaoDichDongThoi() throws Exception {
         String managerToken = login(3L, "0900000003");
-        mockMvc.perform(post(giaoDichCocUrl())
-                        .header("Authorization", "Bearer " + managerToken)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(thuCocPayload("1000000.00", "2040-01-10", "Giao dich dau tien")))
-                .andExpect(status().isCreated());
+        giaoDichCocService.ghiThuCocTuPayos(hopDongId, new BigDecimal("1000000.00"));
 
         CountDownLatch tongDaDoc = new CountDownLatch(1);
         CountDownLatch choPhepDocDanhSach = new CountDownLatch(1);
@@ -337,7 +303,7 @@ class GiaoDichCocIntegrationTest {
 
             assertThat(tongDaDoc.await(5, TimeUnit.SECONDS)).isTrue();
             jdbcTemplate.update(
-                    "INSERT INTO GIAO_DICH_COC(hop_dong_id, loai, so_tien, ngay, nguoi_thu_id, ly_do) VALUES (?, 'THU_COC', 1000000.00, DATE '2040-01-11', 3, 'concurrent snapshot insert')",
+                    "INSERT INTO GIAO_DICH_COC(hop_dong_id, loai, so_tien, ngay, nguoi_thu_id, ly_do) VALUES (?, 'THU_COC', 1000000.00, CURRENT_DATE, NULL, 'concurrent snapshot insert')",
                     hopDongId
             );
             choPhepDocDanhSach.countDown();
@@ -347,8 +313,7 @@ class GiaoDichCocIntegrationTest {
             JsonNode responseBody = objectMapper.readTree(response.getResponse().getContentAsString());
             assertThat(responseBody.path("tongDaThu").asText()).isEqualTo("1000000.00");
             assertThat(responseBody.path("giaoDich").size()).isEqualTo(1);
-            assertThat(responseBody.path("giaoDich").get(0).path("lyDo").asText())
-                    .isEqualTo("Giao dich dau tien");
+            assertThat(responseBody.path("giaoDich").get(0).path("soTien").asText()).isEqualTo("1000000.00");
         } finally {
             choPhepDocDanhSach.countDown();
             executor.shutdownNow();

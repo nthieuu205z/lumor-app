@@ -332,7 +332,8 @@ public class YeuCauSuaChuaRepository {
                 resultSet.getString("toa_nha"),
                 resultSet.getString("so_phong"),
                 resultSet.getInt("tang"),
-                resultSet.getString("so_dien_thoai_lien_he")
+                resultSet.getString("so_dien_thoai_lien_he"),
+                resultSet.getString("ten_nguoi_xu_ly")
         );
     }
 
@@ -344,10 +345,12 @@ public class YeuCauSuaChuaRepository {
                        yc.nguoi_xu_ly_id, yc.phan_cong_luc, yc.chi_phi,
                        yc.ben_chiu_chi_phi, yc.cho_xac_nhan_luc, yc.ly_do_huy, yc.tao_luc,
                        p.toa_nha_id, tn.ten AS toa_nha, p.so_phong, p.tang,
-                       nguoi_thue.so_dien_thoai AS so_dien_thoai_lien_he
+                       nguoi_thue.so_dien_thoai AS so_dien_thoai_lien_he,
+                       tho.ho_ten AS ten_nguoi_xu_ly
                 FROM YEU_CAU_SUA_CHUA yc
                 JOIN PHONG p ON p.id = yc.phong_id
                 JOIN TOA_NHA tn ON tn.id = p.toa_nha_id
+                LEFT JOIN NGUOI_DUNG tho ON tho.id = yc.nguoi_xu_ly_id AND tho.to_chuc_id = tn.to_chuc_id
                 LEFT JOIN LATERAL (
                     SELECT nt.so_dien_thoai
                     FROM HOP_DONG hd
@@ -381,7 +384,8 @@ public class YeuCauSuaChuaRepository {
             String toaNha,
             String soPhong,
             int tang,
-            String soDienThoaiLienHe
+            String soDienThoaiLienHe,
+            String tenNguoiXuLy
     ) {
     }
 

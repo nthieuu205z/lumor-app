@@ -1,3 +1,4 @@
+import { DenPhan } from './DenPhan'
 import { useEffect, useMemo, useState } from 'react'
 import { ApiError, fetchTieuThuCuaNguoiThue, type ThongTinBieuDoTieuThu, type ThongTinTieuThu } from './api'
 import { Button } from './design/core/Button'
@@ -104,9 +105,10 @@ export default function BieuDoTieuThu({ token, mobile = false }: Props) {
         </div>
       </div>
 
+      <DenPhan muc={[["v-dien", "Điện"], ["v-nuoc", "Nước"]]} />
       <div style={{ display: 'grid', gridTemplateColumns: mobile ? 'minmax(0, 1fr)' : 'repeat(auto-fit, minmax(420px, 1fr))', gap: mobile ? 12 : 16, alignItems: 'start', minWidth: 0 }}>
-        <BieuDoSeries loai="electricity" points={duLieu.dien} />
-        <BieuDoSeries loai="water" points={duLieu.nuoc} />
+        <div id="v-dien"><BieuDoSeries loai="electricity" points={duLieu.dien} /></div>
+        <div id="v-nuoc"><BieuDoSeries loai="water" points={duLieu.nuoc} /></div>
       </div>
     </section>
   )

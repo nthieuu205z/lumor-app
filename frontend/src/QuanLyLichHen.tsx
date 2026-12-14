@@ -9,10 +9,10 @@ import { Button } from './design/core/Button'
 import { Icon } from './design/core/Icon'
 import { StatusTag } from './design/core/StatusTag'
 import { EmptyState } from './design/feedback/EmptyState'
-import { Card } from './design/layout/Card'
 import { DauTrang } from './design/layout/DauTrang'
 import { Feedback } from './ManagementShared'
 import { useToaDangChon } from './toaDangChon'
+import './QuanLyLichHen.css'
 
 type Props = {
   token: string
@@ -26,7 +26,6 @@ const TRANG_THAI_MAPPING: Record<string, { nhan: string; tone: 'waiting' | 'done
   HUY: { nhan: 'Đã huỷ', tone: 'closed' },
 }
 const LOC = ['TAT_CA', 'CHO_XAC_NHAN', 'DA_XAC_NHAN', 'DA_XEM', 'HUY']
-const AVATAR = ['h1', 'h2', 'h3', 'h4', 'h5']
 const pad = (n: number) => String(n).padStart(2, '0')
 
 function dinhDangThoiGian(isoStr: string | null | undefined): string {
@@ -39,7 +38,7 @@ function dinhDangThoiGian(isoStr: string | null | undefined): string {
 const gio = (iso: string) => { const d = new Date(iso); return isNaN(d.getTime()) ? iso : `${pad(d.getHours())}:${pad(d.getMinutes())}` }
 const ngayKhoa = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 const khoaCuaLich = (iso: string) => { const d = new Date(iso); return isNaN(d.getTime()) ? 'khac' : ngayKhoa(d) }
-const chuCaiDau = (ten: string) => ten.trim().split(/\s+/).slice(-2).map((t) => t[0]?.toUpperCase() ?? '').join('')
+
 
 function nhanNgay(khoa: string): string {
   const [y, m, d] = khoa.split('-')
@@ -108,10 +107,10 @@ export default function QuanLyLichHen({ token }: Props) {
   }, [danhSachLichHen, locTrangThai])
 
   return (
-    <section style={{ display: 'grid', gap: 16, minWidth: 0 }} aria-label="Lịch xem phòng">
+    <section className="lh-trang" aria-label="Lịch xem phòng">
       <DauTrang
         tieuDe="Lịch xem phòng"
-        phu={`${soChoXacNhan} lịch hẹn mới cần gọi xác nhận · ${danhSachLichHen.length} lịch hẹn xem phòng từ trang khám phá`}
+        phu={`${soChoXacNhan} lịch cần gọi xác nhận · ${danhSachLichHen.length} lịch hẹn`}
         hanhDong={<Button variant="secondary" onClick={() => taiDuLieu()}><Icon name="history" />Làm mới</Button>}
       />
 
@@ -120,8 +119,8 @@ export default function QuanLyLichHen({ token }: Props) {
       {dangTai ? <EmptyState kind="loading" title="Đang tải danh sách lịch hẹn" />
         : loi && !danhSachLichHen.length ? <EmptyState kind="error" title={loi} actionLabel="Tải lại" onAction={() => taiDuLieu()} />
           : (
-            <Card>
-              <div className="table-toolbar" role="group" aria-label="Lọc theo trạng thái">
+            <div className="lh-noi-dung">
+              <div className="lh-loc" role="group" aria-label="Lọc theo trạng thái">
                 {LOC.map((tt) => (
                   <button key={tt} type="button" className="chip" aria-pressed={locTrangThai === tt} onClick={() => setLocTrangThai(tt)}>
                     {tt === 'TAT_CA' ? 'Tất cả' : TRANG_THAI_MAPPING[tt].nhan}<span className="n">{dem(tt)}</span>
@@ -129,7 +128,7 @@ export default function QuanLyLichHen({ token }: Props) {
                 ))}
               </div>
 
-              {nhomTheoNgay.length === 0 ? (
+              <div>{nhomTheoNgay.length === 0 ? (
                 <EmptyState
                   kind={danhSachLichHen.length ? 'filtered' : 'first'}
                   title={danhSachLichHen.length ? 'Không có lịch hẹn ở trạng thái này.' : 'Chưa có lịch hẹn xem phòng nào.'}
@@ -138,28 +137,27 @@ export default function QuanLyLichHen({ token }: Props) {
                   onAction={() => setLocTrangThai('TAT_CA')}
                 />
               ) : nhomTheoNgay.map(({ khoa, ds }) => (
-                <div key={khoa} className="stack" style={{ gap: 4, marginTop: 8 }}>
-                  <h2 className="h3" style={{ padding: '8px 12px 0' }}>{nhanNgay(khoa)} <span className="t-meta">· {ds.length} lịch</span></h2>
+                <section key={khoa} className="lh-ngay" aria-labelledby={`lh-ngay-${khoa}`}>
+                  <h2 id={`lh-ngay-${khoa}`} className="h3">{nhanNgay(khoa)} <span className="t-meta">· {ds.length} lịch</span></h2>
                   {ds.map((lh) => {
                     const tt = TRANG_THAI_MAPPING[lh.trangThai] || { nhan: lh.trangThai, tone: 'neutral' as const }
                     return (
-                      <article key={lh.id} data-testid={`lich-hen-item-${lh.id}`} className="list-row" style={{ flexWrap: 'wrap', alignItems: 'flex-start', borderBottom: '1px solid var(--ma-line-100)', borderRadius: 0 }}>
-                        <span className={`avatar ${AVATAR[lh.id % AVATAR.length]}`} aria-hidden="true">{chuCaiDau(lh.hoTen)}</span>
-                        <div className="body" style={{ flex: '1 1 220px', display: 'grid', gap: 4 }}>
-                          <div className="row-wrap">
+                      <article key={lh.id} data-testid={`lich-hen-item-${lh.id}`} className="lh-hang">
+                        <time className="lh-gio" dateTime={lh.thoiGianHen}>{gio(lh.thoiGianHen)}</time>
+                        <div className="lh-khach">
+                          <div className="row-wrap lh-tieu-de">
                             <strong>{lh.hoTen}</strong>
                             <StatusTag tone={tt.tone}>{tt.nhan}</StatusTag>
                           </div>
-                          <div className="t-sm" style={{ color: 'var(--ma-text-secondary)' }}>
-                            Xem Phòng {lh.soPhong} · {lh.tenToaNha} · <strong style={{ color: 'var(--ma-text-primary)' }}>{gio(lh.thoiGianHen)}</strong> <span className="t-meta">(đặt lúc {dinhDangThoiGian(lh.taoLuc)})</span>
+                          <div className="lh-phong">Phòng {lh.soPhong} · {lh.tenToaNha}</div>
+                          <div className="row-wrap t-sm lh-lien-he">
+                            <a href={`tel:${lh.soDienThoai}`}><Icon name="phone" size="sm" />{lh.soDienThoai}</a>
+                            {lh.email && <span>{lh.email}</span>}
                           </div>
-                          <div className="row-wrap t-sm">
-                            <a href={`tel:${lh.soDienThoai}`} style={{ color: 'var(--ma-text-link)', display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 44 }}><Icon name="phone" />{lh.soDienThoai}</a>
-                            {lh.email && <span style={{ color: 'var(--ma-text-secondary)' }}>{lh.email}</span>}
-                          </div>
-                          {lh.ghiChu && <p className="t-sm card-sunken" style={{ padding: '8px 12px' }}>Ghi chú của khách: “{lh.ghiChu}”</p>}
+                          {lh.ghiChu && <p className="t-sm lh-ghi-chu">Ghi chú của khách: “{lh.ghiChu}”</p>}
+                          <p className="t-meta">Đặt lúc {dinhDangThoiGian(lh.taoLuc)}</p>
                         </div>
-                        <div className="row-wrap" style={{ flex: 'none' }}>
+                        <div className="row-wrap lh-thao-tac">
                           {lh.trangThai === 'CHO_XAC_NHAN' && <Button variant="secondary" size="sm" onClick={() => xuLyDoiTrangThai(lh.id, 'DA_XAC_NHAN')}><Icon name="phone" />Đã gọi xác nhận</Button>}
                           {lh.trangThai === 'DA_XAC_NHAN' && <Button variant="secondary" size="sm" onClick={() => xuLyDoiTrangThai(lh.id, 'DA_XEM')}><Icon name="check" />Khách đã xem phòng</Button>}
                           {lh.trangThai !== 'HUY' && lh.trangThai !== 'DA_XEM' && <Button variant="text" size="sm" onClick={() => xuLyDoiTrangThai(lh.id, 'HUY')}>Huỷ lịch hẹn</Button>}
@@ -168,9 +166,10 @@ export default function QuanLyLichHen({ token }: Props) {
                       </article>
                     )
                   })}
-                </div>
+                </section>
               ))}
-            </Card>
+              </div>
+            </div>
           )}
     </section>
   )

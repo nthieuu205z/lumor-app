@@ -104,7 +104,7 @@ export default function HoaDon({ token, toaNhaId, kyId, hoaDonId, mobile = false
     return (
       <ScreenSurface data-testid="invoice-screen" data-layout-variant={variant}>
         <SysLabel>{maTruyVet}</SysLabel>
-        <h3>Hoá đơn</h3>
+        <h1>Hoá đơn</h1>
         <EmptyState title={thongBaoRong ?? 'Chọn một hoá đơn để xem đầy đủ từng khoản mục.'} />
       </ScreenSurface>
     )

@@ -23,7 +23,6 @@
 .hom-nay .hn-theo-toa .pager { display: none; }
 @media (max-width: 1099px) { .hom-nay .hn-luoi, .hom-nay .hn-luoi-ql { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 767px) {
-  .hom-nay .hn-an-hep { display: none; }
   .hom-nay .ma-nguoino-hang { flex-wrap: nowrap; }
   .hom-nay .ma-nguoino-ten { min-width: 0; }
   .hom-nay .hn-khoi { padding: 14px 16px; }

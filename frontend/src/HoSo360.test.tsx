@@ -210,7 +210,7 @@ describe('Hồ sơ phòng 360°', () => {
     window.history.replaceState({}, '', '/phong/1?toaNhaId=3')
     await render(hoSoPhong('1'), mayChu())
     await vi.waitFor(() => expect(container.querySelector('h1')?.textContent).toBe('Phòng 101'))
-    expect(container.querySelector('.ma-vet a')?.getAttribute('href')).toBe('/toa-nha/3')
+    expect(container.querySelector('.hs-back')?.getAttribute('href')).toBe('/toa-nha/3')
     expect(container.querySelectorAll('.btn-primary')).toHaveLength(1)
     expect(container.querySelector('.btn-primary')?.textContent).toBe('Ghi thu 3.790.000 ₫')
     expect(container.querySelector('.btn-primary')?.getAttribute('href')).toBe('/thu-tien?nguoiThueId=1')

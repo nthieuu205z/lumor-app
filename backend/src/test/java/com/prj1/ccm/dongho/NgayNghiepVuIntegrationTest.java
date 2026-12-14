@@ -2,6 +2,8 @@ package com.prj1.ccm.dongho;
 
 import com.prj1.ccm.auth.JwtTokenService;
 import com.prj1.ccm.auth.NguoiDungRepository;
+import com.prj1.ccm.billing.GiaoDichCocService;
+import com.prj1.ccm.billing.ThanhToanService;
 import com.prj1.ccm.support.HaiToChucFixture;
 import com.prj1.ccm.support.TestPostgres;
 import org.junit.jupiter.api.AfterEach;
@@ -19,6 +21,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Map;
 import java.util.UUID;
@@ -48,6 +51,8 @@ class NgayNghiepVuIntegrationTest {
     @Autowired NguoiDungRepository thanhVienRepo;
     @Autowired DongHoNghiepVu dongHo;
     @Autowired DongHoToChucRepository dongHoRepo;
+    @Autowired ThanhToanService thanhToanService;
+    @Autowired GiaoDichCocService giaoDichCocService;
 
     private HaiToChucFixture fx;
 
@@ -78,19 +83,13 @@ class NgayNghiepVuIntegrationTest {
         String ymdA = ngayA.format(DateTimeFormatter.BASIC_ISO_DATE);
         String qlA = fx.token(fx.a.thanhVien().get("QL"));
 
-        mvc.perform(post("/api/toa-nha/" + fx.a.toaNhaId() + "/ky-thanh-toan/" + fx.a.kyId() + "/hoa-don/" + fx.a.hoaDonId() + "/thanh-toan")
-                        .header("Authorization", "Bearer " + qlA)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of(
-                                "soTien", "500000",
-                                "hinhThuc", "TIEN_MAT",
-                                "ngayThu", ngayA.toString()
-                        ))))
-                .andExpect(status().isCreated());
+        DongHoNghiepVu.trongToChuc(fx.a.id(), () -> thanhToanService.ghiNhanTuPayos(
+                fx.a.hoaDonId(), new java.math.BigDecimal("500000"), ngayA, fx.a.thanhVien().get("QL")).thanhToan());
 
+        // PostgreSQL JDBC binds Timestamp to a zone-less column using the test JVM's default zone.
         Map<String, Object> row = jdbc.queryForMap(
-                "SELECT ma_bien_lai, ((thoi_diem_tao AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS ngay_tao FROM THANH_TOAN WHERE hoa_don_id = ? ORDER BY id DESC LIMIT 1",
-                fx.a.hoaDonId());
+                "SELECT ma_bien_lai, ((thoi_diem_tao AT TIME ZONE ?) AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS ngay_tao FROM THANH_TOAN WHERE hoa_don_id = ? ORDER BY id DESC LIMIT 1",
+                ZoneId.systemDefault().getId(), fx.a.hoaDonId());
         assertThat((String) row.get("ma_bien_lai")).startsWith("TT-" + ymdA + "-");
         assertThat(((java.sql.Date) row.get("ngay_tao")).toLocalDate()).isEqualTo(ngayA);
     }
@@ -106,15 +105,8 @@ class NgayNghiepVuIntegrationTest {
         String ntA = fx.token(fx.a.thanhVien().get("NT"));
 
         // 1. Thu cọc -> ma_bien_lai chứa YYYYMMDD của ngày A
-        mvc.perform(post("/api/hop-dong/" + fx.a.hopDongId() + "/giao-dich-coc")
-                        .header("Authorization", "Bearer " + qlA)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of(
-                                "soTien", "100000",
-                                "ngay", ngayA.toString(),
-                                "lyDo", "Coc bo sung"
-                        ))))
-                .andExpect(status().isCreated());
+        DongHoNghiepVu.trongToChuc(fx.a.id(), () -> giaoDichCocService.ghiThuCocTuPayos(
+                fx.a.hopDongId(), new java.math.BigDecimal("100000")));
         String maCoc = jdbc.queryForObject(
                 "SELECT ma_bien_lai FROM GIAO_DICH_COC WHERE hop_dong_id = ? ORDER BY id DESC LIMIT 1",
                 String.class, fx.a.hopDongId());
@@ -208,18 +200,11 @@ class NgayNghiepVuIntegrationTest {
         String qlB = fx.token(fx.b.thanhVien().get("QL"));
         String ntB = fx.token(fx.b.thanhVien().get("NT"));
 
-        mvc.perform(post("/api/toa-nha/" + fx.b.toaNhaId() + "/ky-thanh-toan/" + fx.b.kyId() + "/hoa-don/" + fx.b.hoaDonId() + "/thanh-toan")
-                        .header("Authorization", "Bearer " + qlB)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of(
-                                "soTien", "500000",
-                                "hinhThuc", "TIEN_MAT",
-                                "ngayThu", ngayB.toString()
-                        ))))
-                .andExpect(status().isCreated());
+        DongHoNghiepVu.trongToChuc(fx.b.id(), () -> thanhToanService.ghiNhanTuPayos(
+                fx.b.hoaDonId(), new java.math.BigDecimal("500000"), ngayB, fx.b.thanhVien().get("QL")).thanhToan());
         Map<String, Object> ttB = jdbc.queryForMap(
-                "SELECT ma_bien_lai, ((thoi_diem_tao AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS ngay_tao FROM THANH_TOAN WHERE hoa_don_id = ? ORDER BY id DESC LIMIT 1",
-                fx.b.hoaDonId());
+                "SELECT ma_bien_lai, ((thoi_diem_tao AT TIME ZONE ?) AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS ngay_tao FROM THANH_TOAN WHERE hoa_don_id = ? ORDER BY id DESC LIMIT 1",
+                ZoneId.systemDefault().getId(), fx.b.hoaDonId());
         assertThat((String) ttB.get("ma_bien_lai")).startsWith("TT-" + ymdB + "-");
         assertThat(((java.sql.Date) ttB.get("ngay_tao")).toLocalDate()).isEqualTo(ngayB);
 

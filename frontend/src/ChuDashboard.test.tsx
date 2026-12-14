@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { TabTrang } from './design/shell/TabTrang'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -135,7 +136,7 @@ describe('ChuDashboard', () => {
 
     vi.stubGlobal('fetch', fetchMock)
 
-    await act(async () => root.render(<ChuDashboard token="test-token" />))
+    await act(async () => root.render(<><TabTrang vaiTro="CHU" duongDan="/tong-quan" search={window.location.search} /><ChuDashboard token="test-token" /></>))
 
     await vi.waitFor(() => expect(container.querySelector('[data-testid="owner-dashboard-screen"]')).not.toBeNull())
     await vi.waitFor(() => expect(container.textContent).toContain('Đã thu'))
@@ -152,7 +153,7 @@ describe('ChuDashboard', () => {
     await vi.waitFor(() => expect(container.textContent).toContain('Nguyễn Văn A'))
     await vi.waitFor(() => expect(container.textContent).toContain('1.570 kWh'))
     await vi.waitFor(() => expect(container.textContent).toContain('Phòng 303 An Nhiên Residence · còn 11 ngày'))
-    expect(container.textContent).toContain('Chi phí tháng này 750.000')
+    expect(container.textContent).toContain('Chi phí trong kỳ đã chọn 750.000')
 
     // Đối soát công tơ tổng không còn nằm sau tab
     expect(container.textContent).toContain('Đối soát công tơ tổng')
@@ -228,10 +229,11 @@ describe('ChuDashboard', () => {
 
     vi.stubGlobal('fetch', fetchMock)
 
-    await act(async () => root.render(<ChuDashboard token="test-token" />))
+    await act(async () => root.render(<><TabTrang vaiTro="CHU" duongDan="/tong-quan" search={window.location.search} /><ChuDashboard token="test-token" /></>))
 
     await vi.waitFor(() => expect(container.querySelector('[data-testid="owner-dashboard-screen"]')).not.toBeNull())
 
+    await act(async () => container!.querySelector<HTMLButtonElement>('.ky-mo')!.click())
     // Click quick period "Tháng này"
     const thangNayBtn = Array.from(container.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('Tháng này')
@@ -295,15 +297,17 @@ describe('ChuDashboard', () => {
     })
 
     vi.stubGlobal('fetch', fetchMock)
-    await act(async () => root.render(<ChuDashboard token="test-token" />))
+    await act(async () => root.render(<><TabTrang vaiTro="CHU" duongDan="/tong-quan" search={window.location.search} /><ChuDashboard token="test-token" /></>))
     await vi.waitFor(() => expect(container.querySelector('[data-testid="owner-dashboard-screen"]')).not.toBeNull())
 
     const btn = (label: string) => Array.from(container.querySelectorAll('button')).find((b) => b.textContent === label) as HTMLButtonElement
 
     // 1. Click "Tất cả"
+    await act(async () => container!.querySelector<HTMLButtonElement>('.ky-mo')!.click())
     await act(async () => btn('Tất cả').click())
     await vi.waitFor(() => expect(requestedUrls.some((u) => u.includes('tatCa=true'))).toBe(true))
 
+    await act(async () => container!.querySelector<HTMLButtonElement>('.ky-mo')!.click())
     // 2. Click "Chọn tháng/năm" and pick Tháng 8 + Năm 2026
     await act(async () => btn('Chọn tháng/năm').click())
     const selThang = container.querySelector('select[aria-label="Chọn tháng"]') as HTMLSelectElement
@@ -319,15 +323,21 @@ describe('ChuDashboard', () => {
       selThang.value = '8'
       selThang.dispatchEvent(new Event('change', { bubbles: true }))
     })
+    await act(async () => btn('Áp dụng').click())
     await vi.waitFor(() => expect(requestedUrls.some((u) => u.includes('tuNgay=2026-08-01&denNgay=2026-08-31'))).toBe(true))
 
+    await act(async () => container!.querySelector<HTMLButtonElement>('.ky-mo')!.click())
+    await act(async () => btn('Chọn tháng/năm').click())
+    const caNam = container.querySelector<HTMLSelectElement>('[aria-label="Chọn tháng"]')!
     // 3. Pick "Cả năm" inside month select
     await act(async () => {
-      selThang.value = ''
-      selThang.dispatchEvent(new Event('change', { bubbles: true }))
+      caNam.value = ''
+      caNam.dispatchEvent(new Event('change', { bubbles: true }))
     })
+    await act(async () => btn('Áp dụng').click())
     await vi.waitFor(() => expect(requestedUrls.some((u) => u.includes('tuNgay=2026-01-01&denNgay=2026-12-31'))).toBe(true))
 
+    await act(async () => container!.querySelector<HTMLButtonElement>('.ky-mo')!.click())
     // 4. Switch to "Từ ngày – đến ngày" and validate inverted range without crashing API
     await act(async () => btn('Từ ngày – đến ngày').click())
     const tuInput = container.querySelector('input[aria-label="Từ ngày"]') as HTMLInputElement
@@ -366,7 +376,7 @@ describe('ChuDashboard', () => {
       if (url.startsWith('/api/hop-dong')) return jsonResponse([])
       throw new Error(`Unexpected request ${url}`)
     }))
-    await act(async () => root.render(<ChuDashboard token="test-token" />))
+    await act(async () => root.render(<><TabTrang vaiTro="CHU" duongDan="/tong-quan" search={window.location.search} /><ChuDashboard token="test-token" /></>))
     await vi.waitFor(() => expect(requestedUrls.some((u) => u.includes('tuNgay=2026-07-01&denNgay=2026-12-25'))).toBe(true))
   })
 })

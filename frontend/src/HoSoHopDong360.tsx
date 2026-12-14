@@ -1,3 +1,4 @@
+import { DenPhan } from './DenPhan'
 import { Fragment, useEffect, useRef, useState, createElement, type ComponentType, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import './HoSoHopDongToa.css'
@@ -131,9 +132,10 @@ export default function HoSoHopDong360({ token, vaiTro, mobile, thamSo, dieuHuon
       {thongBaoPdf ? <div role="alert" className="alert alert-danger"><Icon name="alert" />{thongBaoPdf}</div> : null}
       {giaHan ? <p className="banner banner-warning" role="status"><span>Hết hạn ngày <b>{dinhDangNgayIso(hd.ngayKetThuc)}</b>, còn {hd.soNgayConLai} ngày.{hanBaoDaQua ? ` Người thuê phải báo trước ${hd.soNgayBaoTruoc} ngày nếu trả phòng, hạn báo đã qua.` : ''}</span></p> : null}
 
+      <DenPhan muc={[["terms", "Điều khoản chính"], ["bills", "Hoá đơn theo hợp đồng"], ["life", "Vòng đời hợp đồng"]]} />
       <div className="cols">
         <div className="side" style={{ display: 'grid', gap: 16, minWidth: 0 }}>
-          <Card title="Điều khoản chính">
+          <Card id="terms" title="Điều khoản chính">
             <dl className="kv">
               <dt>Giá thuê</dt><dd>{dinhDangTien(hd.giaThue)} ₫ / tháng</dd>
               <dt>Tiền cọc</dt><dd>{dinhDangTien(hd.tienCoc)} ₫</dd>
@@ -143,7 +145,7 @@ export default function HoSoHopDong360({ token, vaiTro, mobile, thamSo, dieuHuon
               {hd.dichVuApDung.map((d) => <Fragment key={d.dichVuId}><dt>{d.tenDichVu}</dt><dd>{Number(d.donGiaApDung) > 0 ? `${dinhDangTien(d.donGiaApDung)} ₫` : 'Miễn phí'}</dd></Fragment>)}
             </dl>
           </Card>
-          <Card title="Hoá đơn theo hợp đồng" action={<span className="t-meta">{no === null ? 'chưa tải được' : no.length ? `${no.length} tháng còn nợ` : 'không còn nợ'}</span>}>
+          <Card id="bills" title="Hoá đơn theo hợp đồng" action={<span className="t-meta">{no === null ? 'chưa tải được' : no.length ? `${no.length} tháng còn nợ` : 'không còn nợ'}</span>}>
             {no === null ? <p className="t-sm">Chưa tải được công nợ của hợp đồng này. Dữ liệu chưa bị thay đổi.</p>
               : no.length === 0 ? <p className="t-sm">Không còn khoản nợ nào.</p>
                 : <div className="table-wrap table-wrap-cards"><table className="table table-cards"><thead><tr><th scope="col">Hoá đơn</th><th scope="col">Hạn</th><th scope="col" className="num">Còn nợ</th></tr></thead>
@@ -157,7 +159,7 @@ export default function HoSoHopDong360({ token, vaiTro, mobile, thamSo, dieuHuon
           </Card>
         </div>
         <div className="side" style={{ display: 'grid', gap: 16, minWidth: 0 }}>
-          <Card title="Vòng đời hợp đồng"><ThanhBuoc doc nhan="Vòng đời hợp đồng" buoc={buoc} /></Card>
+          <Card id="life" title="Vòng đời hợp đồng"><ThanhBuoc doc nhan="Vòng đời hợp đồng" buoc={buoc} /></Card>
           {hieuLuc ? (
             <Card title="Nếu thanh lý hôm nay">
               <div className="sumrow"><span>Cọc đang giữ</span><b>{tien(coc)}</b></div>

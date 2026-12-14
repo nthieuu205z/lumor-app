@@ -42,7 +42,7 @@
 .ardo .nut-nho { min-height: 44px; padding-inline: 16px; font-size: 15px; }
 .ardo .nut-sang { background: var(--sang); color: var(--muc); }
 .ardo .nut-day { width: 100%; }
-.ardo .lk { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
+.ardo .lk { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; text-decoration: none; }
 @media (hover: hover) and (pointer: fine) {
 .ardo .nut:hover { background: #2a3038; }
 .ardo .nut-sang:hover { background: #fff; }
@@ -56,8 +56,8 @@
 .ardo .logo img { height: 26px; width: auto; }
 .ardo .dau-nav { display: flex; gap: clamp(20px, 3vw, 44px); margin-right: auto; }
 .ardo .dau-nav a, .ardo .dau-dn { display: inline-flex; align-items: center; min-height: 44px; font-size: 16px; font-weight: 500; text-decoration: none; white-space: nowrap; }
-.ardo .dau-nav a:hover, .ardo .dau-dn:hover { text-decoration: underline; text-underline-offset: 6px; }
-.ardo .dau-menu { display: none; min-width: 44px; min-height: 44px; padding: 0 4px; border: 0; background: none; color: inherit; font: 500 16px var(--f); text-decoration: underline; text-underline-offset: 5px; cursor: pointer; }
+.ardo .dau-nav a:hover, .ardo .dau-dn:hover { text-decoration: none; }
+.ardo .dau-menu { display: none; min-width: 44px; min-height: 44px; padding: 0 4px; border: 0; background: none; color: inherit; font: 500 16px var(--f); text-decoration: none; cursor: pointer; }
 .ardo .thuc-don { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0 var(--le) calc(24px + env(safe-area-inset-bottom)); border: 0; background: var(--giay); color: var(--muc); }
 .ardo .thuc-don[open] { display: flex; flex-direction: column; animation: mo-menu .22s var(--em); }
 @keyframes mo-menu { from { opacity: 0; transform: translateY(-8px); } }
@@ -185,7 +185,7 @@
 .ardo .chan-cot { display: grid; align-content: start; }
 .ardo .chan-cot h3 { font-size: 15px; font-weight: 400; color: var(--sang-phu); margin-bottom: 6px; }
 .ardo .chan-cot a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; text-decoration: none; }
-.ardo .chan-cot a:hover { text-decoration: underline; text-underline-offset: 5px; }
+.ardo .chan-cot a:hover { text-decoration: none; }
 .ardo .chan-cot:nth-of-type(1) { grid-column: 7 / 9; }
 .ardo .chan-cot:nth-of-type(2) { grid-column: 9 / 11; }
 .ardo .chan-cot:nth-of-type(3) { grid-column: 11 / 13; }
@@ -239,7 +239,7 @@
 .ardo .chan-logo { width: min(100%, 640px); }
 .ardo .vai { display: block; --ten: 1.5rem; }
 .ardo .vai-ten { height: auto; display: flex; flex-wrap: wrap; gap: 0 28px; }
-.ardo .vai-ten button[aria-selected="true"] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 8px; }
+.ardo .vai-ten button[aria-selected="true"] { background: var(--ma-bg-nav-active); border-radius: 8px; }
 .ardo .vai-o { display: flex; flex-direction: column-reverse; align-items: stretch; gap: 24px; margin-top: 16px; }
 .ardo .vai-y { margin-top: 0; }
 .ardo .vai-san { height: clamp(400px, 70vw, 620px); }

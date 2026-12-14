@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type MouseEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent, type MouseEvent } from 'react'
 import { bayGio } from './dongHo'
 import { fetchChiTietSuaChua, fetchLienKetAnh, fetchPhong, type ThongTinPhong, type ThongTinYeuCauSuaChua } from './api'
 import { managementRequest, type Worker } from './managementApi'
@@ -27,7 +27,7 @@ const TT_SC: Record<string, string> = {
   DANG_XU_LY: 'Đang sửa', CHO_XAC_NHAN: 'Chờ nghiệm thu', DA_DONG: 'Đã xong', DA_HUY: 'Đã huỷ',
 }
 const BUOC = ['Báo hỏng', 'Tiếp nhận', 'Giao thợ', 'Báo giá', 'Duyệt', 'Sửa', 'Nghiệm thu', 'Trả tiền thợ']
-const TEN_NHOM: Record<Nhom, string> = { can: 'Cần quyết', dang: 'Thợ đang làm', xong: 'Đã xong tháng này' }
+const TEN_NHOM: Record<Nhom, string> = { can: 'Cần xử lý', dang: 'Thợ đang làm', xong: 'Đã xong tháng này' }
 const NHOM_CUA_LOC: Record<Loc, Nhom[]> = { 'tat-ca': ['can', 'dang', 'xong'], mo: ['can', 'dang'], can: ['can'], dang: ['dang'], xong: ['xong'] }
 // Chỉ các trạng thái này mới có thể đang chờ duyệt báo giá; hỏi 40 việc đầu là đủ cho một toà.
 const CO_THE_CO_BAO_GIA = ['DA_PHAN_CONG', 'DANG_XU_LY', 'CHO_XAC_NHAN']
@@ -67,6 +67,7 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
   const [workerIds, setWorkerIds] = useState<Record<number, string>>({})
   const [costs, setCosts] = useState<Record<number, { chiPhi: string; benChiuChiPhi: string }>>({})
   const [lanTai, setLanTai] = useState(0)
+  const [khoaDaTraDu, setKhoaDaTraDu] = useState<string | null>(null)
   const [form, setForm] = useState({ phongId: '', hangMuc: '', moTa: '', mucDo: 'THUONG' })
   const action = useAction()
   const toaNhaId = building.buildingId
@@ -119,7 +120,7 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
   const mo = trongDs ?? ngoai
   const loc: Loc = laLoc(q.get('loc')) ? (q.get('loc') as Loc) : 'tat-ca'
   const nhomCua = (r: YeuCau): Nhom | null => (
-    r.id in cho || r.trangThai === 'MOI_TIEP_NHAN' || r.trangThai === 'DA_TIEP_NHAN' ? 'can'
+    r.id in cho || r.trangThai === 'MOI_TIEP_NHAN' || r.trangThai === 'DA_TIEP_NHAN' || r.trangThai === 'CHO_XAC_NHAN' ? 'can'
       : CO_THE_CO_BAO_GIA.includes(r.trangThai) ? 'dang'
         : r.trangThai === 'DA_DONG' && cungThang(r.choXacNhanLuc ?? r.tiepNhanLuc ?? r.taoLuc) ? 'xong' : null)
   const dem = (k: Loc) => rows.filter((r) => { const n = nhomCua(r); return n !== null && NHOM_CUA_LOC[k].includes(n) }).length
@@ -133,6 +134,8 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
 
   const baoGiaCho = chon ? cho[chon.id] : undefined
   const idChonThuc = chon?.id ?? null
+  const khoaThanhToan = `${idChonThuc}-${lanTai}`
+  const capNhatTraDu = useCallback((daTraDu: boolean) => setKhoaDaTraDu(daTraDu ? khoaThanhToan : null), [khoaThanhToan])
   const idToaChon = chon ? danhSachToa.find((b) => b.ten === chon.toaNha)?.id ?? toaNhaId : null
   const chonKetThuc = chon ? ['DA_DONG', 'DA_HUY'].includes(chon.trangThai) : false
   useEffect(() => {
@@ -176,6 +179,7 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
   }, 'Đã duyệt báo giá.')
   const tuChoiBg = (e: FormEvent, b: BaoGiaSuaChua) => { e.preventDefault(); if (chon) void action.run(async () => { await tuChoiBaoGia(token, chon.id, b.id, lyDo.trim()); setTuChoi(false); setLyDo(''); await sauKhiGhi() }, 'Đã từ chối báo giá, thợ sẽ chỉnh lại.') }
   const tho = chon?.nguoiXuLyId ? workers.find((w) => w.id === chon.nguoiXuLyId) : undefined
+  const tenTho = chon?.tenNguoiXuLy ?? tho?.hoTen
 
   const bieuMauTao = (
     <form className="sc-form" onSubmit={create} aria-label="Báo sự cố mới">
@@ -189,7 +193,8 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
     </form>
   )
 
-  const buocNay = chon ? buocHienTai(chon, Boolean(baoGiaCho)) : 0
+  const hoanTat = chon?.trangThai === 'DA_DONG' && khoaDaTraDu === khoaThanhToan
+  const buocNay = hoanTat ? BUOC.length + 1 : chon ? buocHienTai(chon, Boolean(baoGiaCho)) : 0
   const chiTiet = chon && (
     <section className="card sc-ct" aria-labelledby="su-co-ngan" data-repair-detail={chon.id}>
       <div className="sc-ct-dau">
@@ -205,11 +210,11 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
       <p>{chon.moTa}</p>
       {chon.trangThai === 'DA_HUY'
         ? <p style={{ color: 'var(--ma-urgent)' }}>Đã huỷ{chon.lyDoHuy ? `: ${chon.lyDoHuy}` : '.'}</p>
-        : <ThanhBuoc nhan="Tiến độ" buoc={BUOC.map((ten, i) => ({ ten, trangThai: i + 1 < buocNay ? 'xong' : i + 1 === buocNay ? 'nay' : 'cho' }))} />}
+        : <>{hoanTat && <p className="ma-buoc-gon">✓ Đã trả đủ tiền thợ</p>}<ThanhBuoc nhan="Tiến độ" buoc={BUOC.map((ten, i) => ({ ten, trangThai: i + 1 < buocNay ? 'xong' : i + 1 === buocNay ? 'nay' : 'cho' }))} /></>}
 
       {baoGiaCho && (
         <div className="sc-khoi">
-          <h3>Báo giá của thợ {tho?.hoTen ?? (chon.nguoiXuLyId ? `#${chon.nguoiXuLyId}` : '')}</h3>
+          <h3>Báo giá của thợ{tenTho ? ` ${tenTho}` : ''}</h3>
           {baoGiaCho.moTa && <p className="sc-phu">{baoGiaCho.moTa}</p>}
           <div className="table-wrap"><table className="table">
             <thead><tr><th>Hạng mục</th><th className="num">SL</th><th className="num">Đơn giá</th><th className="num">Thành tiền</th></tr></thead>
@@ -234,9 +239,26 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
         </div>
       )}
 
+      {dangHuy && !chonKetThuc && (
+        <form className="sc-hang" onSubmit={(e) => { e.preventDefault(); void command(chon.id, 'huy', { lyDo }) }}>
+          <Field label="Lý do huỷ yêu cầu"><input className="input" required value={lyDo} onChange={(e) => setLyDo(e.target.value)} /></Field>
+          <Button type="submit" variant="danger" blocked={action.busy}>Xác nhận huỷ</Button>
+        </form>
+      )}
+
+      {!chonKetThuc && (
+        <ChanDinh>
+          {!dangHuy && <Button variant="secondary" onClick={() => { setDangHuy(true); setTuChoi(false); setLyDo('') }}>Huỷ yêu cầu…</Button>}
+          {baoGiaCho && <Button variant="danger" onClick={() => { setTuChoi(true); setDangHuy(false); setLyDo('') }}>Từ chối…</Button>}
+          {baoGiaCho && <Button variant="primary" blocked={action.busy} onClick={() => void duyet(baoGiaCho)}>Duyệt {tien(baoGiaCho.tongTien)}</Button>}
+          {choGiaoTho && !baoGiaCho && <Button variant="primary" blocked={action.busy || !chonThoId} blockedReason={chonThoId ? undefined : 'Chọn thợ trước khi giao.'} onClick={() => void giaoTho()}>Giao thợ</Button>}
+          {chon.trangThai === 'CHO_XAC_NHAN' && !baoGiaCho && <Button variant="primary" blocked={action.busy} onClick={() => void command(chon.id, 'xac-nhan-dong')}>Nghiệm thu</Button>}
+        </ChanDinh>
+      )}
+
       <dl className="kv">
         <dt>Người thuê liên hệ</dt><dd>{chon.soDienThoaiLienHe ? <a href={`tel:${chon.soDienThoaiLienHe}`}>{dinhDangSdt(chon.soDienThoaiLienHe)}</a> : 'Chưa có'}</dd>
-        <dt>Thợ</dt><dd>{chon.nguoiXuLyId ? <>{tho?.hoTen ?? `Thợ #${chon.nguoiXuLyId}`}{tho?.soDienThoai && <> · <a href={`tel:${tho.soDienThoai}`}>{dinhDangSdt(tho.soDienThoai)}</a></>}</> : 'Chưa giao'}</dd>
+        <dt>Thợ</dt><dd>{chon.nguoiXuLyId ? <>{tenTho ?? 'Không có thông tin thợ'}{tho?.soDienThoai && <> · <a href={`tel:${tho.soDienThoai}`}>{dinhDangSdt(tho.soDienThoai)}</a></>}</> : 'Chưa giao'}</dd>
         <dt>Chi phí</dt><dd>{chon.chiPhi != null ? tien(chon.chiPhi) : baoGiaCho ? `${tien(baoGiaCho.tongTien)} (chờ duyệt)` : 'Chưa có báo giá'}</dd>
         {!!chon.anh?.length && <><dt>Ảnh</dt><dd><span className="sc-hang">{chon.anh.map((p) => photoUrls[p.id]
           ? <img key={p.id} src={photoUrls[p.id]} alt={`Ảnh sự cố ${chon.id}`} style={{ maxWidth: 200, maxHeight: 160, objectFit: 'contain', borderRadius: 'var(--ma-radius-md)' }} />
@@ -261,49 +283,35 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
           <Button type="submit" variant="secondary" blocked={action.busy}>Lưu chi phí</Button>
         </form>
       )}
-      {dangHuy && !chonKetThuc && (
-        <form className="sc-hang" onSubmit={(e) => { e.preventDefault(); void command(chon.id, 'huy', { lyDo }) }}>
-          <Field label="Lý do huỷ yêu cầu"><input className="input" required value={lyDo} onChange={(e) => setLyDo(e.target.value)} /></Field>
-          <Button type="submit" variant="danger" blocked={action.busy}>Xác nhận huỷ</Button>
-        </form>
-      )}
-
       {/* Báo giá đã duyệt/bị thay + thanh toán thợ; phần chờ duyệt nằm ở trên để nút Duyệt ở chân thẻ. */}
       {(CO_THE_CO_BAO_GIA.includes(chon.trangThai) || chonKetThuc) && (
-        <QuanLyBaoGiaVaThanhToan key={`${chon.id}-${lanTai}`} token={token} yeuCauId={chon.id} anChoDuyet />
-      )}
-
-      {!chonKetThuc && (
-        <ChanDinh>
-          {!dangHuy && <Button variant="secondary" onClick={() => { setDangHuy(true); setTuChoi(false); setLyDo('') }}>Huỷ yêu cầu…</Button>}
-          {baoGiaCho && <Button variant="danger" onClick={() => { setTuChoi(true); setDangHuy(false); setLyDo('') }}>Từ chối…</Button>}
-          {baoGiaCho && <Button variant="primary" blocked={action.busy} onClick={() => void duyet(baoGiaCho)}>Duyệt {tien(baoGiaCho.tongTien)}</Button>}
-          {choGiaoTho && !baoGiaCho && <Button variant="primary" blocked={action.busy || !chonThoId} blockedReason={chonThoId ? undefined : 'Chọn thợ trước khi giao.'} onClick={() => void giaoTho()}>Giao thợ</Button>}
-          {chon.trangThai === 'CHO_XAC_NHAN' && !baoGiaCho && <Button variant="primary" blocked={action.busy} onClick={() => void command(chon.id, 'xac-nhan-dong')}>Nghiệm thu</Button>}
-        </ChanDinh>
+        <QuanLyBaoGiaVaThanhToan key={khoaThanhToan} token={token} yeuCauId={chon.id} onDaTraDu={capNhatTraDu} anChoDuyet />
       )}
     </section>
   )
 
   const moChiTiet = hep && (baoMoi || idChon !== null)
   const danhSach = (
-    <section className="card flush sc-ds" aria-label="Danh sách sự cố">
-      <div className="toolbar">
-        {([['tat-ca', 'Tất cả'], ['mo', 'Đang mở'], ['xong', 'Đã xong']] as const).map(([k, ten]) => (
-          <a key={k} className="chip" href={href(null, k)} aria-pressed={loc === k} onClick={di(href(null, k))}>{ten} <span className="n">{dem(k)}</span></a>
-        ))}
-        <span className="push" />
-        <label className="input-wrap"><span className="sr-only">Tìm sự cố</span><Icon name="search" /><input className="input" type="search" placeholder="Tìm phòng, hạng mục" value={tim} onChange={(e) => setTim(e.target.value)} /></label>
-      </div>
-      {dsPhang.length === 0 ? <div style={{ padding: '0 24px 16px' }}><EmptyState title={rows.length === 0 ? 'Chưa có sự cố nào.' : 'Không có sự cố ở nhóm này.'} body={rows.length === 0 ? 'Khi người thuê báo hỏng, sự cố sẽ hiện ở đây.' : 'Đổi nhóm hoặc xoá ô tìm để xem thêm.'} /></div> : (
+    <section className="sc-ds" aria-label="Danh sách sự cố">
+      {dsPhang.length === 0 ? <div style={{ padding: '0 24px 16px' }}><EmptyState title={tuKhoa ? 'Không tìm thấy sự cố.' : rows.length === 0 ? 'Chưa có sự cố nào.' : 'Không có sự cố ở nhóm này.'} body={rows.length === 0 ? 'Khi người thuê báo hỏng, sự cố sẽ hiện ở đây.' : 'Đổi nhóm hoặc xoá ô tìm để xem thêm.'} /></div> : (
         <div>
           {nhomHienThi.map(([k, a]) => a.length > 0 && (
             <div key={k} data-nhom={k}>
-              <div className="sc-nhom"><span>{TEN_NHOM[k]}</span><span>{a.length}</span></div>
+              <h2 className="sc-nhom">{TEN_NHOM[k]}<span className="n">{a.length}</span></h2>
               {a.map((r) => (
                 <a key={r.id} className={`irow${r.id === chon?.id ? ' sel' : ''}`} href={href(r.id, loc)} aria-current={r.id === chon?.id ? 'true' : undefined} data-repair-row={r.id} onClick={di(href(r.id, loc))}>
-                  <div className="body"><div className="t">{r.hangMuc} · phòng {r.soPhong}</div><div className="s">{toaNhaId ? '' : `${r.toaNha} · `}{cho[r.id] ? `báo giá ${tien(cho[r.id].tongTien)} chờ duyệt` : (TT_SC[r.trangThai] ?? r.tenTrangThai).toLowerCase()}</div></div>
-                  {r.mucDo === 'KHAN_CAP' && k !== 'xong' ? <StatusTag tone="urgent">Khẩn</StatusTag> : cho[r.id] ? <StatusTag tone="waiting">Chờ duyệt</StatusTag> : null}
+                  <div className="body">
+                    <div className="t">{r.hangMuc} · phòng {r.soPhong}</div>
+                    {!toaNhaId && <div className="s sc-dia-diem">{r.toaNha}</div>}
+                    <div className="sc-nhan sc-nhan-hang">
+                      <StatusTag tone={k === 'can' ? 'waiting' : k === 'xong' ? 'done' : 'neutral'}>
+                        {cho[r.id] ? `Chờ duyệt · ${tien(cho[r.id].tongTien)}` : TT_SC[r.trangThai] ?? r.tenTrangThai}
+                      </StatusTag>
+                      {k !== 'xong' && r.mucDo === 'KHAN_CAP' && <StatusTag tone="urgent">Khẩn</StatusTag>}
+                      {k !== 'xong' && r.mucDo === 'GAP' && <StatusTag tone="waiting">Cao</StatusTag>}
+                    </div>
+                  </div>
+                  <span className="sc-mo"><Icon name="chevron-right" size="sm" /></span>
                 </a>
               ))}
             </div>
@@ -317,7 +325,7 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
     <section data-testid="su-co-quan-ly" className="sc-trang">
       <DauTrang
         tieuDe="Sự cố"
-        phu={`${toaNhaId ? danhSachToa.find((b) => b.id === toaNhaId)?.ten ?? '' : `Tất cả ${danhSachToa.length} toà`} · ${dem('can')} việc cần quyết · ${dem('dang')} thợ đang làm`}
+        phu={toaNhaId ? danhSachToa.find((b) => b.id === toaNhaId)?.ten : `Tất cả ${danhSachToa.length} toà`}
         hanhDong={laQuanLy ? <Button variant="secondary" onClick={() => dieuHuong('/su-co?baoMoi=1')}><Icon name="plus" />Ghi sự cố mới</Button> : undefined}
       />
       <Feedback error={action.error ?? building.error} success={action.success} />
@@ -325,6 +333,17 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
       {dangTai ? <EmptyState kind="loading" title="Đang tải sự cố" />
         : idsToa.length === 0 ? <EmptyState title="Chưa có toà nào để xem sự cố." />
           : (
+            <>
+            {!moChiTiet && (
+      <div className="toolbar sc-cong-cu">
+        <nav className="sc-loc" aria-label="Lọc sự cố">
+        {([['tat-ca', 'Tất cả'], ['mo', 'Đang mở'], ['xong', 'Đã xong']] as const).map(([k, ten]) => (
+          <a key={k} className="chip" href={href(null, k)} aria-pressed={loc === k} onClick={di(href(null, k))}>{ten} <span className="n">{dem(k)}</span></a>
+        ))}
+        </nav>
+        <label className="input-wrap"><span className="sr-only">Tìm sự cố</span><Icon name="search" /><input className="input" type="search" placeholder="Tìm phòng, hạng mục" value={tim} onChange={(e) => setTim(e.target.value)} /></label>
+      </div>
+            )}
             <div className="sc-luoi">
               {!moChiTiet && danhSach}
               {(baoMoi || chon) && (!hep || moChiTiet) && (
@@ -338,7 +357,7 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
                   )}
                 </div>
               )}
-            </div>
+            </div></>
           )}
     </section>
   )

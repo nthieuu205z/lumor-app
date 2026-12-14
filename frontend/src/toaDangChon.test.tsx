@@ -40,6 +40,15 @@ describe('ToaDangChonProvider', () => {
     expect(localStorage.getItem(KHOA_LUU_TOA)).toBeNull()
   })
 
+  it('đổi kỳ rồi chọn toà khác: query của kỳ trước không được ép lại toà cũ', async () => {
+    await ve('CHU', '?toaNhaId=3&tuNgay=2026-11-01&denNgay=2026-11-30')
+    expect(gt.toaNhaId).toBe(3)
+    await act(async () => gt.chon(2))
+    expect(gt.toaNhaId).toBe(2)
+    await act(async () => gt.chon(null))
+    expect(gt.toaNhaId).toBeNull()
+  })
+
   it('Chủ: lần đăng nhập sau đọc lại toà đã nhớ', async () => {
     localStorage.setItem(KHOA_LUU_TOA, '3')
     await ve('CHU')

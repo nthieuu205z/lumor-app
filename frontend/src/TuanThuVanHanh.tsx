@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react'
+import './AnToanVanHanh.css'
+import { DenPhan } from './DenPhan'
+import { useEffect, useRef, useState } from 'react'
 import { downloadManagementFile, managementRequest } from './managementApi'
 import { bayGio } from './dongHo'
-import { Feedback, today, useAction, useBuildings } from './ManagementShared'
+import { BuildingSelect, Feedback, today, useAction, useBuildings } from './ManagementShared'
 import { CSS_BANG_QUAN_TRI, NguoiCoAvatar } from './bangQuanTriChung'
 import { Button } from './design/core/Button'
 import { Icon } from './design/core/Icon'
+import { dinhDangNgayIso } from './design/core/format'
 import { StatusTag } from './design/core/StatusTag'
 import { EmptyState } from './design/feedback/EmptyState'
 import { Field } from './design/forms/Field'
@@ -50,6 +53,8 @@ export function AnToanVanHanh({ token, vaiTro }: { token: string; vaiTro: string
   const [data, setData] = useState<Safety | null>(null)
   const [document, setDocument] = useState({ phanLoai: 'THONG_TIN_CO_SO', ten: '' })
   const [file, setFile] = useState<File | null>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+  const equipmentName = useRef<HTMLInputElement>(null)
   const [equipment, setEquipment] = useState({ ten: '', viTri: '', hanKiemDinh: '' })
   const [equipmentId, setEquipmentId] = useState<number | null>(null)
   const [schedule, setSchedule] = useState({ chuKyThang: '6', ngayKiemTraTiep: '' })
@@ -63,7 +68,12 @@ export function AnToanVanHanh({ token, vaiTro }: { token: string; vaiTro: string
     setData(result)
     setSchedule({ chuKyThang: String(result.chuKyThang), ngayKiemTraTiep: result.ngayKiemTraTiep ?? '' })
   }
-  useEffect(() => { setData(null); if (building.buildingId) void action.run(load, 'Đã tải hồ sơ an toàn.') }, [building.buildingId, token])
+  useEffect(() => { setData(null); if (building.buildingId) void action.run(load, '') }, [building.buildingId, token])
+
+  function resetEquipment() {
+    setEquipmentId(null)
+    setEquipment({ ten: '', viTri: '', hanKiemDinh: '' })
+  }
 
   const cotHoSo: DataTableColumn<Document>[] = [
     { key: 'ten', label: 'Hồ sơ', render: (d) => <span className="td-main">{d.ten}</span> },
@@ -77,13 +87,13 @@ export function AnToanVanHanh({ token, vaiTro }: { token: string; vaiTro: string
       key: 'han', label: 'Hạn kiểm định', sortable: true, sortValue: (d) => d.hanKiemDinh,
       render: (d) => {
         const con = soNgayTu(d.hanKiemDinh)
-        return <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>{d.hanKiemDinh}{con < 0 ? <StatusTag tone="urgent">Quá hạn kiểm định</StatusTag> : con <= 30 ? <StatusTag tone="waiting">Còn {con} ngày</StatusTag> : null}</span>
+        return <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}><time dateTime={d.hanKiemDinh}>{dinhDangNgayIso(d.hanKiemDinh)}</time>{con < 0 ? <StatusTag tone="urgent">Quá hạn kiểm định</StatusTag> : con <= 30 ? <StatusTag tone="waiting">Còn {con} ngày</StatusTag> : null}</span>
       },
     },
-    ...(editable ? [{ key: 'sua', label: 'Thao tác', align: 'num' as const, the: 'hanh-dong' as const, render: (d: Equipment) => <div className="td-acts"><Button variant="text" size="sm" onClick={() => { setEquipmentId(d.id); setEquipment({ ten: d.ten, viTri: d.viTri, hanKiemDinh: d.hanKiemDinh }) }}>Sửa thiết bị</Button></div> }] : []),
+    ...(editable ? [{ key: 'sua', label: 'Thao tác', align: 'num' as const, the: 'hanh-dong' as const, render: (d: Equipment) => <div className="td-acts"><Button variant="secondary" size="sm" onClick={() => { setEquipmentId(d.id); setEquipment({ ten: d.ten, viTri: d.viTri, hanKiemDinh: d.hanKiemDinh }); equipmentName.current?.focus() }}>Sửa thiết bị<span className="sr-only">: {d.ten} — {d.viTri}</span></Button></div> }] : []),
   ]
   const cotKiemTra: DataTableColumn<Inspection>[] = [
-    { key: 'ngay', label: 'Ngày kiểm tra', sortable: true, sortValue: (r) => r.ngayKiemTra, render: (r) => <span className="td-main">{r.ngayKiemTra}</span> },
+    { key: 'ngay', label: 'Ngày kiểm tra', sortable: true, sortValue: (r) => r.ngayKiemTra, render: (r) => <time className="td-main" dateTime={r.ngayKiemTra}>{dinhDangNgayIso(r.ngayKiemTra)}</time> },
     { key: 'kq', label: 'Kết quả', render: (r) => r.dat ? <StatusTag tone="done">Đạt</StatusTag> : <StatusTag tone="urgent">Có hạng mục chưa đạt</StatusTag> },
     {
       key: 'hm', label: 'Hạng mục',
@@ -91,63 +101,74 @@ export function AnToanVanHanh({ token, vaiTro }: { token: string; vaiTro: string
     },
   ]
 
-  return <section style={{ display: 'grid', gap: 16, minWidth: 0 }}>
+  return <section className="pccc-trang">
     <style>{CSS_TUAN_THU}</style>
     <DauTrang
       tieuDe="An toàn PCCC"
-      phu={<span role="status">{data ? `${data.soViecDenHan} việc đến hạn · Lần kiểm tra tiếp: ${data.ngayKiemTraTiep ?? 'Chưa đặt lịch'}` : 'Chọn toà nhà để xem hồ sơ an toàn.'}</span>}
-      hanhDong={<ChonToa buildings={building.buildings} value={building.buildingId} onChange={building.setBuildingId} />}
+      phu={<span className="pccc-context" role="status">{data ? <>
+        <strong className={data.soViecDenHan > 0 ? 'den-han' : undefined}>{data.soViecDenHan} việc đến hạn</strong>
+        <span>Lần kiểm tra tiếp: {data.ngayKiemTraTiep ? <time dateTime={data.ngayKiemTraTiep}>{dinhDangNgayIso(data.ngayKiemTraTiep)}</time> : 'Chưa đặt lịch'}</span>
+      </> : building.buildingId ? null : 'Chọn toà nhà để xem hồ sơ an toàn.'}</span>}
+      hanhDong={<BuildingSelect buildings={building.buildings} value={building.buildingId} onChange={building.setBuildingId} />}
     />
     <Feedback error={action.error ?? building.error} success={action.success} />
     {data ? <>
-      <Card title="Hồ sơ PCCC">
-        {data.hoSo.length === 0 ? <EmptyState title="Chưa có hồ sơ PCCC." /> : <DataTable rows={data.hoSo} columns={cotHoSo} getRowId={(d) => d.id} noun="hồ sơ" />}
-        {editable ? <form className="tt-form" onSubmit={(e) => { e.preventDefault(); if (!file) return; void action.run(async () => { const body = new FormData(); body.set('phanLoai', document.phanLoai); body.set('ten', document.ten); body.set('tep', file); await managementRequest(token, `${base}/ho-so`, 'POST', body); setFile(null); setDocument({ ...document, ten: '' }); await load() }) }}>
-          <div className="tt-luoi">
-            <Field label="Phân loại hồ sơ"><select className="select" value={document.phanLoai} onChange={(e) => setDocument({ ...document, phanLoai: e.target.value })}>{['THONG_TIN_CO_SO', 'PHUONG_AN_THOAT_NAN', 'BIEN_BAN_KIEM_TRA', 'THIET_BI', 'BAO_HIEM'].map((v) => <option key={v} value={v}>{documentCategory(v)}</option>)}</select></Field>
-            <Field label="Tên hồ sơ"><input className="input" required value={document.ten} onChange={(e) => setDocument({ ...document, ten: e.target.value })} /></Field>
-            <Field label="Tệp hồ sơ"><input className="input" type="file" required onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></Field>
-          </div>
-          <div><Button variant="secondary" type="submit" blocked={action.busy} blockedReason={action.busy ? 'Đang lưu, vui lòng chờ.' : undefined}>Lưu hồ sơ PCCC</Button></div>
-        </form> : null}
-      </Card>
-
-      <Card title="Thiết bị và hạn kiểm định">
+      <DenPhan muc={[["v-equipment", "Thiết bị"], ["v-checks", "Lịch kiểm tra"], ["v-safety", "Hồ sơ PCCC"]]} />
+      <Card id="v-equipment" aria-label="Thiết bị và hạn kiểm định" title="Thiết bị và hạn kiểm định">
         {data.thietBi.length === 0 ? <EmptyState title="Chưa có thiết bị nào." /> : <DataTable rows={data.thietBi} columns={cotThietBi} getRowId={(d) => d.id} noun="thiết bị" />}
-        {editable ? <form className="tt-form" onSubmit={(e) => { e.preventDefault(); void action.run(async () => { await managementRequest(token, `${base}/thiet-bi${equipmentId ? `/${equipmentId}` : ''}`, equipmentId ? 'PUT' : 'POST', equipment); setEquipmentId(null); setEquipment({ ten: '', viTri: '', hanKiemDinh: '' }); await load() }) }}>
+        {editable ? <form className="tt-form pccc-inline" onSubmit={(e) => { e.preventDefault(); void action.run(async () => { await managementRequest(token, `${base}/thiet-bi${equipmentId ? `/${equipmentId}` : ''}`, equipmentId ? 'PUT' : 'POST', equipment); resetEquipment(); await load() }) }}>
           <div className="tt-luoi">
-            {(['ten', 'viTri', 'hanKiemDinh'] as const).map((k) => <Field key={k} label={{ ten: 'Tên thiết bị', viTri: 'Vị trí', hanKiemDinh: 'Hạn kiểm định' }[k]}><input className="input" required type={k === 'hanKiemDinh' ? 'date' : 'text'} value={equipment[k]} onChange={(e) => setEquipment({ ...equipment, [k]: e.target.value })} /></Field>)}
+            {(['ten', 'viTri', 'hanKiemDinh'] as const).map((k) => <Field key={k} label={{ ten: 'Tên thiết bị', viTri: 'Vị trí', hanKiemDinh: 'Hạn kiểm định' }[k]}><input ref={k === 'ten' ? equipmentName : undefined} className={k === 'ten' ? 'input pccc-edit-name' : 'input'} required type={k === 'hanKiemDinh' ? 'date' : 'text'} value={equipment[k]} onChange={(e) => setEquipment({ ...equipment, [k]: e.target.value })} /></Field>)}
           </div>
-          <div><Button variant="secondary" type="submit" blocked={action.busy} blockedReason={action.busy ? 'Đang lưu, vui lòng chờ.' : undefined}>{equipmentId ? 'Cập nhật thiết bị' : 'Thêm thiết bị'}</Button></div>
+          <div className="pccc-actions">
+            {equipmentId !== null ? <Button variant="text" onClick={() => { resetEquipment(); equipmentName.current?.focus() }}>Hủy sửa</Button> : null}
+            <Button variant="secondary" type="submit" blocked={action.busy} blockedReason={action.busy ? 'Đang lưu, vui lòng chờ.' : undefined}>{equipmentId ? 'Cập nhật thiết bị' : 'Thêm thiết bị'}</Button>
+          </div>
         </form> : null}
       </Card>
 
-      <Card title="Kiểm tra an toàn theo lịch">
+      <Card id="v-checks" aria-label="Kiểm tra an toàn theo lịch" title="Kiểm tra an toàn theo lịch">
         {data.kiemTra.length === 0 ? <EmptyState title="Chưa có lần kiểm tra nào." /> : <DataTable rows={data.kiemTra} columns={cotKiemTra} getRowId={(r) => r.id} noun="lần kiểm tra" />}
         {editable ? <>
-          <form className="tt-form" onSubmit={(e) => { e.preventDefault(); void action.run(async () => { await managementRequest(token, `${base}/lich-kiem-tra`, 'PUT', { chuKyThang: Number(schedule.chuKyThang), ngayKiemTraTiep: schedule.ngayKiemTraTiep }); await load() }, 'Đã cập nhật lịch kiểm tra.') }}>
+          <form className="tt-form pccc-inline" onSubmit={(e) => { e.preventDefault(); void action.run(async () => { await managementRequest(token, `${base}/lich-kiem-tra`, 'PUT', { chuKyThang: Number(schedule.chuKyThang), ngayKiemTraTiep: schedule.ngayKiemTraTiep }); await load() }, 'Đã cập nhật lịch kiểm tra.') }}>
             <div className="tt-luoi">
               <Field label="Kiểm tra mỗi (tháng)"><input className="input" required type="number" min="1" max="60" value={schedule.chuKyThang} onChange={(e) => setSchedule({ ...schedule, chuKyThang: e.target.value })} /></Field>
               <Field label="Ngày kiểm tra tiếp"><input className="input" required type="date" value={schedule.ngayKiemTraTiep} onChange={(e) => setSchedule({ ...schedule, ngayKiemTraTiep: e.target.value })} /></Field>
             </div>
-            <div><Button variant="secondary" type="submit" blocked={action.busy} blockedReason={action.busy ? 'Đang lưu, vui lòng chờ.' : undefined}>Lưu lịch kiểm tra</Button></div>
+            <div className="pccc-actions"><Button variant="secondary" type="submit" blocked={action.busy} blockedReason={action.busy ? 'Đang lưu, vui lòng chờ.' : undefined}>Lưu lịch kiểm tra</Button></div>
           </form>
-          <form className="tt-form card-sunken" onSubmit={(e) => { e.preventDefault(); void action.run(async () => { await managementRequest(token, `${base}/kiem-tra`, 'POST', { ngayKiemTra: date, hangMuc: items }); await load() }, 'Đã ghi nhận kết quả kiểm tra.') }}>
+          <form className="tt-form pccc-record" onSubmit={(e) => { e.preventDefault(); void action.run(async () => { await managementRequest(token, `${base}/kiem-tra`, 'POST', { ngayKiemTra: date, hangMuc: items }); await load() }, 'Đã ghi nhận kết quả kiểm tra.') }}>
             <h3 className="h3">Ghi nhận lần kiểm tra mới</h3>
             <div className="tt-luoi"><Field label="Ngày kiểm tra"><input className="input" type="date" required value={date} onChange={(e) => setDate(e.target.value)} /></Field></div>
-            {items.map((i, index) => <div key={index} className="tt-luoi">
+            {items.map((i, index) => <div key={index} className="tt-luoi pccc-check-item">
               <Field label="Hạng mục"><input className="input" required value={i.ten} onChange={(e) => setItems(items.map((r, j) => j === index ? { ...r, ten: e.target.value } : r))} /></Field>
-              <label style={{ display: 'flex', gap: 8, alignItems: 'center', minHeight: 44 }}><input type="checkbox" checked={i.dat} onChange={(e) => setItems(items.map((r, j) => j === index ? { ...r, dat: e.target.checked } : r))} /> Đạt yêu cầu</label>
+              <label className="check"><input type="checkbox" checked={i.dat} onChange={(e) => setItems(items.map((r, j) => j === index ? { ...r, dat: e.target.checked } : r))} /> Đạt yêu cầu</label>
               <Field label="Ghi chú"><input className="input" value={i.ghiChu} onChange={(e) => setItems(items.map((r, j) => j === index ? { ...r, ghiChu: e.target.value } : r))} /></Field>
             </div>)}
-            <div className="row-wrap">
+            <div className="pccc-actions">
               <Button variant="secondary" onClick={() => setItems([...items, { ten: '', dat: true, ghiChu: '' }])}><Icon name="plus" />Thêm hạng mục</Button>
               <Button type="submit" blocked={action.busy} blockedReason={action.busy ? 'Đang lưu, vui lòng chờ.' : undefined}>Ghi kết quả kiểm tra</Button>
             </div>
           </form>
         </> : null}
       </Card>
-    </> : null}
+
+      <Card id="v-safety" aria-label="Hồ sơ PCCC" title="Hồ sơ PCCC">
+        {data.hoSo.length === 0 ? <EmptyState title="Chưa có hồ sơ PCCC." /> : <DataTable rows={data.hoSo} columns={cotHoSo} getRowId={(d) => d.id} noun="hồ sơ" />}
+        {editable ? <form className="tt-form pccc-inline" onSubmit={(e) => { e.preventDefault(); if (!file) return; void action.run(async () => { const body = new FormData(); body.set('phanLoai', document.phanLoai); body.set('ten', document.ten); body.set('tep', file); await managementRequest(token, `${base}/ho-so`, 'POST', body); setFile(null); if (fileInput.current) fileInput.current.value = ''; setDocument({ ...document, ten: '' }); await load() }) }}>
+          <div className="tt-luoi">
+            <Field label="Phân loại hồ sơ"><select className="select" value={document.phanLoai} onChange={(e) => setDocument({ ...document, phanLoai: e.target.value })}>{['THONG_TIN_CO_SO', 'PHUONG_AN_THOAT_NAN', 'BIEN_BAN_KIEM_TRA', 'THIET_BI', 'BAO_HIEM'].map((v) => <option key={v} value={v}>{documentCategory(v)}</option>)}</select></Field>
+            <Field label="Tên hồ sơ"><input className="input" required value={document.ten} onChange={(e) => setDocument({ ...document, ten: e.target.value })} /></Field>
+            <Field label="Tệp hồ sơ"><span className="pccc-file">
+              <input ref={fileInput} type="file" required onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+              <span aria-hidden="true" className="pccc-file-button">Chọn tệp</span>
+              <span aria-hidden="true" className="pccc-file-name" title={file?.name}>{file?.name ?? 'Chưa chọn tệp'}</span>
+            </span></Field>
+          </div>
+          <div className="pccc-actions"><Button variant="secondary" type="submit" blocked={action.busy} blockedReason={action.busy ? 'Đang lưu, vui lòng chờ.' : undefined}>Lưu hồ sơ PCCC</Button></div>
+        </form> : null}
+      </Card>
+    </> : action.busy ? <EmptyState kind="loading" title="Đang tải hồ sơ an toàn…" /> : null}
   </section>
 }
 function documentCategory(v: string) { return ({ THONG_TIN_CO_SO: 'Thông tin cơ sở', PHUONG_AN_THOAT_NAN: 'Phương án thoát nạn', BIEN_BAN_KIEM_TRA: 'Biên bản kiểm tra', THIET_BI: 'Thiết bị', BAO_HIEM: 'Bảo hiểm' } as Record<string, string>)[v] ?? v }
@@ -196,11 +217,11 @@ export function CuTruVanHanh({ token }: { token: string }) {
     <DauTrang
       tieuDe="Người ở cùng & tạm trú"
       phu={building.buildingId ? `${rows.length} người đang cư trú · ${quaHan} người quá hạn khai báo` : 'Chọn toà nhà để xem danh sách cư trú.'}
-      hanhDong={<>
+    />
+    <div className="v-period">
         <ChonToa buildings={building.buildings} value={building.buildingId} onChange={building.setBuildingId} />
         <Button variant="secondary" blocked={!building.buildingId || action.busy} blockedReason={!building.buildingId ? 'Chọn toà nhà trước.' : 'Đang xử lý, vui lòng chờ.'} onClick={() => void action.run(() => downloadManagementFile(token, `${base}/xuat-danh-sach`, 'danh-sach-cu-tru.xlsx'), 'Đã tải danh sách cư trú.')}><Icon name="download" />Xuất danh sách cư trú</Button>
-      </>}
-    />
+    </div>
     <Feedback error={action.error ?? building.error} success={action.success} />
     {dangTai ? <EmptyState kind="loading" title="Đang tải danh sách cư trú…" />
       : !rows.length ? <EmptyState title="Không có người đang cư trú trong toà đã chọn." />
@@ -247,14 +268,13 @@ export function NhatKyVanHanh({ token }: { token: string }) {
     <style>{CSS_TUAN_THU}</style>
     <DauTrang tieuDe="Nhật ký" phu={`${result?.total ?? 0} thao tác phù hợp`} />
     <Feedback error={action.error} />
-    <Card>
+    <div className="v-log">
       <form className="tt-form" style={{ marginTop: 0 }} onSubmit={(e) => { e.preventDefault(); setPage(0); setVersion(version + 1) }}>
         <div className="tt-luoi-loc">
           {Object.entries(nhan).map(([k, l]) => <Field label={l} key={k}><input className="input" type={k.endsWith('Ngay') ? 'date' : k === 'nguoiDungId' ? 'number' : 'text'} min={k === 'nguoiDungId' ? '1' : undefined} value={filter[k as keyof typeof filter]} onChange={(e) => setFilter({ ...filter, [k]: e.target.value })} /></Field>)}
           <div><Button type="submit" blocked={action.busy} blockedReason={action.busy ? 'Đang tra cứu, vui lòng chờ.' : undefined}><Icon name="search" />Tra cứu nhật ký</Button></div>
         </div>
       </form>
-    </Card>
     <Card>
       {!result ? <EmptyState kind="loading" title="Đang tải nhật ký…" />
         : result.items.length === 0 ? <EmptyState title="Không có thao tác nào khớp bộ lọc." />
@@ -264,6 +284,6 @@ export function NhatKyVanHanh({ token }: { token: string }) {
         <span>Trang {page + 1}</span>
         <Button variant="secondary" blocked={!result || (page + 1) * result.size >= result.total} blockedReason="Đang ở trang cuối." onClick={() => setPage(page + 1)}>Trang sau</Button>
       </div>
-    </Card>
+    </Card></div>
   </section>
 }

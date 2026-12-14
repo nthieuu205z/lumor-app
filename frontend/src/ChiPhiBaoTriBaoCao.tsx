@@ -1,5 +1,6 @@
+import { DenPhan } from './DenPhan'
 import { useEffect, useState, type CSSProperties } from 'react'
-import { homNayIso } from './dongHo'
+import { docKy, thamSoKy } from './kyBaoCao'
 import {
   ApiError,
   fetchChiPhiBaoTriBaoCao,
@@ -16,7 +17,7 @@ import { EmptyState } from './design/feedback/EmptyState'
 import { Icon } from './design/core/Icon'
 import { StatusTag } from './design/core/StatusTag'
 import { Card } from './design/layout/Card'
-import { Field, Input, Select } from './design/forms/Field'
+import { Field, Select } from './design/forms/Field'
 import { DataTable } from './design/table/DataTable'
 import { BieuDoCot } from './design/charts/BieuDoCot'
 import { useToaKhung } from './useToaKhung'
@@ -66,14 +67,13 @@ export default function ChiPhiBaoTriBaoCao({ token, mobile = false }: Props): Re
   }, [boLoc.toaNhaId, token])
 
   useEffect(() => {
-    const query = new URLSearchParams()
+    const query = new URLSearchParams(thamSoKy(docKy()))
     if (boLoc.toaNhaId !== null) query.set('toaNhaId', String(boLoc.toaNhaId))
     if (boLoc.phongId !== null) query.set('phongId', String(boLoc.phongId))
-    query.set('tuNgay', boLoc.tuNgay)
-    query.set('denNgay', boLoc.denNgay)
     window.history.replaceState({}, '', `/bao-cao/chi-phi-bao-tri?${query.toString()}`)
 
     let mounted = true
+    setBaoCao(null)
     setDangTai(true)
     setLoi(null)
     fetchChiPhiBaoTriBaoCao(token, boLoc)
@@ -139,7 +139,8 @@ export default function ChiPhiBaoTriBaoCao({ token, mobile = false }: Props): Re
         <div className="card"><EmptyState title="Không có chi phí bảo trì phù hợp bộ lọc." body="Các yêu cầu chưa có chi phí vẫn được giữ khi có dữ liệu báo cáo." /></div>
       ) : (
         <>
-          <BieuDoChiPhi points={baoCao.bieuDo} />
+          <DenPhan muc={[["maintenance-cost-table-title", "Đến bảng chi phí"]]} />
+      <BieuDoChiPhi points={baoCao.bieuDo} />
           <BangChiPhi rows={baoCao.cacDong} />
           {baoCao.cacNhom.length > 0 ? <BangNhom groups={baoCao.cacNhom} /> : null}
         </>
@@ -172,12 +173,6 @@ function BoLoc({
           <option value="">Tất cả phòng</option>
           {phong.map((item) => item.id === null ? null : <option key={item.id} value={item.id}>Phòng {item.soPhong}</option>)}
         </Select>
-      </Field>
-      <Field label="Từ ngày">
-        <Input aria-label="Từ ngày chi phí bảo trì" type="date" value={boLoc.tuNgay} onChange={(event) => onChange({ ...boLoc, tuNgay: event.target.value })} />
-      </Field>
-      <Field label="Đến ngày">
-        <Input aria-label="Đến ngày chi phí bảo trì" type="date" value={boLoc.denNgay} onChange={(event) => onChange({ ...boLoc, denNgay: event.target.value })} />
       </Field>
     </ThanhLoc>
   )
@@ -276,12 +271,11 @@ function BangNhom({ groups }: { groups: ThongTinNhomChiPhiBaoTriBaoCao[] }): Rea
 
 export function layBoLocChiPhiBaoTriTuUrl(url: string | URL): BoLocChiPhiBaoTriBaoCao {
   const searchParams = new URL(url, 'http://miniapart.local').searchParams
-  const homNay = homNayIso()
+  const { tuNgay, denNgay } = docKy(searchParams.toString())
   return {
     toaNhaId: soNguyenDuong(searchParams.get('toaNhaId')),
     phongId: soNguyenDuong(searchParams.get('phongId')),
-    tuNgay: ngayHopLe(searchParams.get('tuNgay')) ? searchParams.get('tuNgay')! : `${homNay.slice(0, 8)}01`,
-    denNgay: ngayHopLe(searchParams.get('denNgay')) ? searchParams.get('denNgay')! : homNay,
+    tuNgay, denNgay,
   }
 }
 
@@ -299,12 +293,8 @@ function dieuHuongLienKet(event: React.MouseEvent<HTMLAnchorElement>) {
 }
 
 function boLocMacDinh(): BoLocChiPhiBaoTriBaoCao {
-  const homNay = homNayIso()
-  return { toaNhaId: null, phongId: null, tuNgay: `${homNay.slice(0, 8)}01`, denNgay: homNay }
-}
-
-function ngayHopLe(value: string | null): boolean {
-  return value !== null && /^\d{4}-\d{2}-\d{2}$/.test(value)
+  const { tuNgay, denNgay } = docKy('')
+  return { toaNhaId: null, phongId: null, tuNgay, denNgay }
 }
 
 function soNguyenDuong(value: string | null): number | null {
@@ -319,4 +309,4 @@ function thongBaoLoi(reason: unknown, fallback: string): string {
 
 const SO_KPI = { fontSize: 'clamp(26px, 2.6vw, 34px)', margin: '8px 0 0' } as const
 // Giữ inline: test khoá vùng chạm của liên kết nguồn.
-const styleLink: CSSProperties = { display: 'inline-flex', alignItems: 'center', minHeight: 'var(--ma-hit-mobile)', color: 'var(--ma-text-link)', fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: 3 }
+const styleLink: CSSProperties = { display: 'inline-flex', alignItems: 'center', minHeight: 'var(--ma-hit-mobile)', color: 'var(--ma-text-link)', fontWeight: 600 }

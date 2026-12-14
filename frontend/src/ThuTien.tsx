@@ -9,21 +9,21 @@ import { StatusTag } from './design/core/StatusTag'
 import { EmptyState } from './design/feedback/EmptyState'
 import { Toast } from './design/feedback/Toast'
 import { useDialogTrap } from './design/feedback/useDialogTrap'
-import { Field, Input, Select } from './design/forms/Field'
+import { Field, Select } from './design/forms/Field'
 import { Card } from './design/layout/Card'
-import { ChanDinh } from './design/layout/ChanDinh'
 import { DauTrang } from './design/layout/DauTrang'
 import { DongNguoiNo } from './design/money/DongNguoiNo'
 import { NganNhacNo } from './design/money/NganNhacNo'
 import { DataTable, type DataTableColumn } from './design/table/DataTable'
 import { HangTong } from './design/table/HangTong'
 import FinancePaymentPanel, { message } from './FinancePaymentPanel'
-import { collectDeposit, financeRequest, getDeposit, getLedger, localDate, recordPayment, validMoney, type Deposit, type Settlement } from './financeApi'
-import { fetchYeuCauPayos, managementRequest, taoYeuCauPayosGopNhanVien } from './managementApi'
+import { financeRequest, getDeposit, type Deposit, type Settlement } from './financeApi'
+import { ApiError } from './api'
+import { fetchYeuCauPayos, managementRequest, taoYeuCauPayosGopNhanVien, type YeuCauPayos } from './managementApi'
 import { today, useBuildings } from './ManagementShared'
 import { demBoLoc, hangTong, locNo, nhomNo, tuCongNo, tuHoaDonQuanLy, type BoLocNo, type DongNo, type NhomNo } from './nhomNoTheoNguoi'
 import QrPayos from './QrPayos'
-import { chuanSdt, docSoTien, ghiThuLanLuot, nhanThang, phanBoThu } from './tienTheoNguoi'
+import { chuanSdt, nhanThang } from './tienTheoNguoi'
 import { ngoaiProvider, useToaDangChon } from './toaDangChon'
 
 type Props = { token: string; mobile?: boolean; vaiTro?: string }
@@ -181,11 +181,9 @@ export default function ThuTien({ token, mobile = false, vaiTro }: Props) {
   const datLoc = (patch: Record<string, string | null>) => dat({ trang: null, xem: null, ...patch })
   const boLoc = () => datLoc({ loc: null, q: null })
   const sangTab = (t: Tab) => dat({ tab: t === 'can-thu' ? null : t, trang: null, xem: null, loc: null, q: null })
-  const moNganChinh = () => { if (nhom[0]) setNganThu((hienThi[0] ?? nhom[0]).khoa) }
   const hanTra = dinhDangNgayIso(congNgay(homNay, 4))
   const sdtCua = (g: NhomNo) => (g.nguoiThueId !== null ? sdt.get(g.nguoiThueId) ?? null : null)
-  const nutGhiThu = <Button variant="primary" blocked={nhom.length === 0} blockedReason={nhom.length === 0 ? 'Không ai còn nợ.' : undefined} onClick={moNganChinh}>Ghi thu tiền</Button>
-  const nutExcel = tab === 'can-thu' && nhom.length > 0 ? <Button variant="secondary" onClick={xuatCsv}>Xuất Excel</Button> : null
+  const nutExcel = tab === 'can-thu' && nhom.length > 0 ? <Button variant="secondary" onClick={xuatCsv}><Icon name="download" size="sm" />Xuất Excel</Button> : null
   const dsTheoToa = laChu && toaId === null && buildings.length > 1 && !mobile && du ? buildings.map((b) => {
     const n = nhomNo((du.dong).filter((d) => d.toaNhaId === b.id))
     const truocB = (du.hd).filter((h) => hoaDonThat(h) && h.toaNhaId === b.id && thangCua(h) === truoc)
@@ -205,50 +203,44 @@ export default function ThuTien({ token, mobile = false, vaiTro }: Props) {
   return <section data-testid="collection-screen" data-layout-variant={mobile ? 'mobile' : 'desktop'} aria-labelledby="thu-tien-title" className="tt-trang">
     <DauTrang tieuDe={<span id="thu-tien-title">{laChu ? 'Tiền' : 'Thu tiền'}</span>}
       phu={<>{tenToa}{du ? <> · còn phải thu <b className="tt-do">{tien(tongNo)}</b> của {nhom.length} người · số liệu lúc {du.luc}</> : null}</>}
-      hanhDong={mobile ? undefined : <>{nutExcel}{nutGhiThu}</>} />
-    {laChu && payosChuaBat ? (
-      <div className="alert" data-banner-bat-payos role="note" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, background: 'var(--ma-waiting-bg)', color: 'var(--ma-text-primary)' }}>
-        <span>Tổ chức chưa bật thanh toán tự động (payOS) — khách chưa quét QR tự xác nhận được.</span>
-        <a className="btn btn-primary btn-sm" href="/thanh-toan-tu-dong">Bật thanh toán tự động</a>
-      </div>
-    ) : null}
+      hanhDong={nutExcel} />
     {dsTheoToa.length > 0 ? <div className="tt-dai" aria-label="Còn nợ theo toà">{dsTheoToa.map((x) => (
       <button key={x.b.id} type="button" className="tt-dai-o" onClick={() => setBuildingId(x.b.id)}>
-        <span className="tt-dai-ten">{x.b.ten}</span>
+        <span className="tt-dai-ten">{x.b.ten}<Icon name="arrow-up-right" size="sm" /></span>
         <span className="tt-dai-no">{tien(x.no)}</span>
-        <span className="tt-dai-phu">{x.soNguoi} người nợ · tháng {thangSo(truoc)} đã thu {x.pt}%</span>
+        <span className="tt-dai-phu">{x.soNguoi} người nợ<span className="tt-dot"> · </span><span>tháng {thangSo(truoc)} đã thu {x.pt}%</span></span>
         <span className="tt-thanh" aria-hidden="true"><i style={{ width: `${x.pt}%` }} /></span>
       </button>))}</div> : null}
-    <section className="card flush tt-the" aria-label="Tiền theo người">
+    <section className="tt-the" aria-label="Tiền theo người">
       <div className="tabs" role="tablist" aria-label="Phân loại tiền">
         {tabs.map((t) => <button key={t.khoa} type="button" role="tab" className="tab" aria-selected={tab === t.khoa} onClick={() => sangTab(t.khoa)}>{t.nhan}{t.n !== null ? <span className="n">{t.n}</span> : null}</button>)}
       </div>
       {tab === 'coc' ? <TabCoc token={token} hop={hopCoc} dang={du === null && !loi} loi={loi} thuLai={taiLai} hienToa={toaId === null} taiLai={taiLai} />
         : tab === 'da-thu' || tab === 'hoa-don' ? <BangHoaDon rows={tab === 'da-thu' ? thangNay : thangTruoc} dang={du === null && !loi} loi={loi ?? du?.loiPhu ?? null} thuLai={taiLai} hienToa={toaId === null} nhan={tab === 'da-thu' ? `tháng ${thangSo(nay)}` : `tháng ${thangSo(truoc)}`} />
           : <>
-            {mobile ? null : <div className="tt-cong-cu">
-              <label className="check"><input type="checkbox" checked={hienThi.length > 0 && daChon.length === hienThi.length} onChange={(e) => doiChon(hienThi, e.target.checked)} /><span>Chọn tất cả</span></label>
-              <span className="t-meta">Chọn để nhắc nhiều người</span>
-              {daChon.length > 0 ? <Button size="sm" variant="secondary" onClick={() => setHangNhac(daChon)}>Nhắc người đã chọn ({daChon.length})</Button> : null}
-              <span className="push" />
-              <label className="input-wrap tt-tim"><span className="sr-only">Tìm trong danh sách còn nợ</span><input className="input" type="search" placeholder="Tìm người, phòng, mã hoá đơn" value={q} onChange={(e) => datLoc({ q: e.target.value })} /></label>
-              {BO_LOC.map((b) => <button key={b.khoa} type="button" className="chip" aria-pressed={loc === b.khoa} onClick={() => datLoc({ loc: b.khoa === 'tat-ca' ? null : b.khoa })}>{b.nhan}<span className="n">{dem[b.khoa]}</span></button>)}
-            </div>}
-            {mobile ? <div className="tt-cong-cu tt-cong-cu-m">{BO_LOC.map((b) => <button key={b.khoa} type="button" className="chip" aria-pressed={loc === b.khoa} onClick={() => datLoc({ loc: b.khoa === 'tat-ca' ? null : b.khoa })}>{b.nhan}<span className="n">{dem[b.khoa]}</span></button>)}</div> : null}
+            <div className="tt-cong-cu">
+              <label className="input-wrap tt-tim"><Icon name="search" size="sm" /><span className="sr-only">Tìm trong danh sách còn nợ</span><input className="input" type="search" placeholder="Tìm người, phòng, mã hoá đơn" value={q} onChange={(e) => datLoc({ q: e.target.value })} /></label>
+              <div className="tt-loc" role="group" aria-label="Lọc công nợ">
+                {BO_LOC.map((b) => <button key={b.khoa} type="button" className="chip" aria-pressed={loc === b.khoa} onClick={() => datLoc({ loc: b.khoa === 'tat-ca' ? null : b.khoa })}>{b.nhan}<span className="n">{dem[b.khoa]}</span></button>)}
+              </div>
+              {!mobile && (daChon.length > 0
+                ? <Button size="sm" variant="secondary" onClick={() => setHangNhac(daChon)}>Nhắc người đã chọn ({daChon.length})</Button>
+                : <span className="t-meta">Chọn để nhắc nhiều người</span>)}
+            </div>
             {loi ? <EmptyState kind="error" title={loi} body="Dữ liệu chưa bị thay đổi." actionLabel="Tải lại" onAction={taiLai} />
               : du === null ? <div aria-busy="true" role="status" aria-label="Đang tải danh sách còn nợ" className="tt-skel">{[0, 1, 2, 3, 4].map((i) => <div key={i} className="skel skel-line" />)}</div>
                 : nhom.length === 0 ? <EmptyState title="Không ai còn nợ." body={<a href="/thu-tien?tab=hoa-don" onClick={(e) => { e.preventDefault(); sangTab('hoa-don') }}>Xem hoá đơn tháng {thangSo(truoc)}</a>} />
                   : hienThi.length === 0 ? <EmptyState kind="filtered" title="Không có người nào khớp bộ lọc." actionLabel="Bỏ lọc" onAction={boLoc} />
                     : <>
                       {mobile
-                        ? <div className="tt-ds-m">{trangHienTai.map((g) => <DongNguoiNo key={g.khoa} nhom={g} rut hienToa={toaId === null} sdt={sdtCua(g)} hrefHoSo={g.nguoiThueId !== null ? `/nguoi-thue/${g.nguoiThueId}` : undefined} />)}
+                        ? <div className="tt-ds-m">{trangHienTai.map((g) => <DongNguoiNo key={g.khoa} nhom={g} rut onNhac={() => setHangNhac([g])} onGhiThu={() => setNganThu(g.khoa)} hienToa={toaId === null} sdt={sdtCua(g)} hrefHoSo={g.nguoiThueId !== null ? `/nguoi-thue/${g.nguoiThueId}` : undefined} />)}
                           <p className="tt-cong-m"><span>Cộng {tong.soNhom} người</span><b className="tt-do">{tien(tong.conLai)}</b></p></div>
                         : <div className="table-wrap"><table className="table tt-bang">
                           <thead><tr>
-                            <th scope="col" style={{ width: 40 }}><span className="sr-only">Chọn</span></th>
+                            <th scope="col"><label className="check"><input type="checkbox" checked={hienThi.length > 0 && daChon.length === hienThi.length} ref={(el) => { if (el) el.indeterminate = daChon.length > 0 && daChon.length < hienThi.length }} onChange={(e) => doiChon(hienThi, e.target.checked)} /><span className="sr-only">Chọn tất cả</span></label></th>
                             <th scope="col">Người thuê</th><th scope="col">Nợ mấy tháng</th>
                             <th scope="col" className="num">Đã trả</th><th scope="col" className="num">Còn nợ</th>
-                            <th scope="col"><span className="sr-only">Việc cần làm</span></th>
+                            <th scope="col" className="tt-viec">Việc cần làm</th>
                           </tr></thead>
                           <tbody>
                             {trangHienTai.map((g) => <HangNguoi key={g.khoa} g={g} hienToa={toaId === null} sdt={sdtCua(g)} chon={chon.has(g.khoa)} doiChon={(bat) => doiChon([g], bat)} mo={xem === g.khoa} doiMo={() => dat({ xem: xem === g.khoa ? null : g.khoa })} nhac={() => setHangNhac([g])} ghiThu={() => setNganThu(g.khoa)} />)}
@@ -263,8 +255,13 @@ export default function ThuTien({ token, mobile = false, vaiTro }: Props) {
                     </>}
           </>}
     </section>
-    {mobile && tab === 'can-thu' ? <ChanDinh>{nutGhiThu}</ChanDinh> : null}
-    {nhomNgan ? <GhiThuNgan key={nhomNgan.khoa} token={token} laChu={laChu} nhom={nhomNgan} buildings={buildings} dsNguoi={nhom} doiNguoi={setNganThu} onDong={dongNgan} taiLai={taiLai}
+    {laChu && payosChuaBat ? (
+      <div className="alert" data-banner-bat-payos role="note" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, background: 'var(--ma-waiting-bg)', color: 'var(--ma-text-primary)' }}>
+        <span>Tổ chức chưa bật thanh toán tự động (payOS) — khách chưa quét QR tự xác nhận được.</span>
+        <a className="btn btn-secondary btn-sm" href="/thanh-toan-tu-dong">Bật thanh toán tự động</a>
+      </div>
+    ) : null}
+    {nhomNgan ? <GhiThuNgan key={nhomNgan.khoa} token={token} laChu={laChu} nhom={nhomNgan} buildings={buildings} dsNguoi={nhom} doiNguoi={setNganThu} onDong={dongNgan}
       onXong={(tinNhan) => { dongNgan(); taiLai(); setThongBao(tinNhan) }} /> : null}
     {hoaDonRieng !== null ? <NganGhiNhan token={token} laChu={laChu} tho={du?.hd ?? []} toa={buildings.find((b) => b.id === (du?.dong.find((d) => d.hoaDonId === hoaDonRieng)?.toaNhaId ?? du?.hd.find((h) => h.hoaDonId === hoaDonRieng)?.toaNhaId ?? toaId)) ?? toa} hoaDonId={hoaDonRieng} onDong={dongNgan} onDaGhi={() => { dongNgan(); taiLai(); setThongBao('Đã ghi nhận giao dịch thu tiền.') }} /> : null}
     {hangNhac[0] ? <NganNhacNo key={hangNhac[0].khoa} nhom={hangNhac[0]} sdt={sdtCua(hangNhac[0])} hanTra={hanTra} onDong={() => setHangNhac((h) => h.slice(1))} /> : null}
@@ -283,8 +280,8 @@ function HangNguoi({ g, hienToa, sdt, chon, doiChon, mo, doiMo, nhac, ghiThu }: 
       <td><button type="button" className="tt-thang" aria-expanded={mo} aria-controls={idCon} onClick={doiMo}><b>{g.hoaDon.length} tháng</b><span className="td-sub">từ tháng {nhanThang(g.hoaDon[0])}</span></button></td>
       <td className="num">{tien(g.daThu)}</td>
       <td className="num tt-con">{tien(g.conLai)}</td>
-      <td><div className="td-acts">{dt ? <a className="btn btn-secondary btn-sm" href={`tel:${dt}`} aria-label={`Gọi ${g.hoTen}`}>Gọi</a> : null}
-        <button type="button" className="btn btn-secondary btn-sm" aria-label={`Nhắc ${g.hoTen}`} onClick={nhac}>Nhắc</button>
+      <td><div className="td-acts">{dt ? <a className="btn btn-secondary btn-sm" href={`tel:${dt}`} aria-label={`Gọi ${g.hoTen}`}><Icon name="phone" size="sm" />Gọi</a> : null}
+        <button type="button" className="btn btn-secondary btn-sm" aria-label={`Nhắc ${g.hoTen}`} onClick={nhac}><Icon name="message" size="sm" />Nhắc</button>
         <button type="button" className="btn btn-secondary btn-sm" aria-label={`Ghi thu ${g.hoTen}`} onClick={ghiThu}>Ghi thu</button></div></td>
     </tr>
     {mo ? g.hoaDon.map((h, i) => <tr key={h.hoaDonId} id={i === 0 ? idCon : undefined} className="tt-con-hang">
@@ -298,46 +295,20 @@ function HangNguoi({ g, hienToa, sdt, chon, doiChon, mo, doiMo, nhac, ghiThu }: 
   </>
 }
 
-/** Ngăn "Ghi thu" cho một người: mặc định QR payOS (chọn nhiều hoá đơn trả gộp) khi tổ chức đã bật payOS; ghi tay là lựa chọn phụ (tiền mặt, hoặc chuyển khoản ngoại lệ bắt lý do ≥ 10 ký tự). */
-function GhiThuNgan({ token, laChu, nhom, buildings, dsNguoi, doiNguoi, onDong, onXong, taiLai }: { token: string; laChu: boolean; nhom: NhomNo; buildings: ThongTinToaNha[]; dsNguoi: NhomNo[]; doiNguoi: (khoa: string) => void; onDong: () => void; onXong: (tinNhan: string) => void; taiLai: () => void }) {
+/** Ngăn "Ghi thu" cho một người: chỉ QR payOS (chọn nhiều hoá đơn trả gộp); tổ chức chưa bật payOS thì chỉ hiện hướng dẫn bật. */
+function GhiThuNgan({ token, laChu, nhom, buildings, dsNguoi, doiNguoi, onDong, onXong }: { token: string; laChu: boolean; nhom: NhomNo; buildings: ThongTinToaNha[]; dsNguoi: NhomNo[]; doiNguoi: (khoa: string) => void; onDong: () => void; onXong: (tinNhan: string) => void }) {
   const ref = useRef<HTMLDivElement>(null)
   useDialogTrap({ open: true, dialogRef: ref, onClose: onDong })
   const toaNhan = buildings.find((b) => b.id === nhom.hoaDon[0]?.toaNhaId) ?? null
   const payosBat = toaNhan?.payosBat === true
-  const [cheDo, setCheDo] = useState<'payos' | 'tay'>(() => (payosBat ? 'payos' : 'tay'))
   const [chonHd, setChonHd] = useState<Set<number>>(() => new Set(nhom.hoaDon.map((h) => h.hoaDonId)))
   const [qrMoIds, setQrMoIds] = useState<number[] | null>(null)
-  const [soTien, setSoTien] = useState(() => dinhDangTien(nhom.conLai))
-  const [hinhThuc, setHinhThuc] = useState<'TIEN_MAT' | 'CHUYEN_KHOAN'>('TIEN_MAT')
-  const [lyDoCk, setLyDoCk] = useState('')
-  const [ngayThu, setNgayThu] = useState(localDate)
-  const [busy, setBusy] = useState(false)
-  const [loiGhi, setLoiGhi] = useState<string | null>(null)
-  useEffect(() => { setSoTien(dinhDangTien(nhom.conLai)) }, [nhom.conLai])
-  const n = docSoTien(soTien)
-  const { phanBo, loi } = n === null ? { phanBo: [], loi: 'Nhập số tiền, ví dụ 1.895.000' } : phanBoThu(nhom.hoaDon, n)
-  const thangCuaHd = (id: number) => nhanThang(nhom.hoaDon.find((h) => h.hoaDonId === id)!)
   const hdChon = nhom.hoaDon.filter((h) => chonHd.has(h.hoaDonId))
   const tongChon = hdChon.reduce((a, h) => a + h.conLai, 0)
   const toaIdGop = nhom.hoaDon[0]?.toaNhaId ?? toaNhan?.id ?? null
   const qrMoKey = qrMoIds ? qrMoIds.join(',') : ''
   const taoQrGop = useCallback(() => taoYeuCauPayosGopNhanVien(token, toaIdGop!, qrMoKey.split(',').map(Number)), [token, toaIdGop, qrMoKey])
   const hoiPayos = useCallback((id: number) => fetchYeuCauPayos(token, id), [token])
-  const thieuLyDoCk = hinhThuc === 'CHUYEN_KHOAN' && lyDoCk.trim().length < 10
-
-  async function ghi() {
-    if (loi || busy || thieuLyDoCk) return
-    setBusy(true); setLoiGhi(null)
-    const kq = await ghiThuLanLuot(phanBo, async (p) => recordPayment(token, await getLedger(token, p.hoaDonId), {
-      soTien: String(p.soTien), hinhThuc, ngayThu, xacNhanThuThem: false,
-      ...(hinhThuc === 'CHUYEN_KHOAN' ? { lyDo: lyDoCk.trim() } : {}),
-    }))
-    setBusy(false)
-    if (!kq.loi) { onXong(`Đã ghi thu ${tien(n!)} của phòng ${nhom.soPhong}`); return }
-    const xong = kq.daGhi.length ? `Đã ghi tháng ${kq.daGhi.map((p) => thangCuaHd(p.hoaDonId)).join(', ')} (${tien(kq.daGhi.reduce((a, p) => a + p.soTien, 0))}).` : 'Chưa ghi được tháng nào.'
-    setLoiGhi(`${xong} Tháng ${thangCuaHd(kq.loi.hoaDonId)} lỗi: ${kq.loi.thongBao}. Đã tải lại số mới.`)
-    taiLai()
-  }
 
   return createPortal(<div className="tt-nen">
     <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="ngan-ghi-thu-td" tabIndex={-1} className="drawer tt-ngan">
@@ -347,21 +318,14 @@ function GhiThuNgan({ token, laChu, nhom, buildings, dsNguoi, doiNguoi, onDong, 
       </div>
       <div className="drawer-b">
         {dsNguoi.length > 1 ? <Field label="Người nộp"><Select value={nhom.khoa} onChange={(e) => doiNguoi(e.target.value)}>{dsNguoi.map((g) => <option key={g.khoa} value={g.khoa}>{g.hoTen} · phòng {g.soPhong} · {tien(g.conLai)}</option>)}</Select></Field> : null}
-        {payosBat ? (
-          <div className="seg" role="tablist" aria-label="Cách thu tiền" style={{ flexShrink: 0, width: '100%' }}>
-            <button type="button" role="tab" style={{ flex: 1 }} aria-selected={cheDo === 'payos'} aria-pressed={cheDo === 'payos'} onClick={() => setCheDo('payos')}>QR payOS</button>
-            <button type="button" role="tab" style={{ flex: 1 }} aria-selected={cheDo === 'tay'} aria-pressed={cheDo === 'tay'} onClick={() => setCheDo('tay')}>Ghi tay (tiền mặt)</button>
-          </div>
-        ) : toaNhan?.payosBat === false ? (
+        {!payosBat ? (
           <div className="card-sunken" data-thu-chua-bat-payos style={{ display: 'grid', gap: 4 }}>
             <p className="t-sm" style={{ margin: 0 }}>
-              Tổ chức chưa bật thanh toán tự động (payOS). Ghi thu tay bên dưới.
-              {laChu ? <> <a href="/thanh-toan-tu-dong">Bật thanh toán tự động</a></> : null}
+              Tổ chức chưa bật thanh toán tự động (payOS) nên chưa thu được tiền bằng mã QR.
             </p>
+            {laChu ? <a className="btn btn-primary" href="/thanh-toan-tu-dong">Bật thanh toán tự động</a> : null}
           </div>
-        ) : null}
-
-        {cheDo === 'payos' && payosBat ? (
+        ) : (
           <div className="card-sunken" data-thu-payos-gop style={{ display: 'grid', gap: 10 }}>
             <strong style={{ fontSize: 14 }}>Chọn hoá đơn tạo một mã QR payOS</strong>
             <div style={{ display: 'grid', gap: 6 }}>
@@ -390,24 +354,8 @@ function GhiThuNgan({ token, laChu, nhom, buildings, dsNguoi, doiNguoi, onDong, 
               </>
             )}
           </div>
-        ) : (
-          <>
-            <Field label="Số tiền thu" error={loi ?? undefined}><Input inputMode="numeric" value={soTien} onChange={(e) => setSoTien(e.target.value)} /></Field>
-            <Field label="Hình thức"><Select value={hinhThuc} onChange={(e) => setHinhThuc(e.target.value as typeof hinhThuc)}><option value="TIEN_MAT">Tiền mặt</option><option value="CHUYEN_KHOAN">Chuyển khoản (ghi tay ngoại lệ)</option></Select></Field>
-            {hinhThuc === 'CHUYEN_KHOAN' ? (
-              <Field label="Lý do ghi tay chuyển khoản (ít nhất 10 ký tự)" error={lyDoCk.length > 0 && thieuLyDoCk ? 'Nhập lý do ít nhất 10 ký tự.' : undefined}>
-                <Input aria-label="Lý do ghi tay chuyển khoản" placeholder="Ví dụ: Khách chuyển thẳng cho chủ nhà" value={lyDoCk} onChange={(e) => setLyDoCk(e.target.value)} />
-              </Field>
-            ) : null}
-            <Field label="Ngày thu"><Input type="date" value={ngayThu} onChange={(e) => setNgayThu(e.target.value)} /></Field>
-            {phanBo.length ? <div className="tt-xem-truoc"><h3 className="h3">Sẽ trừ vào</h3>{phanBo.map((p) => <p key={p.hoaDonId}>Tháng {thangCuaHd(p.hoaDonId)} — {tien(p.soTien)}</p>)}</div> : null}
-            {loiGhi ? <p role="alert" className="alert alert-danger">{loiGhi}</p> : null}
-          </>
         )}
       </div>
-      {cheDo === 'tay' || !payosBat ? (
-        <div className="drawer-f"><Button variant="primary" blocked={!!loi || busy || thieuLyDoCk} blockedReason={busy ? 'Đang ghi…' : thieuLyDoCk ? 'Ghi tay chuyển khoản cần nhập lý do ít nhất 10 ký tự.' : loi ?? undefined} onClick={() => void ghi()}>{n === null ? 'Ghi thu' : `Ghi thu ${tien(n)}`}</Button></div>
-      ) : null}
     </div>
   </div>, document.body)
 }
@@ -468,6 +416,11 @@ function TabCoc({ token, hop, dang, loi, thuLai, hienToa, taiLai }: { token: str
   const [periods, setPeriods] = useState<ThongTinKyThanhToan[]>([])
   const [loiKy, setLoiKy] = useState<string | null>(null)
   const dangChon = hop.find((h) => h.id === chonHd) ?? null
+  const chiTiet = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    chiTiet.current?.focus({ preventScroll: true })
+    chiTiet.current?.scrollIntoView?.({ block: 'start' })
+  }, [chonHd])
   useEffect(() => {
     setPeriods([]); setLoiKy(null)
     if (!dangChon) return
@@ -490,15 +443,12 @@ function TabCoc({ token, hop, dang, loi, thuLai, hienToa, taiLai }: { token: str
     <DataTable rows={hang} columns={cot} getRowId={(h) => h.id} timTheo={(h) => `${h.soPhong} ${h.hoTenNguoiThue}`} searchLabel="Tìm phòng, người thuê" noun="hợp đồng" pageSize={10}
       tongHang={[`Cộng ${hop.length} hợp đồng`, '', '', tien(cong(hop as never, 'tienCoc')), '']} />
     {loiKy ? <p role="alert" className="alert alert-danger">{loiKy}</p> : null}
-    {dangChon ? <Card><ContractFinance key={dangChon.id} token={token} toaNhaId={dangChon.toaNhaId} contract={dangChon} periods={periods} onChanged={taiLai} /></Card> : null}
+    {dangChon ? <div key={dangChon.id} ref={chiTiet} tabIndex={-1} className="tt-chi-tiet"><Card><ContractFinance token={token} toaNhaId={dangChon.toaNhaId} contract={dangChon} periods={periods} onChanged={taiLai} /></Card></div> : null}
   </div>
 }
 
 function ContractFinance({ token, toaNhaId, contract, periods, onChanged }: { token: string; toaNhaId: number; contract: ThongTinHopDong; periods: ThongTinKyThanhToan[]; onChanged: () => void }) {
   const [deposit, setDeposit] = useState<Deposit | null>(null)
-  const [amount, setAmount] = useState('')
-  const [date, setDate] = useState(localDate)
-  const [reason, setReason] = useState('')
   const [damage, setDamage] = useState('0')
   const [settlementReason, setSettlementReason] = useState('')
   const [confirm, setConfirm] = useState(false)
@@ -510,10 +460,18 @@ function ContractFinance({ token, toaNhaId, contract, periods, onChanged }: { to
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
   const [reload, setReload] = useState(0)
+  const [qrCoc, setQrCoc] = useState(false)
+  const taoQrCoc = useCallback(async () => {
+    try { return await financeRequest<YeuCauPayos>(token, `/api/hop-dong/${contract.id}/coc/payos`, 'POST') } catch (cause) {
+      if (cause instanceof ApiError && (cause.ma ?? cause.message) === 'PAYOS_CHUA_CAU_HINH') throw new Error('Tổ chức chưa bật thanh toán tự động (payOS). Bật payOS để thu cọc bằng mã QR.')
+      throw cause
+    }
+  }, [token, contract.id])
+  const hoiQrCoc = useCallback((id: number) => fetchYeuCauPayos(token, id), [token])
   const openPeriod = periods.find((value) => value.trangThai === 'DANG_MO')
   useEffect(() => {
     let active = true
-    getDeposit(token, contract.id).then((value) => { if (active) { setDeposit(value); setAmount(value.conLaiChuaThu) } }).catch((cause: unknown) => { if (active) setError(message(cause)) })
+    getDeposit(token, contract.id).then((value) => { if (active) setDeposit(value) }).catch((cause: unknown) => { if (active) setError(message(cause)) })
     return () => { active = false }
   }, [token, contract.id, reload])
   useEffect(() => {
@@ -533,12 +491,12 @@ function ContractFinance({ token, toaNhaId, contract, periods, onChanged }: { to
     {deposit ? <>
       <h2 className="h3">Tiền cọc hợp đồng #{contract.id}</h2>
       <div className="facts" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))" }}><div className="fact"><div className="k">Thoả thuận</div><div className="v">{dinhDangTien(deposit.tienCocThoaThuan)} đ</div></div><div className="fact"><div className="k">Đã thu</div><div className="v">{dinhDangTien(deposit.tongDaThu)} đ</div></div><div className="fact"><div className="k">Còn thiếu</div><div className="v">{dinhDangTien(deposit.conLaiChuaThu)} đ</div></div></div>
-      {contract.trangThai !== 'DA_THANH_LY' ? <form className="card-sunken" style={lap} onSubmit={(event) => { event.preventDefault(); if (validMoney(amount)) void run(async () => { await collectDeposit(token, contract.id, amount, date, reason); setNotice('Đã ghi nhận thu cọc.'); setReload((value) => value + 1); onChanged() }) }}>
-        <label className="field"><span className="label">Số tiền cọc thu</span><input className="input" aria-label="Số tiền cọc thu" value={amount} onChange={(event) => setAmount(event.target.value)} required inputMode="decimal" /></label>
-        <label className="field"><span className="label">Ngày thu cọc</span><input className="input" type="date" value={date} onChange={(event) => setDate(event.target.value)} required /></label>
-        <label className="field"><span className="label">Ghi chú thu cọc</span><input className="input" value={reason} onChange={(event) => setReason(event.target.value)} /></label>
-        <Button type="submit" blocked={busy || !validMoney(amount)} blockedReason="Nhập số tiền cọc lớn hơn 0 và chờ giao dịch trước hoàn tất.">Ghi nhận thu cọc</Button>
-      </form> : null}
+      {contract.trangThai !== 'DA_THANH_LY' && Number(deposit.conLaiChuaThu) > 0 ? <div className="card-sunken" style={lap}>
+        {qrCoc ? <>
+          <QrPayos taoYeuCau={taoQrCoc} layTinhTrang={hoiQrCoc} onDaNhan={() => { setQrCoc(false); setNotice('payOS: đã nhận tiền cọc.'); setReload((value) => value + 1); onChanged() }} />
+          <Button variant="text" size="sm" onClick={() => setQrCoc(false)}>Đóng mã QR</Button>
+        </> : <Button variant="primary" onClick={() => setQrCoc(true)}>QR payOS thu cọc</Button>}
+      </div> : null}
       {deposit.giaoDich.map((entry) => <p key={entry.id} className="t-sm" style={{ margin: 0 }}>{entry.maBienLai} · {entry.loai} · {entry.ngay} · {dinhDangTien(entry.soTien)} đ {entry.lyDo ? `· ${entry.lyDo}` : ''}</p>)}
     </> : <EmptyState kind="loading" title="Đang tải tiền cọc…" />}
     {contract.trangThai !== 'DA_THANH_LY' ? <details><summary className="t-strong" style={{ cursor: 'pointer', minHeight: 44, display: 'flex', alignItems: 'center' }}>Chốt chỉ số cuối, trả phòng và quyết toán</summary><form className="card-sunken" style={lap} onSubmit={(event) => {

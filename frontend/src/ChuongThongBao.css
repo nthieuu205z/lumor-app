@@ -1,5 +1,31 @@
 .chuong { position: relative; display: inline-block; }
-.chuong-n { position: absolute; top: -4px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--ma-urgent); color: var(--ma-text-on-inverse); font: 600 13px/20px var(--ma-font-ui); text-align: center; pointer-events: none; }
-.chuong .pop { top: calc(100% + 8px); right: 0; width: min(380px, calc(100vw - 24px)); }
-.chuong .pop .irow { padding: 6px 10px; }
-@media (max-width: 767px) { .chuong .pop { position: fixed; top: 64px; right: 12px; } }
+.chuong-n { position: absolute; top: -3px; right: -4px; min-width: 18px; height: 18px; padding-inline: 4px; border-radius: 10px; background: var(--ma-urgent); color: var(--ma-text-on-inverse); font: 600 11px/18px var(--ma-font-ui); text-align: center; pointer-events: none; }
+.chuong .pop { top: calc(100% + 8px); right: 0; width: min(420px, calc(100vw - 24px)); max-height: min(600px, calc(100dvh - 92px)); display: flex; flex-direction: column; padding: 0; }
+.chuong .pop:focus { outline: none; }
+.chuong .pop-h, .chuong-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; }
+.chuong .pop-h { border-bottom: 1px solid var(--ma-line-200); }
+.chuong .pop-h .h3 { font-size: 17px; }
+.chuong .pop-h .btn { padding-inline: 8px; color: var(--ma-text-secondary); }
+.chuong-content { overflow-y: auto; overscroll-behavior: contain; padding: 4px 8px; min-height: 0; }
+.chuong .pop .irow { display: grid; grid-template-columns: 8px minmax(0, 1fr); align-items: start; gap: 10px; padding: 10px 8px; }
+.chuong .irow + .irow { border-top: 1px solid var(--ma-line-100); }
+.chuong .irow:focus-visible { outline-offset: -2px; }
+.chuong .irow:hover { background: var(--ma-bg-sunken); text-decoration: none; }
+.chuong-dot { width: 7px; height: 7px; border-radius: 50%; margin-top: 7px; }
+.chuong [data-unread=true] .chuong-dot { background: var(--ma-brand-primary); }
+.chuong-copy { display: grid; gap: 4px; }
+.chuong-title, .chuong-summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.chuong-title { font: var(--ma-text-body-sm); font-weight: 500; }
+.chuong [data-unread=true] .chuong-title { font-weight: 650; }
+.chuong-caption, .chuong-summary { margin: 0; color: var(--ma-text-secondary); font: var(--ma-text-caption); }
+.chuong-state { display: grid; justify-items: center; gap: 6px; padding: 16px 8px; text-align: center; color: var(--ma-text-secondary); font: var(--ma-text-body-sm); }
+.chuong-state strong { color: var(--ma-text-primary); }
+.chuong-state p { margin: 0; }
+.chuong-state .ic { margin-bottom: 4px; }
+.chuong-foot { border-top: 1px solid var(--ma-line-200); flex-wrap: wrap; }
+.chuong-foot a { margin-inline-start: auto; white-space: nowrap; }
+.ma-notification-list [data-notification-target] { background: var(--ma-bg-sunken); outline: 2px solid var(--ma-focus-ring); outline-offset: -2px; scroll-margin-block-start: 96px; }
+@media (max-width: 767px) {
+  .chuong .pop { position: fixed; top: 64px; right: 12px; }
+  .chuong .pop :is(button, .chuong-foot a) { min-height: 44px; }
+}
