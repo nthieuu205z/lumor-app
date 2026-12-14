@@ -26,6 +26,9 @@ const TT_SC: Record<string, string> = {
   MOI_TIEP_NHAN: 'Mới báo', DA_TIEP_NHAN: 'Đã nhận, chưa giao thợ', DA_PHAN_CONG: 'Đã giao thợ',
   DANG_XU_LY: 'Đang sửa', CHO_XAC_NHAN: 'Chờ nghiệm thu', DA_DONG: 'Đã xong', DA_HUY: 'Đã huỷ',
 }
+const tenTrangThaiSuCo = (r: YeuCau) => r.loiMoi
+  ? r.loiMoi.ma ? 'Chờ thợ nhận lời' : 'Thợ đã từ chối'
+  : TT_SC[r.trangThai] ?? r.tenTrangThai
 const BUOC = ['Báo hỏng', 'Tiếp nhận', 'Giao thợ', 'Báo giá', 'Duyệt', 'Sửa', 'Nghiệm thu', 'Trả tiền thợ']
 const TEN_NHOM: Record<Nhom, string> = { can: 'Cần xử lý', dang: 'Thợ đang làm', xong: 'Đã xong tháng này' }
 const NHOM_CUA_LOC: Record<Loc, Nhom[]> = { 'tat-ca': ['can', 'dang', 'xong'], mo: ['can', 'dang'], can: ['can'], dang: ['dang'], xong: ['xong'] }
@@ -52,16 +55,17 @@ export function buocHienTai(r: YeuCau, coBaoGiaCho = false): number {
 export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieuHuongMacDinh }: { token: string; vaiTro?: string; dieuHuong?: (href: string) => void }) {
   const building = useBuildings(token)
   const [, veLai] = useState(0)
-  const [rooms, setRooms] = useState<Array<Pick<ThongTinPhong, 'id' | 'soPhong'>>>([])
+  const [dsPhong, setDsPhong] = useState<{ toa: number; token: string; rows: Array<Pick<ThongTinPhong, 'id' | 'soPhong'>> } | null>(null)
   const [rows, setRows] = useState<YeuCau[]>([])
   const [cho, setCho] = useState<Record<number, BaoGiaSuaChua>>({})
   const [dangTai, setDangTai] = useState(true)
-  const [workers, setWorkers] = useState<Worker[]>([])
+  const [dsTho, setDsTho] = useState<{ toa: number; token: string; rows: Worker[] | null } | null>(null)
   const [ngoai, setNgoai] = useState<YeuCau | null>(null)
   const [tim, setTim] = useState('')
   const [dangHuy, setDangHuy] = useState(false)
   const [tuChoi, setTuChoi] = useState(false)
   const [lyDo, setLyDo] = useState('')
+  const [thoKhiTao, setThoKhiTao] = useState('')
   const [photos, setPhotos] = useState<File[]>([])
   const [photoUrls, setPhotoUrls] = useState<Record<number, string>>({})
   const [workerIds, setWorkerIds] = useState<Record<number, string>>({})
@@ -100,12 +104,30 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
   }
   useEffect(() => { setDangTai(true); void action.run(load, '').finally(() => setDangTai(false)) }, [khoaToa, token])
   useEffect(() => {
-    if (!baoMoi || !toaNhaId) { setRooms([]); return undefined }
     let active = true
-    fetchPhong(token, toaNhaId).then((r) => { if (active) setRooms(r) }).catch((e: Error) => { if (active) action.setError(e.message) })
+    const khiQuayLai = () => {
+      if (action.busy) return
+      void load().then(async () => {
+        if (ngoai && idChon) {
+          const r = await fetchChiTietSuaChua(token, idChon)
+          if (active) setNgoai(r)
+        }
+        if (active) setLanTai((n) => n + 1)
+      }).catch((e: Error) => { if (active) action.setError(e.message) })
+    }
+    window.addEventListener('focus', khiQuayLai)
+    return () => { active = false; window.removeEventListener('focus', khiQuayLai) }
+  }, [token, khoaToa, action.busy, idChon, ngoai?.id])
+  const rooms = dsPhong?.toa === toaNhaId && dsPhong.token === token ? dsPhong.rows : []
+  const phongIdTao = rooms.some((r) => String(r.id) === form.phongId) ? form.phongId : ''
+  useEffect(() => {
+    setDsPhong(null)
+    if (!baoMoi || !toaNhaId) return undefined
+    let active = true
+    fetchPhong(token, toaNhaId).then((r) => { if (active) setDsPhong({ toa: toaNhaId, token, rows: r }) }).catch((e: Error) => { if (active) action.setError(e.message) })
     return () => { active = false }
   }, [token, toaNhaId, baoMoi])
-  useEffect(() => { if (baoMoi && phongUrl) setForm((f) => ({ ...f, phongId: phongUrl })) }, [baoMoi, phongUrl])
+  useEffect(() => { if (baoMoi) setForm((f) => ({ ...f, phongId: phongUrl })) }, [baoMoi, phongUrl, toaNhaId, token])
 
   const trongDs = rows.find((r) => r.id === idChon) ?? null
   // Sự cố mở từ link ngoài (thông báo, hồ sơ) mà không nằm trong toà đang chọn → tải riêng.
@@ -138,20 +160,38 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
   const capNhatTraDu = useCallback((daTraDu: boolean) => setKhoaDaTraDu(daTraDu ? khoaThanhToan : null), [khoaThanhToan])
   const idToaChon = chon ? danhSachToa.find((b) => b.ten === chon.toaNha)?.id ?? toaNhaId : null
   const chonKetThuc = chon ? ['DA_DONG', 'DA_HUY'].includes(chon.trangThai) : false
+  const toaLayTho = baoMoi ? toaNhaId : idChonThuc && !chonKetThuc ? idToaChon : null
+  const ketQuaTho = dsTho?.toa === toaLayTho && dsTho.token === token ? dsTho.rows : undefined
+  const workers = ketQuaTho ?? []
+  const thoIdTao = workers.some((w) => String(w.id) === thoKhiTao) ? thoKhiTao : ''
+  const nhanChonTho = !toaNhaId ? 'Chọn toà trước'
+    : ketQuaTho === undefined ? 'Đang tải danh sách thợ…'
+      : ketQuaTho === null ? 'Không tải được danh sách thợ'
+        : workers.length === 0 ? 'Không có thợ để mời' : 'Để sau'
   useEffect(() => {
     setDangHuy(false); setTuChoi(false); setLyDo('')
-    if (!idChonThuc || !idToaChon || chonKetThuc) { setWorkers([]); return undefined }
+    setDsTho(null)
+    if (!toaLayTho) return undefined
     let active = true
-    managementRequest<Worker[]>(token, `/api/yeu-cau-sua-chua/tho?toaNhaId=${idToaChon}`).then((w) => { if (active) setWorkers(w) }).catch((e: Error) => { if (active) action.setError(e.message) })
+    managementRequest<Worker[]>(token, `/api/yeu-cau-sua-chua/tho?toaNhaId=${toaLayTho}`)
+      .then((w) => { if (active) setDsTho({ toa: toaLayTho, token, rows: w }) })
+      .catch((e: Error) => {
+        if (!active) return
+        setDsTho({ toa: toaLayTho, token, rows: null })
+        if (!baoMoi) action.setError(e.message)
+      })
     return () => { active = false }
-  }, [idChonThuc, idToaChon, chonKetThuc, token])
+  }, [idChonThuc, token, baoMoi, toaLayTho])
+  useEffect(() => { setThoKhiTao('') }, [toaNhaId, baoMoi, token])
 
   async function create(e: FormEvent) {
     e.preventDefault()
+    if (!phongIdTao) return
     if (photos.length > 5) { action.setError('Chọn tối đa 5 ảnh.'); return }
     await action.run(async () => {
       const data = new FormData()
       for (const [k, v] of Object.entries(form)) data.set(k, v)
+      if (thoIdTao) data.set('thoId', thoIdTao)
       photos.forEach((p) => data.append('anh', p))
       await managementRequest(token, '/api/yeu-cau-sua-chua', 'POST', data)
       setForm({ ...form, hangMuc: '', moTa: '' }); setPhotos([])
@@ -164,14 +204,15 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
   }
   const sauKhiGhi = async () => { await load(); setLanTai((n) => n + 1) }
   const chonThoId = chon ? workerIds[chon.id] : ''
-  const choGiaoTho = chon?.trangThai === 'MOI_TIEP_NHAN' || chon?.trangThai === 'DA_TIEP_NHAN'
+  const choGiaoTho = chon?.trangThai === 'MOI_TIEP_NHAN' || chon?.trangThai === 'DA_TIEP_NHAN' || chon?.coTheDoiTho
+  const doiTho = !!chon?.loiMoi?.ma || chon?.trangThai === 'DA_PHAN_CONG'
   const benChiu = chon ? costs[chon.id]?.benChiuChiPhi ?? chon.benChiuChiPhi ?? 'CHU_NHA' : 'CHU_NHA'
   // Thứ tự gọi như cũ: tiếp nhận (nếu mới báo) rồi phân công.
   const giaoTho = () => chon && action.run(async () => {
     if (chon.trangThai === 'MOI_TIEP_NHAN') await managementRequest(token, `/api/yeu-cau-sua-chua/${chon.id}/tiep-nhan`, 'POST')
     await managementRequest(token, `/api/yeu-cau-sua-chua/${chon.id}/phan-cong`, 'POST', { thoId: Number(chonThoId) })
     await sauKhiGhi()
-  }, 'Đã giao thợ.')
+  }, 'Đã gửi lời mời cho thợ.')
   const duyet = (b: BaoGiaSuaChua) => chon && action.run(async () => {
     if (benChiu !== (chon.benChiuChiPhi ?? 'CHU_NHA')) await managementRequest(token, `/api/yeu-cau-sua-chua/${chon.id}/chi-phi`, 'PUT', { chiPhi: String(b.tongTien), benChiuChiPhi: benChiu })
     await duyetBaoGia(token, chon.id, b.id)
@@ -184,10 +225,11 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
   const bieuMauTao = (
     <form className="sc-form" onSubmit={create} aria-label="Báo sự cố mới">
       {!toaNhaId && <><BuildingSelect buildings={danhSachToa} value={toaNhaId} onChange={building.setBuildingId} /><p className="sc-phu">Chọn một toà để chọn phòng báo sự cố.</p></>}
-      <Field label="Phòng"><select className="select" required value={form.phongId} onChange={(e) => setForm({ ...form, phongId: e.target.value })}><option value="">Chọn phòng</option>{rooms.map((r) => <option key={r.id} value={r.id ?? ''}>Phòng {r.soPhong}</option>)}</select></Field>
+      <Field label="Phòng"><select className="select" required value={phongIdTao} onChange={(e) => setForm({ ...form, phongId: e.target.value })}><option value="">Chọn phòng</option>{rooms.map((r) => <option key={r.id} value={r.id ?? ''}>Phòng {r.soPhong}</option>)}</select></Field>
       <Field label="Hạng mục"><input className="input" required value={form.hangMuc} onChange={(e) => setForm({ ...form, hangMuc: e.target.value })} /></Field>
       <Field label="Mức độ"><select className="select" value={form.mucDo} onChange={(e) => setForm({ ...form, mucDo: e.target.value })}><option value="THUONG">Bình thường</option><option value="GAP">Cao</option><option value="KHAN_CAP">Khẩn cấp</option></select></Field>
       <Field label="Mô tả sự cố"><textarea className="input" style={{ height: 'auto', minHeight: 88 }} required value={form.moTa} onChange={(e) => setForm({ ...form, moTa: e.target.value })} /></Field>
+      <Field label="Mời thợ (không bắt buộc)"><select className="select" disabled={workers.length === 0} value={thoIdTao} onChange={(e) => setThoKhiTao(e.target.value)}><option value="">{nhanChonTho}</option>{workers.map((w) => <option key={w.id} value={w.id}>{w.hoTen}</option>)}</select></Field>
       <Field label="Ảnh sự cố (tối đa 5 ảnh)"><input className="input" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(e) => setPhotos(Array.from(e.target.files ?? []))} /></Field>
       <ChanDinh><Button type="submit" variant="primary" blocked={action.busy} blockedReason={action.busy ? 'Đang gửi, vui lòng chờ.' : undefined}>Gửi yêu cầu sửa chữa</Button></ChanDinh>
     </form>
@@ -204,13 +246,13 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
         </div>
         <div className="sc-nhan">
           {chon.mucDo === 'KHAN_CAP' && !chonKetThuc && <StatusTag tone="urgent">Khẩn</StatusTag>}
-          {baoGiaCho ? <StatusTag tone="waiting">Báo giá chờ duyệt</StatusTag> : <StatusTag tone={chon.trangThai === 'DA_DONG' ? 'done' : chon.trangThai === 'DA_HUY' ? 'closed' : 'neutral'}>{TT_SC[chon.trangThai] ?? chon.tenTrangThai}</StatusTag>}
+          {baoGiaCho ? <StatusTag tone="waiting">Báo giá chờ duyệt</StatusTag> : <StatusTag tone={chon.trangThai === 'DA_DONG' ? 'done' : chon.trangThai === 'DA_HUY' ? 'closed' : 'neutral'}>{tenTrangThaiSuCo(chon)}</StatusTag>}
         </div>
       </div>
       <p>{chon.moTa}</p>
       {chon.trangThai === 'DA_HUY'
         ? <p style={{ color: 'var(--ma-urgent)' }}>Đã huỷ{chon.lyDoHuy ? `: ${chon.lyDoHuy}` : '.'}</p>
-        : <>{hoanTat && <p className="ma-buoc-gon">✓ Đã trả đủ tiền thợ</p>}<ThanhBuoc nhan="Tiến độ" buoc={BUOC.map((ten, i) => ({ ten, trangThai: i + 1 < buocNay ? 'xong' : i + 1 === buocNay ? 'nay' : 'cho' }))} /></>}
+        : <>{hoanTat && <p className="t-strong">✓ Đã trả đủ tiền thợ</p>}<ThanhBuoc nhan="Tiến độ" buoc={BUOC.map((ten, i) => ({ ten, trangThai: i + 1 < buocNay ? 'xong' : i + 1 === buocNay ? 'nay' : 'cho' }))} /></>}
 
       {baoGiaCho && (
         <div className="sc-khoi">
@@ -235,7 +277,7 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
       {choGiaoTho && !baoGiaCho && (
         <div className="sc-khoi">
           <Field label="Giao cho thợ"><select className="select" value={chonThoId ?? ''} onChange={(e) => setWorkerIds({ ...workerIds, [chon.id]: e.target.value })}><option value="">Chọn thợ</option>{workers.map((w) => <option key={w.id} value={w.id}>{w.hoTen} · {dinhDangSdt(w.soDienThoai)}</option>)}</select></Field>
-          <p className="sc-phu">Thợ nhận tin ngay trên điện thoại.</p>
+          <p className="sc-phu">{doiTho ? 'Mời thợ khác sẽ thay lời mời hoặc phân công hiện tại.' : 'Thợ nhận thông báo và cần xác nhận trước khi được giao.'}</p>
         </div>
       )}
 
@@ -251,14 +293,14 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
           {!dangHuy && <Button variant="secondary" onClick={() => { setDangHuy(true); setTuChoi(false); setLyDo('') }}>Huỷ yêu cầu…</Button>}
           {baoGiaCho && <Button variant="danger" onClick={() => { setTuChoi(true); setDangHuy(false); setLyDo('') }}>Từ chối…</Button>}
           {baoGiaCho && <Button variant="primary" blocked={action.busy} onClick={() => void duyet(baoGiaCho)}>Duyệt {tien(baoGiaCho.tongTien)}</Button>}
-          {choGiaoTho && !baoGiaCho && <Button variant="primary" blocked={action.busy || !chonThoId} blockedReason={chonThoId ? undefined : 'Chọn thợ trước khi giao.'} onClick={() => void giaoTho()}>Giao thợ</Button>}
+          {choGiaoTho && !baoGiaCho && <Button variant="primary" blocked={action.busy || !chonThoId || Number(chonThoId) === (chon.loiMoi?.ma ? chon.loiMoi.thoId : chon.nguoiXuLyId)} blockedReason={chonThoId ? undefined : 'Chọn thợ trước khi mời.'} onClick={() => void giaoTho()}>{doiTho ? 'Đổi thợ' : 'Mời thợ'}</Button>}
           {chon.trangThai === 'CHO_XAC_NHAN' && !baoGiaCho && <Button variant="primary" blocked={action.busy} onClick={() => void command(chon.id, 'xac-nhan-dong')}>Nghiệm thu</Button>}
         </ChanDinh>
       )}
 
       <dl className="kv">
         <dt>Người thuê liên hệ</dt><dd>{chon.soDienThoaiLienHe ? <a href={`tel:${chon.soDienThoaiLienHe}`}>{dinhDangSdt(chon.soDienThoaiLienHe)}</a> : 'Chưa có'}</dd>
-        <dt>Thợ</dt><dd>{chon.nguoiXuLyId ? <>{tenTho ?? 'Không có thông tin thợ'}{tho?.soDienThoai && <> · <a href={`tel:${tho.soDienThoai}`}>{dinhDangSdt(tho.soDienThoai)}</a></>}</> : 'Chưa giao'}</dd>
+        <dt>Thợ</dt><dd>{chon.nguoiXuLyId ? <>{tenTho ?? 'Không có thông tin thợ'}{tho?.soDienThoai && <> · <a href={`tel:${tho.soDienThoai}`}>{dinhDangSdt(tho.soDienThoai)}</a></>}</> : chon.loiMoi ? `${chon.loiMoi.tenTho ?? 'Thợ'} · ${chon.loiMoi.ma ? 'chờ phản hồi' : 'đã từ chối'}` : 'Chưa giao'}</dd>
         <dt>Chi phí</dt><dd>{chon.chiPhi != null ? tien(chon.chiPhi) : baoGiaCho ? `${tien(baoGiaCho.tongTien)} (chờ duyệt)` : 'Chưa có báo giá'}</dd>
         {!!chon.anh?.length && <><dt>Ảnh</dt><dd><span className="sc-hang">{chon.anh.map((p) => photoUrls[p.id]
           ? <img key={p.id} src={photoUrls[p.id]} alt={`Ảnh sự cố ${chon.id}`} style={{ maxWidth: 200, maxHeight: 160, objectFit: 'contain', borderRadius: 'var(--ma-radius-md)' }} />
@@ -285,7 +327,7 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
       )}
       {/* Báo giá đã duyệt/bị thay + thanh toán thợ; phần chờ duyệt nằm ở trên để nút Duyệt ở chân thẻ. */}
       {(CO_THE_CO_BAO_GIA.includes(chon.trangThai) || chonKetThuc) && (
-        <QuanLyBaoGiaVaThanhToan key={khoaThanhToan} token={token} yeuCauId={chon.id} onDaTraDu={capNhatTraDu} anChoDuyet />
+        <QuanLyBaoGiaVaThanhToan key={chon.id} token={token} yeuCauId={chon.id} lanTai={lanTai} onDaTraDu={capNhatTraDu} anChoDuyet />
       )}
     </section>
   )
@@ -305,7 +347,7 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
                     {!toaNhaId && <div className="s sc-dia-diem">{r.toaNha}</div>}
                     <div className="sc-nhan sc-nhan-hang">
                       <StatusTag tone={k === 'can' ? 'waiting' : k === 'xong' ? 'done' : 'neutral'}>
-                        {cho[r.id] ? `Chờ duyệt · ${tien(cho[r.id].tongTien)}` : TT_SC[r.trangThai] ?? r.tenTrangThai}
+                        {cho[r.id] ? `Chờ duyệt · ${tien(cho[r.id].tongTien)}` : tenTrangThaiSuCo(r)}
                       </StatusTag>
                       {k !== 'xong' && r.mucDo === 'KHAN_CAP' && <StatusTag tone="urgent">Khẩn</StatusTag>}
                       {k !== 'xong' && r.mucDo === 'GAP' && <StatusTag tone="waiting">Cao</StatusTag>}

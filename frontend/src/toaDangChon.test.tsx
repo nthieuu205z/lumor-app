@@ -3,6 +3,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ThongTinToaNha } from './api'
+import { ChonToa } from './design/shell/ChonToa'
 import { BuildingSelect, useBuildings } from './ManagementShared'
 import { KHOA_LUU_TOA, ToaDangChonProvider, tenToaDangChon, useMotToa, useToaDangChon, type ToaDangChon } from './toaDangChon'
 
@@ -25,6 +26,12 @@ async function ve(vaiTro: string, search = '', ds = BA_TOA, token: string | null
   await act(async () => root!.render(<ToaDangChonProvider token={token} vaiTro={vaiTro} search={search} taiToa={taiToa}><Doc /></ToaDangChonProvider>))
   return taiToa
 }
+
+it.each([['CHU', 'Chủ nhà'], ['QUAN_LY', 'được phân công']])('ô toà duy nhất của %s dùng đúng vai', async (vaiTro, nhan) => {
+  await act(async () => root!.render(<ToaDangChonProvider token="qa" vaiTro={vaiTro} search="" taiToa={async () => BA_TOA.slice(0, 1)}><ChonToa vaiTro={vaiTro} /></ToaDangChonProvider>))
+  expect(container.querySelector('.sb-toa .t2')?.textContent).toBe(nhan)
+  expect(container.querySelector('button')).toBeNull()
+})
 
 describe('ToaDangChonProvider', () => {
   it('Chủ: mặc định "Tất cả", chọn toà thì nhớ, chọn lại "Tất cả" thì xoá', async () => {

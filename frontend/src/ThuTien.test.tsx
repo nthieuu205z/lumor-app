@@ -2,8 +2,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import ThuTien, { taoCsv } from './ThuTien'
-import { nhomNo, tuCongNo } from './nhomNoTheoNguoi'
+import ThuTien from './ThuTien'
 
 declare global { var IS_REACT_ACT_ENVIRONMENT: boolean | undefined }
 
@@ -242,19 +241,49 @@ describe('ThuTien', () => {
     expect((ngan()!.querySelector('input[aria-label="Số tiền QR payOS"]') as HTMLInputElement).value).toBe('2000000')
   })
 
-  it('Xuất Excel xuất danh sách đang lọc (CSV có BOM) bằng <a download>', async () => {
-    const ds = nhomNo(tuCongNo(CONG_NO as never))
-    expect(taoCsv([ds[0]])).toBe('\uFEFF"Họ tên","Toà","Phòng","Số tháng","Trễ lâu nhất (ngày)","Còn nợ"\r\n"Nguyễn Quang Huy","An Nhiên","201","3","140","5685000"')
-    const tao = vi.fn(() => 'blob:x'); const thu = vi.fn()
+  it('Xuất Excel lấy mọi nhóm đang lọc, ưu tiên nhóm còn được chọn, tải .xlsx', async () => {
+    const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    const gocFetch = globalThis.fetch
+    const exports: RequestInit[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) !== '/api/bao-cao/can-thu/xuat-excel') return gocFetch(input, init)
+      exports.push(init!)
+      return new Response(new Uint8Array([80, 75]), { headers: { 'Content-Type': mime } })
+    }))
+    const tao = vi.fn((_blob: Blob) => 'blob:x')
     const goc = { c: URL.createObjectURL, r: URL.revokeObjectURL }
-    URL.createObjectURL = tao; URL.revokeObjectURL = thu
-    const nhan = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
-    await mount()
-    await bam(Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Xuất Excel')!)
-    expect(await ((tao.mock.calls[0] as unknown as [Blob])[0]).text()).toContain('"Lê Nhật Quang","An Nhiên","103","1","40","1500000"')
-    expect(nhan).toHaveBeenCalledTimes(1)
-    nhan.mockRestore()
-    URL.createObjectURL = goc.c; URL.revokeObjectURL = goc.r
+    URL.createObjectURL = tao; URL.revokeObjectURL = vi.fn()
+    const tenTep: string[] = []
+    const nhan = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { tenTep.push(this.download) })
+    try {
+      const cacDongThem = Array.from({ length: 9 }, (_, i) => khoan({
+        hoaDonId: 100 + i, maHoaDon: `HD-${100 + i}`, soPhong: `00${i}`, nguoiThueId: 100 + i,
+        hoTenNguoiThue: `Khách thử ${i}`, conLai: String(200.25 - i), tongTien: String(200.25 - i), soNgayQuaHan: 35,
+      }))
+      congNo = [...CONG_NO, ...cacDongThem]
+      await mount()
+      const nut = () => Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Xuất Excel')!
+      await bam(chip('Trễ trên 30 ngày'))
+      expect(hang()).toHaveLength(10)
+      expect(container.textContent).not.toContain('Khách thử 8') // nhóm thứ 11 ở trang 2
+      await bam(nut())
+      await bam(Array.from(hang()).find((row) => row.textContent?.includes('Lê Nhật Quang'))!.querySelector('input'))
+      await bam(nut())
+      await bam(chip('Đã trả một phần'))
+      await bam(nut())
+      expect(exports.map((r) => JSON.parse(r.body as string))).toEqual([
+        [['Nguyễn Quang Huy', 'An Nhiên', '201', 3, 140, 5685000], ['Lê Nhật Quang', 'An Nhiên', '103', 1, 40, 1500000],
+          ...Array.from({ length: 9 }, (_, i) => [`Khách thử ${i}`, 'An Nhiên', `00${i}`, 1, 35, 200.25 - i])],
+        [['Lê Nhật Quang', 'An Nhiên', '103', 1, 40, 1500000]],
+        [['Hoàng Tuấn Anh', 'An Nhiên', '302', 1, 10, 2000000]],
+      ])
+      expect(exports[0]).toMatchObject({ method: 'POST', headers: { Authorization: 'Bearer t', 'Content-Type': 'application/json' } })
+      expect(tenTep).toEqual(Array(3).fill('can-thu.xlsx'))
+      expect(tao.mock.calls.map(([blob]) => blob.type)).toEqual(Array(3).fill(mime))
+    } finally {
+      nhan.mockRestore()
+      URL.createObjectURL = goc.c; URL.revokeObjectURL = goc.r
+    }
   })
 
   it('< 768: danh sách DongNguoiNo rút thay bảng, dòng "Cộng N người · X ₫", ghi thu đúng dòng, không có nút chung', async () => {

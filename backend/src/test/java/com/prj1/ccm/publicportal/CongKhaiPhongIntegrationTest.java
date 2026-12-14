@@ -121,6 +121,26 @@ class CongKhaiPhongIntegrationTest {
     }
 
     @Test
+    @org.springframework.transaction.annotation.Transactional
+    void datLichThongBaoChoQuanLyHoatDongHoacChuDuocGanToa() throws Exception {
+        var f = new HaiToChucFixture(jdbc, tokens, thanhVienRepo);
+        var a = f.a.thanhVien();
+        jdbc.update("UPDATE TOA_NHA SET dang_cong_khai = TRUE WHERE id = ?", f.a.toaNhaId());
+        jdbc.update("INSERT INTO PHAN_QUYEN_TOA(nguoi_dung_id, toa_nha_id) VALUES (?, ?)", a.get("CHU"), f.a.toaNhaId());
+        String body = """
+                {"hoTen":"Khach Test","soDienThoai":"0900000009","toaNhaId":%d,"thoiGianHen":"%s"}
+                """.formatted(f.a.toaNhaId(), LocalDateTime.now().plusDays(2).withNano(0));
+        for (var nguoiNhan : java.util.List.of(java.util.List.of(a.get("QL"), a.get("M1")), java.util.List.of(a.get("CHU")))) {
+            var res = mvc.perform(post("/api/public/dat-lich-hen").contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isCreated()).andReturn();
+            Number id = com.jayway.jsonpath.JsonPath.read(res.getResponse().getContentAsString(), "$.lichHenId");
+            assertThat(jdbc.queryForList("SELECT nguoi_nhan_id FROM THONG_BAO WHERE doi_tuong_loai = 'LICH_HEN_XEM_PHONG' AND doi_tuong_id = ?",
+                    Long.class, id.longValue())).containsExactlyInAnyOrderElementsOf(nguoiNhan);
+            jdbc.update("UPDATE NGUOI_DUNG SET trang_thai = 'BI_KHOA' WHERE id IN (?, ?)", a.get("QL"), a.get("M1"));
+        }
+    }
+
+    @Test
     void getCongKhaiKhongGhiDb() throws Exception {
         var f = new HaiToChucFixture(jdbc, tokens, thanhVienRepo);
         jdbc.update("UPDATE TOA_NHA SET dang_cong_khai = TRUE WHERE id IN (?, ?)", f.a.toaNhaId(), f.b.toaNhaId());

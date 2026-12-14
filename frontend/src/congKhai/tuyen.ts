@@ -18,6 +18,6 @@ export function layTuyenCongKhai(duongDan: string): TuyenCongKhai | null {
 }
 
 /** Trang dành cho khách: người đã đăng nhập vào thì App đưa về trang đầu (hoặc /bat-dau nếu chưa chọn tổ chức). */
-export const laTrangKhach = (t: TuyenCongKhai | null) => !!t && ['trang-ban', 'dang-nhap', 'dang-ky', 'quen-mat-khau', 'dat-lai-mat-khau'].includes(t.loai)
+export const laTrangKhach = (t: TuyenCongKhai | null) => !!t && ['dang-nhap', 'dang-ky', 'quen-mat-khau', 'dat-lai-mat-khau'].includes(t.loai)
 /** Trang cần token (có thể chưa chọn tổ chức). */
 export const canToken = (t: TuyenCongKhai | null) => !!t && (t.loai === 'bat-dau' || t.loai === 'thiet-lap')

@@ -141,11 +141,12 @@ describe('ChuKyThang', () => {
     expect(await nhan({ trangThai: 'DA_CHOT', thieu: [], hoaDon: [hd(1, 'DA_PHAT_HANH', '500000')] }, '?b=4')).toEqual(['Ghi thu tiền'])
   })
 
-  it('xem ?b=3 khi dữ liệu đang ở bước 1: có nhãn minh hoạ, nút chính bị chặn, không dựng số giả', async () => {
+  it('xem ?b=3 khi dữ liệu đang ở bước 1: giữ thông báo, không gắn nhãn minh hoạ và không cho thao tác', async () => {
     dungMock({ trangThai: 'DANG_MO', thieu: [{ id: 5, soPhong: '101', tang: 1 }], hoaDon: [] })
     await mo('?b=3')
-    expect(container.querySelector('.ma-nhanmh')?.textContent).toBe('minh hoạ')
-    expect(container.textContent).toContain('Dữ liệu thật đang ở bước 1')
+    const note = container.querySelector('[role="note"]')
+    expect(note?.textContent).toContain('Dữ liệu thật đang ở bước 1')
+    expect(note?.textContent).not.toMatch(/minh ho[ạa]/iu)
     const n = chinh()[0]
     expect(n.getAttribute('aria-disabled')).toBe('true')
     expect(container.textContent).toContain('Chưa có hoá đơn nháp')
@@ -157,6 +158,67 @@ describe('ChuKyThang', () => {
     expect(nut('Khoá chỉ số tháng 8').getAttribute('aria-disabled')).toBe('true')
     expect(container.textContent).toContain('Còn 1 phòng chưa ghi chỉ số')
     expect(container.textContent).toContain('Còn thiếu phòng 101')
+  })
+
+  it('lưu đủ qua bảng, tự sang khoá; chỉ POST chốt sau xác nhận rồi xem hoá đơn nháp', async () => {
+    const room = { id: 5, soPhong: '101', tang: 1 }
+    const services = ['Điện', 'Nước'].map((tenDichVu, i) => ({ id: i + 1, tenDichVu, donVi: i ? 'm³' : 'kWh', chiSoDau: '10', chiSoCuoi: null as string | null, coThayCongTo: false }))
+    const writes: string[] = []
+    let locked = false
+    let drafts = false
+    const mock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url === '/api/toa-nha') return json([{ id: 1, ten: 'Toà A' }])
+      if (url.endsWith('/ky-thanh-toan')) return json(locked
+        ? [{ ...KY, id: 9, thang: 9, trangThai: 'DANG_MO' }, { ...KY, trangThai: 'DA_CHOT' }]
+        : [{ ...KY, trangThai: 'DANG_MO' }])
+      const missing = services.some(d => !d.chiSoCuoi)
+      if (url.endsWith('/thieu-chi-so')) return json(missing ? [room] : [])
+      if (url.endsWith('/chi-so') && init?.method === 'POST') {
+        const body = JSON.parse(String(init.body)); writes.push(`ghi:${body.dichVuId}`)
+        const service = services[body.dichVuId - 1]
+        service.chiSoCuoi = body.chiSoCuoi
+        return json({ ...body, chiSoDau: '10', mucTieuThu: '2',
+          chiSoCuoiCongToCu: body.coThayCongTo ? '11.00' : null,
+          chiSoDauCongToMoi: body.coThayCongTo ? '10.00' : null })
+      }
+      if (url.endsWith('/chi-so')) return json({ tongPhong: 1, daGhi: missing ? 0 : 1, phong: [{ ...room, dichVu: services }] })
+      if (url.endsWith('/chot') && init?.method === 'POST') { writes.push('chot'); locked = true; return json({ kyThanhToan: KY }) }
+      if (url.endsWith('/8/hoa-don/tao-hang-loat') && init?.method === 'POST') { writes.push('nhap'); drafts = true; return json({ soHoaDonTaoMoi: 1 }) }
+      return json(url.startsWith('/api/hoa-don?') && drafts ? [hd(1, 'NHAP')] : [])
+    })
+    vi.stubGlobal('fetch', mock)
+    await mo('?b=1')
+    const input = (id: number) => container.querySelector<HTMLInputElement>(`#cong-to-5-${id}`)!
+    expect(input(1)).not.toBeNull()
+    expect(container.querySelectorAll('input[type=file][capture=environment]')).toHaveLength(2)
+    const nhap = (o: HTMLInputElement, v: string) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(o, v)
+      o.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Tuỳ chọn công tơ phòng 101"]')!.click())
+    await act(async () => container.querySelector<HTMLInputElement>('[name="coThayCongTo-5-1"]')!.click())
+    await act(async () => {
+      nhap(container.querySelector<HTMLInputElement>('[name="chiSoCuoiCongToCu-5-1"]')!, '11')
+      nhap(container.querySelector<HTMLInputElement>('[name="chiSoDauCongToMoi-5-1"]')!, '10')
+      for (const id of [1, 2]) nhap(input(id), '12')
+    })
+    expect(writes).toEqual([])
+    await act(async () => nut('Lưu 2 chỉ số').click())
+    expect(writes).toEqual(['ghi:1', 'ghi:2'])
+    expect(container.querySelector('li[aria-current=step]')?.textContent).toContain('Khoá chỉ số')
+    await act(async () => nut('Khoá chỉ số tháng 8').click())
+    await act(async () => nut('Chưa, xem lại').click())
+    expect(writes).not.toContain('chot')
+    await act(async () => nut('Khoá chỉ số tháng 8').click())
+    await act(async () => (container.querySelector('[role="dialog"] .btn-primary') as HTMLElement).click())
+    expect(writes).toEqual(['ghi:1', 'ghi:2', 'chot', 'nhap'])
+    expect(container.querySelector('li[aria-current=step]')?.textContent).toContain('Gửi hoá đơn')
+    expect(container.textContent).toContain('Hoá đơn nháp tháng 8')
+    await act(async () => nut('Xem chỉ số đã khoá').click())
+    expect(input(1).disabled).toBe(true)
+    expect(input(2).disabled).toBe(true)
+    expect(container.querySelectorAll('input[type=file]')).toHaveLength(0)
   })
 
   it('b=2 đủ công tơ: bấm → hộp xác nhận → POST đúng URL chốt', async () => {
@@ -184,6 +246,15 @@ describe('ChuKyThang', () => {
     expect(container.querySelector('[role="dialog"]')?.textContent).toContain('Gửi 3 hoá đơn tháng 8?')
     await act(async () => { (container.querySelector('[role="dialog"] .btn-primary') as HTMLElement).click() })
     expect(goi).toContainEqual({ url: '/api/toa-nha/1/ky-thanh-toan/8/hoa-don/phat-hanh-hang-loat', method: 'POST' })
+  })
+
+  it('b=3 không tạo nháp lại sau khi đã gửi hoặc huỷ hoá đơn', async () => {
+    const goi = dungMock({ trangThai: 'DA_CHOT', thieu: [], hoaDon: [hd(1, 'DA_PHAT_HANH'), hd(2, 'DA_HUY')] })
+    await mo('?b=3')
+    const tao = nut('Tạo hoá đơn nháp')
+    expect(tao.getAttribute('aria-disabled')).toBe('true')
+    await act(async () => tao.click())
+    expect(goi.some(r => r.method === 'POST')).toBe(false)
   })
 
   it('b=4: một nút chính, link Ghi thu tới /thu-tien?nguoiThueId=', async () => {

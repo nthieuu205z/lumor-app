@@ -222,7 +222,6 @@ export function NavPanel({ product = 'Lumor', subtitle, groups, footerItems = []
           borderTop: '1px solid var(--ma-border-default)',
         } : {
           width: 'var(--ma-nav-width)',
-          overflow: 'hidden',
         }),
         ...(bar ? { background: 'var(--ma-bg-nav)', display: 'flex', flexDirection: 'column' } : {}),
         ...nenCss,

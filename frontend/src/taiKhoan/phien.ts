@@ -17,13 +17,21 @@ export function chuanHoaMa(v: string): string {
   return r.length > 5 ? `${r.slice(0, 5)}-${r.slice(5)}` : r
 }
 
+const KHOA_EMAIL_MOI = 'ardo.emailThamGia'
+export const LOI_MOI = '?loi-moi=1' // Chỉ đánh dấu lối vào, không phải mã mời.
+export const TIEP_TUC_LOI_MOI = `/tham-gia${LOI_MOI}`
+export const theoLoiMoi = () => new URLSearchParams(window.location.search).get('loi-moi') === '1'
 export const catMaThamGia = (ma: string) => sessionStorage.setItem(KHOA_MA, ma)
 export const layMaDaCat = () => sessionStorage.getItem(KHOA_MA)
-export const xoaMaDaCat = () => sessionStorage.removeItem(KHOA_MA)
+export const ghiEmailLoiMoi = (email: string) => sessionStorage.setItem(KHOA_EMAIL_MOI, email.toLowerCase())
+export const dungEmailLoiMoi = (email: string | null) => !!email && sessionStorage.getItem(KHOA_EMAIL_MOI) === email.toLowerCase()
+export function xoaMaDaCat() {
+  sessionStorage.removeItem(KHOA_MA)
+  sessionStorage.removeItem(KHOA_EMAIL_MOI)
+}
 
-/** Đi đâu sau khi có token: có mã đang chờ → /tham-gia; chưa chọn tổ chức → /bat-dau; còn lại trang đầu theo vai. */
+/** Điều hướng thường không đọc mã mời đang lưu. */
 export function diemDenSauDangNhap(dangChon: DangChon | null): string {
-  if (layMaDaCat()) return '/tham-gia'
   if (!dangChon) return '/bat-dau'
   return laVaiTro(dangChon.vaiTro) ? TRANG_DAU[dangChon.vaiTro] : '/'
 }

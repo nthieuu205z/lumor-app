@@ -19,6 +19,7 @@ import { DauTrang } from "./design/layout/DauTrang";
 import { dinhDangTien } from "./design/core/format";
 import { Ngan } from "./HoSoHopDong360";
 import { NGAN_HANG_VN } from "./nganHangVn";
+import { useToaDangChon } from "./toaDangChon";
 type Props = { token: string; vaiTro: string; mobile?: boolean };
 type Form = {
   id: number | null;
@@ -214,6 +215,7 @@ export default function DanhMucToaNha({ token, vaiTro, mobile = false }: Props) 
     [thu, setThu] = useState(0),
     [phongToa, setPhongToa] = useState<Record<number, ThongTinPhong[]>>({}),
     [noToa, setNoToa] = useState<Map<number, { tien: number; phong: Set<string> }> | null>(null);
+  const { dongBoToaDaXacThuc } = useToaDangChon()
   const canCreate = ["CHU", "QTHT"].includes(vaiTro);
   const laChu = vaiTro === "CHU"; // QL/QTHT: nợ không gom được theo toà ở đây → ẩn cột Còn nợ
   useEffect(() => {
@@ -301,7 +303,7 @@ export default function DanhMucToaNha({ token, vaiTro, mobile = false }: Props) 
       )}
       {ngan && (
         <Ngan tieuDe="Khai báo toà nhà" onDong={() => setNgan(false)}>
-          <FormToaNha token={token} toa={null} mobile={mobile} onHuy={() => setNgan(false)} onXong={(x) => { setDs((a) => [...a, x]); setNgan(false); setNotice("Đã khai báo toà nhà mới."); }} />
+          <FormToaNha token={token} toa={null} mobile={mobile} onHuy={() => setNgan(false)} onXong={(x) => { dongBoToaDaXacThuc(x); setDs((a) => [...a, x]); setNgan(false); setNotice("Đã khai báo toà nhà mới."); }} />
         </Ngan>
       )}
     </section>

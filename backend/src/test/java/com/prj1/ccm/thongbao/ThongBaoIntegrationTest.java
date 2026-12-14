@@ -165,7 +165,7 @@ class ThongBaoIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.soChuaDoc").value(1))
                 .andExpect(jsonPath("$.thongBao", hasSize(1)))
-                .andExpect(jsonPath("$.thongBao[0].noiDung", containsString("được phân công")));
+                .andExpect(jsonPath("$.thongBao[0].noiDung", containsString("được mời")));
     }
 
     @Test

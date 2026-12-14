@@ -36,6 +36,7 @@
   background: var(--ma-bg-nav); border-radius: var(--ma-radius-xl); padding: 20px 12px 16px;
   overflow-y: auto;
 }
+.sidebar[data-navigation-layout="side"] { overflow: hidden; }
 .sb-brand { display: flex; align-items: center; gap: 10px; padding: 0 12px 16px; }
 .logo { width: 36px; height: 36px; border-radius: 10px; background: var(--ma-brand-primary); color: var(--ma-text-on-inverse); display: grid; place-items: center; font: 600 18px/1 var(--ma-font-ui); letter-spacing: -0.02em; flex: none; }
 .sb-name { font: 600 18px/1.2 var(--ma-font-ui); letter-spacing: -0.01em; }

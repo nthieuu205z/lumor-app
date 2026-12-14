@@ -39,7 +39,7 @@ const MENU_BY_ROLE: Array<{
       vaiTro: 'CHU',
       tenVaiTro: 'Chủ nhà',
     },
-    menuLabels: ['Hôm nay', 'Thông báo', 'Tiền', 'Báo cáo', 'Toà & phòng', 'Sự cố', 'Người thuê', 'Hợp đồng', 'Giá dịch vụ & cài đặt', 'Thành viên', 'Thanh toán tự động', 'Lịch xem phòng', 'An toàn PCCC', 'Nhật ký'],
+    menuLabels: ['Hôm nay', 'Thông báo', 'Tiền', 'Đơn thanh toán', 'Báo cáo', 'Toà & phòng', 'Sự cố', 'Người thuê', 'Hợp đồng', 'Giá dịch vụ & cài đặt', 'Thành viên', 'Thanh toán tự động', 'Lịch xem phòng', 'An toàn PCCC', 'Nhật ký'],
   },
   {
     nguoiDung: {
@@ -49,7 +49,7 @@ const MENU_BY_ROLE: Array<{
       vaiTro: 'QUAN_LY',
       tenVaiTro: 'Quản lý toà nhà',
     },
-    menuLabels: ['Hôm nay', 'Thông báo', `Tháng ${new Date().getMonth() + 1}`, 'Thu tiền', 'Phòng', 'Sự cố', 'Lịch xem phòng', 'Người thuê', 'Hợp đồng', 'An toàn PCCC', 'Giá dịch vụ'],
+    menuLabels: ['Hôm nay', 'Thông báo', `Tháng ${new Date().getMonth() + 1}`, 'Thu tiền', 'Đơn thanh toán', 'Phòng', 'Sự cố', 'Lịch xem phòng', 'Người thuê', 'Hợp đồng', 'An toàn PCCC', 'Giá dịch vụ'],
   },
   {
     nguoiDung: {
@@ -225,9 +225,7 @@ describe('App role navigation', () => {
     expect(appShell.querySelectorAll('.ma-no-print')).toHaveLength(2)
   })
 
-  // Đổi theo thiết kế mới: màn đăng nhập là khung Cổng cư dân (CSS lớp, không còn style inline width: min(400px,100%)).
-  // Hợp đồng "xếp một cột ở 360px" nay nằm trong CSS; kiểm ở App.congKhai.test.tsx ("khung đăng nhập: 360px xếp một cột").
-  it('NFR-USA-01 login screen at /dang-nhap renders its form inside the single-column portal frame', async () => {
+  it('NFR-USA-01 login screen at /dang-nhap exposes its named form in main', async () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 360 })
     window.history.replaceState({}, '', '/dang-nhap')
     vi.stubGlobal('fetch', buildFetchMock(MENU_BY_ROLE[2].nguoiDung))
@@ -236,7 +234,7 @@ describe('App role navigation', () => {
     const root = createRoot(container)
     mountedApp = { container, root }
     await act(async () => { root.render(<App />) })
-    await vi.waitFor(() => expect(container.querySelector('.tk-than form')).not.toBeNull())
+    await vi.waitFor(() => expect(container.querySelector('main form[aria-labelledby="auth-title"]')).not.toBeNull())
   })
 
   it('cập nhật tiêu đề tab sau đăng nhập và khi chuyển màn trong app', async () => {
@@ -514,6 +512,25 @@ describe('App role navigation', () => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.pathname : input.url
       return url === '/api/toa-nha' && init?.method === 'POST'
     })
+    const chonToa = () => mountedApp!.container.querySelector<HTMLButtonElement>('button.sb-toa')!
+    expect(chonToa().getAttribute('aria-label')).toBe('Toà đang xem: Toà C')
+    await act(async () => chonToa().click())
+    expect(mountedApp.container.querySelector('#ma-toa-3')?.textContent).toBe('Toà C')
+    await act(async () => chonToa().click())
+    await act(async () => mountedApp!.container.querySelector<HTMLAnchorElement>('[data-building-row="3"]')!.click())
+    await vi.waitFor(() => expect(mountedApp!.container.querySelector('h1')?.textContent).toBe('Toà C'))
+    expect(window.location.pathname).toBe('/toa-nha/3')
+    expect(chonToa().getAttribute('aria-label')).toBe('Toà đang xem: Toà C')
+    await act(async () => chonToa().click())
+    await act(async () => mountedApp!.container.querySelector<HTMLElement>('#ma-toa-2')!.click())
+    await vi.waitFor(() => expect(mountedApp!.container.querySelector('h1')?.textContent).toBe('Toà B'))
+    expect(window.location.pathname).toBe('/toa-nha/2')
+    expect(chonToa().getAttribute('aria-label')).toBe('Toà đang xem: Toà B')
+    await act(async () => chonToa().click())
+    await act(async () => mountedApp!.container.querySelector<HTMLElement>('#ma-toa-tat-ca')!.click())
+    expect(window.location.pathname).toBe('/toa-nha')
+    expect(chonToa().getAttribute('aria-label')).toBe('Toà đang xem: Tất cả 3 toà')
+
     expect(JSON.parse(String(createCall?.[1]?.body))).toEqual({
       maToa: 'TN-C',
       ten: 'Toà C',
@@ -526,6 +543,20 @@ describe('App role navigation', () => {
       nguongThatThoat: '12.35',
       batBuocAnhCongTo: false,
     })
+  })
+
+  it('hồ sơ lấy toà từ đường dẫn đã xác thực, không lấy query cũ hoặc ID ngoài danh sách', async () => {
+    const { nguoiDung } = MENU_BY_ROLE[1]
+    localStorage.setItem('ma.toaNhaId', '1')
+    mountedApp = await mountAppAndLogin(nguoiDung, '/toa-nha/2?toaNhaId=1')
+    const nhanToa = () => mountedApp!.container.querySelector('.sb-toa')?.getAttribute('aria-label')
+    await vi.waitFor(() => expect(nhanToa()).toBe('Toà đang xem: Toà B'))
+    await act(async () => {
+      window.history.pushState({}, '', '/toa-nha/999')
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    await vi.waitFor(() => expect(mountedApp!.container.textContent).toContain('Không tìm thấy toà nhà này'))
+    expect(nhanToa()).toBe('Toà đang xem: Toà B')
   })
 
   it('FR-BLD-02 lets the manager filter rooms by floor, create a room without client status, preview a batch, and confirm it later', async () => {

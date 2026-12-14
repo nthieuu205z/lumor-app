@@ -21,7 +21,15 @@ class ThanhToanPdfRepository {
                         """
                                 SELECT tt.id, tt.ma_bien_lai, tt.so_tien, tt.loai, tt.hinh_thuc, tt.ngay_thu,
                                        tt.thoi_diem_tao, tt.ly_do,
-                                       hd.ma_hoa_don, hop_dong.nguoi_thue_id, p.toa_nha_id, nd.ho_ten AS nguoi_thu
+                                       hd.ma_hoa_don, hop_dong.nguoi_thue_id, p.toa_nha_id, nd.ho_ten AS nguoi_thu,
+                                       EXISTS (
+                                           SELECT 1 FROM YEU_CAU_PAYOS_HOA_DON l
+                                           JOIN YEU_CAU_PAYOS_CHI_TIET ct ON ct.yeu_cau_id = l.yeu_cau_id AND ct.to_chuc_id = l.to_chuc_id
+                                           JOIN PAYOS_GIAO_DICH gd ON gd.id = ct.giao_dich_id AND gd.to_chuc_id = ct.to_chuc_id
+                                           WHERE l.hoa_don_id = hd.id AND l.to_chuc_id = hd.to_chuc_id
+                                             AND ct.thanh_toan_id = tt.id AND ct.hoa_don_id = hd.id
+                                             AND gd.du_lieu @> '{"giaLap":true}'::jsonb
+                                       ) AS gia_lap
                                 FROM THANH_TOAN tt
                                 JOIN HOA_DON hd ON hd.id = tt.hoa_don_id
                                 JOIN HOP_DONG hop_dong ON hop_dong.id = hd.hop_dong_id
@@ -41,7 +49,8 @@ class ThanhToanPdfRepository {
                                 resultSet.getObject("ngay_thu", LocalDate.class),
                                 resultSet.getObject("thoi_diem_tao", LocalDateTime.class),
                                 resultSet.getString("nguoi_thu"),
-                                resultSet.getString("ly_do")
+                                resultSet.getString("ly_do"),
+                                resultSet.getBoolean("gia_lap")
                         ),
                         thanhToanId
                 )
@@ -62,6 +71,7 @@ record BienLaiPdfDuLieu(
         LocalDate ngayThu,
         LocalDateTime thoiDiemTao,
         String nguoiThu,
-        String lyDo
+        String lyDo,
+        boolean giaLap
 ) {
 }

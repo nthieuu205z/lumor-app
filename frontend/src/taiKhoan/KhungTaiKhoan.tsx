@@ -1,28 +1,34 @@
 import { useState, type MouseEvent, type ReactNode } from 'react'
-import '../congKhai/landing.css'
+import KhungWeb, { MuiTenWeb } from '../congKhai/KhungWeb'
 
 export type TrangTaiKhoanProps = { onClick: (e: MouseEvent<HTMLElement>) => void }
 
-/** Khung hai cột của đăng ký / đăng nhập / xác thực / quên mật khẩu (docs/design/ardo-landing/prototype/dang-ky.html). */
-export function KhungTaiKhoan({ onClick, nav, phai, children }: TrangTaiKhoanProps & { nav: ReactNode; phai: ReactNode; children: ReactNode }) {
-  return (
-    <div className="ardo" onClick={onClick}>
-      <div className="tk">
-        <header className="tk-dau">
-            <a className="logo" href="/" aria-label="Lumor, về trang chủ"><img src="/brand/lumor-logo-nho.svg" alt="" width={115} height={26} /></a>
-            <nav aria-label="Tài khoản">{nav}</nav>
-          </header>
-        <main className="tk-trai">{children}
-        </main>
-        <aside className="tk-phai">
-          <div className="tk-sau">{phai}</div>
-        </aside>
-      </div>
-    </div>
-  )
+type Props = TrangTaiKhoanProps & {
+  tieuDe: string
+  moTa?: ReactNode
+  buoc?: 1 | 2 | 3
+  quayLai?: { href: string; nhan: string }
+  vaoApp?: string | null
+  children: ReactNode
 }
 
-export const LinkTimPhong = ({ chu }: { chu: string }) => <a className="lk" href="/tim-phong">{chu}</a>
+export function KhungTaiKhoan({ onClick, tieuDe, moTa, buoc, quayLai, vaoApp, children }: Props) {
+  return <KhungWeb onClick={onClick} vaoApp={vaoApp}>
+    <section className="wrap page">
+      <a className="crumb switch-link" href={quayLai?.href ?? '/'}><MuiTenWeb />{quayLai?.nhan ?? 'Về trang chủ'}</a>
+      <div className="auth-grid">
+        <div className="auth-copy">
+          <h1 id="auth-title">{tieuDe}</h1>
+          {moTa ? <p className="lede">{moTa}</p> : null}
+          {buoc ? <div className="phase" role="img" aria-label={`Bước ${buoc} trên 3`}>
+            {[1, 2, 3].map((i) => <span key={i} className={i <= buoc ? 'on' : undefined} />)}
+          </div> : null}
+        </div>
+        <div className="form-panel">{children}</div>
+      </div>
+    </section>
+  </KhungWeb>
+}
 
 /** Ô mật khẩu có nút hiện/ẩn. */
 export function OMatKhau({ id, nhan, value, onChange, autoComplete, gyId, gy }: { id: string; nhan: string; value: string; onChange: (v: string) => void; autoComplete: string; gyId?: string; gy?: string }) {

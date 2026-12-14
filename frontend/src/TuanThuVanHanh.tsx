@@ -60,6 +60,7 @@ export function AnToanVanHanh({ token, vaiTro }: { token: string; vaiTro: string
   const [schedule, setSchedule] = useState({ chuKyThang: '6', ngayKiemTraTiep: '' })
   const [date, setDate] = useState(today())
   const [items, setItems] = useState<InspectionItem[]>([{ ten: 'Lối thoát nạn thông thoáng', dat: true, ghiChu: '' }, { ten: 'Bình chữa cháy còn hạn và sẵn sàng', dat: true, ghiChu: '' }])
+  const soHangMuc = items.filter((i) => i.ten.trim()).length
   const editable = vaiTro === 'CHU'
   const base = `/api/toa-nha/${building.buildingId}/pccc`
   async function load() {
@@ -137,17 +138,20 @@ export function AnToanVanHanh({ token, vaiTro }: { token: string; vaiTro: string
             </div>
             <div className="pccc-actions"><Button variant="secondary" type="submit" blocked={action.busy} blockedReason={action.busy ? 'Đang lưu, vui lòng chờ.' : undefined}>Lưu lịch kiểm tra</Button></div>
           </form>
-          <form className="tt-form pccc-record" onSubmit={(e) => { e.preventDefault(); void action.run(async () => { await managementRequest(token, `${base}/kiem-tra`, 'POST', { ngayKiemTra: date, hangMuc: items }); await load() }, 'Đã ghi nhận kết quả kiểm tra.') }}>
+          <form className="tt-form pccc-record" onSubmit={(e) => { e.preventDefault(); if (!soHangMuc || soHangMuc !== items.length) return; void action.run(async () => { await managementRequest(token, `${base}/kiem-tra`, 'POST', { ngayKiemTra: date, hangMuc: items }); await load() }, 'Đã ghi nhận kết quả kiểm tra.') }}>
             <h3 className="h3">Ghi nhận lần kiểm tra mới</h3>
             <div className="tt-luoi"><Field label="Ngày kiểm tra"><input className="input" type="date" required value={date} onChange={(e) => setDate(e.target.value)} /></Field></div>
             {items.map((i, index) => <div key={index} className="tt-luoi pccc-check-item">
               <Field label="Hạng mục"><input className="input" required value={i.ten} onChange={(e) => setItems(items.map((r, j) => j === index ? { ...r, ten: e.target.value } : r))} /></Field>
               <label className="check"><input type="checkbox" checked={i.dat} onChange={(e) => setItems(items.map((r, j) => j === index ? { ...r, dat: e.target.checked } : r))} /> Đạt yêu cầu</label>
               <Field label="Ghi chú"><input className="input" value={i.ghiChu} onChange={(e) => setItems(items.map((r, j) => j === index ? { ...r, ghiChu: e.target.value } : r))} /></Field>
+              <Button variant="secondary" size="sm" aria-label={`Xoá hạng mục ${index + 1}${i.ten.trim() ? `: ${i.ten.trim()}` : ''}`}
+                blocked={items.length === 1 || (Boolean(i.ten.trim()) && soHangMuc === 1)} blockedReason="Giữ ít nhất một hạng mục kiểm tra."
+                onClick={() => setItems(items.filter((_, j) => j !== index))}>Xoá</Button>
             </div>)}
             <div className="pccc-actions">
               <Button variant="secondary" onClick={() => setItems([...items, { ten: '', dat: true, ghiChu: '' }])}><Icon name="plus" />Thêm hạng mục</Button>
-              <Button type="submit" blocked={action.busy} blockedReason={action.busy ? 'Đang lưu, vui lòng chờ.' : undefined}>Ghi kết quả kiểm tra</Button>
+              <Button type="submit" blocked={action.busy || soHangMuc !== items.length} blockedReason={action.busy ? 'Đang lưu, vui lòng chờ.' : 'Nhập tên hoặc xoá hạng mục chưa điền.'}>Ghi kết quả kiểm tra</Button>
             </div>
           </form>
         </> : null}

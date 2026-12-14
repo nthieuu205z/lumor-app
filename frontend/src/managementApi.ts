@@ -13,8 +13,15 @@ export async function managementRequest<T>(token: string | null, url: string, me
   return response.json() as Promise<T>
 }
 
-export async function downloadManagementFile(token: string, url: string, filename: string) {
-  const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } })
+export async function downloadManagementFile(token: string, url: string, filename: string, body?: unknown) {
+  const headers: Record<string, string> = { Authorization: `Bearer ${token}` }
+  const request: RequestInit = { headers }
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json'
+    request.method = 'POST'
+    request.body = JSON.stringify(body)
+  }
+  const response = await fetch(url, request)
   if (!response.ok) throw new Error('Không thể tải tệp. Kiểm tra quyền truy cập và thử lại.')
   const objectUrl = URL.createObjectURL(await response.blob())
   const anchor = document.createElement('a')
@@ -44,9 +51,113 @@ export const themGhiChuLienHe = (token: string, nguoiThueId: number, noiDung: st
 // payOS (spec 2026-12-12). Hợp đồng API do backend P1/P2 chốt; xem phần giả định trong báo cáo lô P3.
 export type TrangThaiYeuCauPayos = 'CHO' | 'DA_NHAN' | 'DA_NHAN_MOT_PHAN' | 'HET_HAN' | 'HUY' | 'CAN_XU_LY'
 /** POST tạo/dùng lại yêu cầu. `qrCode` là chuỗi EMV; số tiền là chuỗi thập phân như mọi API tiền khác. */
-export type YeuCauPayos = { id: number; trangThai: TrangThaiYeuCauPayos; soTien: string; qrCode: string; checkoutUrl: string; hetHanLuc: string; tenTkNhan?: string | null; cuoi4TkNhan?: string | null; /** Số hoá đơn (tháng) QR trả; thiếu = 1. */ soHoaDon?: number }
+export type YeuCauPayos = { id: number; trangThai: TrangThaiYeuCauPayos; soTien: string; qrCode: string; checkoutUrl: string | null; hetHanLuc: string; tenTkNhan?: string | null; cuoi4TkNhan?: string | null; giaLap?: boolean; orderCode?: number; /** Số hoá đơn (tháng) QR trả; thiếu = 1. */ soHoaDon?: number }
 export type KetQuaTaoQrCoc = YeuCauPayos | { trangThai: 'DA_COC'; id: null; soTien: string; qrCode: null; checkoutUrl: null; hetHanLuc: null }
-export type TinhTrangYeuCauPayos = { trangThai: TrangThaiYeuCauPayos; soTien: string; daNhan: string; hoaDonTrangThai: string; conNo: string; hetHanLuc: string }
+export type HoaDonKetQuaPayos = {
+  hoaDonId: number
+  maHoaDon: string
+  thang: number | null
+  nam: number | null
+  trangThaiHoaDon: string
+  soTienYeuCau: string
+  soTienDaGhi: string | null
+  conNo: string
+  thanhToanId: number | null
+  maBienLai: string | null
+}
+export type BienLaiPayos = { thanhToanId: number; maBienLai: string; maHoaDon: string; soTien: string }
+export type TinhTrangYeuCauPayos = {
+  trangThai: TrangThaiYeuCauPayos
+  soTien: string
+  daNhan: string
+  hoaDonTrangThai: string
+  conNo: string
+  hetHanLuc: string
+  orderCode?: number
+  giaLap?: boolean
+  lyDoCanXuLy?: string | null
+  soTienVaoSoDu?: string | null
+  coChiTietPhanBoXacMinh?: boolean
+  hoaDon?: HoaDonKetQuaPayos[]
+  bienLai?: BienLaiPayos[]
+}
+export type DonThanhToanTomTat = {
+  id: number
+  orderCode: number
+  giaLap?: boolean
+  tenKhach: string
+  soPhong: string
+  toaNhaId: number
+  tenToaNha: string
+  nguoiTaoTen: string
+  nguoiTaoVaiTro: string
+  soTienYeuCau: string
+  soTienDaNhan: string
+  trangThai: TrangThaiYeuCauPayos
+  soHoaDon: number
+  taoLuc: string
+}
+export type DanhSachDonThanhToan = {
+  tongDem: { cho: number; daNhan: number; daNhanMotPhan: number; canXuLy: number; hetHan: number; huy: number; tong: number }
+  cacDon: DonThanhToanTomTat[]
+  tongSo: number
+  trang: number
+  kichThuoc: number
+  tongTrang: number
+}
+export type ChiTietDonThanhToan = {
+  id: number
+  orderCode: number
+  giaLap?: boolean
+  trangThai: TrangThaiYeuCauPayos
+  tenKhach: string
+  soPhong: string
+  toaNhaId: number
+  tenToaNha: string
+  nguoiTaoTen: string
+  nguoiTaoVaiTro: string
+  soTienYeuCau: string
+  soTienNganHangBaoNhan: string
+  soTienDaGhiThu: string | null
+  soTienVaoSoDu?: string | null
+  hopDongCocId?: number | null
+  soTienGhiSoCoc?: string | null
+  coChiTietPhanBoXacMinh: boolean
+  lyDoCanXuLy: string | null
+  taoLuc: string
+  hetHanLuc: string
+  hoaDon: {
+    hoaDonId: number
+    maHoaDon: string
+    thang: number | null
+    nam: number | null
+    trangThaiHoaDon: string
+    soTienDuThu: string
+    soTienDaGhi: string | null
+    trangThaiPhanBo: string | null
+    lyDo: string | null
+    thanhToanId: number | null
+    maBienLai: string | null
+  }[]
+}
+export const fetchDonThanhToan = (
+  token: string,
+  params: { q?: string; trangThai?: string; toaNhaId?: number | null; tuNgay?: string; denNgay?: string; trang?: number; kichThuoc?: number }
+) => {
+  const qs = new URLSearchParams()
+  if (params.q?.trim()) qs.set('q', params.q.trim())
+  if (params.trangThai) qs.set('trangThai', params.trangThai)
+  if (params.toaNhaId != null) qs.set('toaNhaId', String(params.toaNhaId))
+  if (params.tuNgay) qs.set('tuNgay', params.tuNgay)
+  if (params.denNgay) qs.set('denNgay', params.denNgay)
+  if (params.trang !== undefined) qs.set('trang', String(params.trang))
+  if (params.kichThuoc !== undefined) qs.set('kichThuoc', String(params.kichThuoc))
+  const q = qs.toString()
+  return managementRequest<DanhSachDonThanhToan>(token, `/api/payos/don-thanh-toan${q ? `?${q}` : ''}`)
+}
+export const fetchChiTietDonThanhToan = (token: string, orderCode: number) =>
+  managementRequest<ChiTietDonThanhToan>(token, `/api/payos/don-thanh-toan/${orderCode}`)
+
 export const taoYeuCauPayosCong = (token: string, hoaDonId: number) => managementRequest<YeuCauPayos>(token, `/api/cong/hoa-don/${hoaDonId}/payos`, 'POST')
 /** Một QR trả gộp nhiều hoá đơn còn nợ của cùng hợp đồng; số tiền do server tính. */
 export const taoYeuCauPayosGopCong = (token: string, hoaDonIds: number[]) => managementRequest<YeuCauPayos>(token, '/api/cong/payos/gop', 'POST', { hoaDonIds })

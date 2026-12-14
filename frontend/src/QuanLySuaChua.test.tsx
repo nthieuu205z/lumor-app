@@ -46,18 +46,28 @@ describe('QuanLySuaChua (quản lý)', () => {
     expect(calls.some(([u]) => u === '/api/yeu-cau-sua-chua?toaNhaId=1')).toBe(true)
   })
 
-  it('yêu cầu mới: Giao thợ cần chọn thợ, rồi gọi tiep-nhan và phan-cong', async () => {
+  it('yêu cầu mới: Mời thợ cần chọn thợ, rồi gọi tiep-nhan và phan-cong', async () => {
     await act(async () => root.render(<QuanLySuaChua token="m" />))
     await vi.waitFor(() => expect(container.textContent).toContain('SC-1'))
     await mo(0)
-    await vi.waitFor(() => expect(button('Giao thợ')).toBeDefined())
-    expect(button('Giao thợ')?.getAttribute('aria-disabled')).toBe('true')
+    await vi.waitFor(() => expect(button('Mời thợ')).toBeDefined())
+    expect(button('Mời thợ')?.getAttribute('aria-disabled')).toBe('true')
     await vi.waitFor(() => expect(container.querySelector('.sc-ct select option[value="4"]')).not.toBeNull())
     const sel = container.querySelector<HTMLSelectElement>('.sc-ct select')!
     await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(sel, '4'); sel.dispatchEvent(new Event('change', { bubbles: true })) })
-    await act(async () => button('Giao thợ')!.click())
+    await act(async () => button('Mời thợ')!.click())
     expect(calls.some(([u, i]) => u === '/api/yeu-cau-sua-chua/1/tiep-nhan' && i?.method === 'POST')).toBe(true)
     expect(calls.some(([u, i]) => u === '/api/yeu-cau-sua-chua/1/phan-cong' && i?.method === 'POST')).toBe(true)
+  })
+
+  it('tải lại trạng thái của việc đang mở khi quay lại màn', async () => {
+    DATA = [ALL[0]]
+    window.history.replaceState({}, '', '/su-co?id=1')
+    await act(async () => root.render(<QuanLySuaChua token="m" />))
+    await vi.waitFor(() => expect(container.querySelector('.sc-ct')?.textContent).toContain('Mới báo'))
+    DATA = [yc(1, { trangThai: 'CHO_XAC_NHAN', nguoiXuLyId: 4 })]
+    await act(async () => window.dispatchEvent(new Event('focus')))
+    expect(button('Nghiệm thu')).toBeDefined()
   })
 
   it('yêu cầu đã đóng không còn nút tiếp nhận / huỷ / phân công', async () => {
@@ -68,7 +78,7 @@ describe('QuanLySuaChua (quản lý)', () => {
     await vi.waitFor(() => expect(container.querySelector('.sc-ct')).not.toBeNull())
     expect(button('Lưu chi phí')).toBeUndefined() // ngăn đã đóng chỉ đọc
     expect(button('Huỷ yêu cầu')).toBeUndefined()
-    expect(button('Giao thợ')).toBeUndefined()
+    expect(button('Mời thợ')).toBeUndefined()
   })
 
   it('form báo sự cố gửi multipart tới /api/yeu-cau-sua-chua', async () => {

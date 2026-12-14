@@ -2,15 +2,24 @@ package com.prj1.ccm.report;
 
 import com.prj1.ccm.auth.AuthInterceptor;
 import com.prj1.ccm.nguoidung.NguoiDung;
+import com.prj1.ccm.nguoidung.VaiTro;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -21,6 +30,9 @@ import java.util.List;
 @RequestMapping("/api/bao-cao")
 public class BaoCaoExcelController {
     private static final MediaType XLSX = MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    private static final JsonMapper CAN_THU_JSON = JsonMapper.builder()
+            .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS, DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+            .build();
     private final TongQuanBaoCaoService tongQuan;
     private final CongNoBaoCaoService congNo;
     private final TieuThuBaoCaoService tieuThu;
@@ -58,6 +70,59 @@ public class BaoCaoExcelController {
         rows.add(row("Mã hoá đơn", "Toà nhà", "Phòng", "Người thuê", "Ngày phát hành", "Hạn thanh toán", "Tổng tiền", "Đã thu", "Còn lại", "Ngày quá hạn", "Hợp đồng", "Kỳ"));
         for (ThongTinKhoanNoBaoCao debt : data.congNo()) rows.add(row(debt.maHoaDon(), debt.tenToaNha(), debt.soPhong(), debt.hoTenNguoiThue(), debt.ngayPhatHanh(), debt.hanThanhToan(), tien(debt.tongTien()), tien(debt.daThu()), tien(debt.conLai()), debt.soNgayQuaHan(), debt.hopDongId(), debt.kyId()));
         return file("cong-no", rows);
+    }
+
+    // Chỉ tuần tự hóa bảng đã hiển thị: không nhận ID để tra cứu, không lưu dữ liệu.
+    @PostMapping(path = "/can-thu/xuat-excel", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<byte[]> canThu(HttpServletRequest request) throws IOException {
+        NguoiDung actor = user(request);
+        if (actor == null || actor.toChucId() == null || (actor.vaiTro() != VaiTro.CHU && actor.vaiTro() != VaiTro.QUAN_LY)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        int maxBytes = 4 * 1024 * 1024;
+        byte[] body = request.getInputStream().readNBytes(maxBytes + 1);
+        if (body.length > maxBytes) throw new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE, "Bảng công nợ vượt quá 4 MiB.");
+        JsonNode table;
+        try {
+            table = CAN_THU_JSON.readTree(body);
+        } catch (JacksonException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        if (!table.isArray() || table.size() > 5000) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Bảng công nợ không hợp lệ hoặc vượt quá 5.000 dòng.");
+        }
+        List<List<?>> rows = new ArrayList<>();
+        rows.add(row("Họ tên", "Toà", "Phòng", "Số tháng", "Trễ lâu nhất (ngày)", "Còn nợ"));
+        for (JsonNode line : table) {
+            if (!line.isArray() || line.size() != 6) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+            rows.add(row(vanBan(line.get(0)), vanBan(line.get(1)), vanBan(line.get(2)),
+                    soNguyen(line.get(3)), soNguyen(line.get(4)), soTienCanThu(line.get(5))));
+        }
+        return file("can-thu", rows);
+    }
+
+    private static String vanBan(JsonNode node) {
+        if (!node.isString()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        String text = node.asString();
+        if (text.codePointCount(0, text.length()) > 255) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        return text;
+    }
+
+    private static int soNguyen(JsonNode node) {
+        if (!node.isIntegralNumber() || !node.canConvertToInt() || node.intValue() < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        return node.intValue();
+    }
+
+    private static BigDecimal soTienCanThu(JsonNode node) {
+        if (!node.isNumber()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        BigDecimal amount = node.decimalValue();
+        // Giới hạn phần nguyên và số lẻ để Excel giữ được đến đơn vị nhỏ nhất.
+        if (amount.signum() < 0 || amount.scale() > 2 || amount.scale() < -13 || amount.precision() - amount.scale() > 13) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        }
+        return amount;
     }
 
     /** FR-RPT-02/FR-RPT-04/FR-RPT-05 leaves missing meter readings blank, never zero. */

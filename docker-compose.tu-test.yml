@@ -11,6 +11,7 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: demo
       LUMOR_DEMO_BAT: "true"
+      LUMOR_DEMO_THANH_TOAN_GIA_LAP: ${LUMOR_DEMO_THANH_TOAN_GIA_LAP:-false}
       LUMOR_DEMO_CONG_DIEU_KHIEN: "8081"
       LUMOR_DEMO_TEN_HOP_CAT: ${LUMOR_DEMO_TEN_HOP_CAT:-Hộp 1,Hộp 2}
       # Mật khẩu chung của tài khoản mẫu — chỉ dùng trên máy mình.

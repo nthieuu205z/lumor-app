@@ -315,7 +315,7 @@ describe('Khung UX v2: ô chọn toà, tab trang, breadcrumb, sidebar', () => {
   })
 
   async function veChonToa(vaiTro: string, ds = BA_TOA) {
-    await act(async () => root.render(<ToaDangChonProvider token="t" vaiTro={vaiTro} search="" taiToa={async () => ds}><ChonToa /></ToaDangChonProvider>))
+    await act(async () => root.render(<ToaDangChonProvider token="t" vaiTro={vaiTro} search="" taiToa={async () => ds}><ChonToa vaiTro={vaiTro} /></ToaDangChonProvider>))
   }
 
   it('ChonToa (Chủ): Enter mở, mũi tên chọn, Enter xác nhận, Esc đóng và trả focus về nút', async () => {

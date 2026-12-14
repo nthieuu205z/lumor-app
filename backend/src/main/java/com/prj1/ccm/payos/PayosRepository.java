@@ -36,6 +36,17 @@ class PayosRepository {
     record LienKet(long hoaDonId, BigDecimal soTienPhanBo, BigDecimal daPhanBo) {
     }
 
+    record ChiTietPhanBo(long hoaDonId, BigDecimal soTienYeuCau, BigDecimal soTienDaGhi, Long thanhToanId,
+                               String maBienLai, String trangThai, String lyDo) {
+    }
+
+    record HoaDonChiTietThongTin(long id, String maHoaDon, Integer thang, Integer nam, String trangThai,
+                                 BigDecimal tongTien, BigDecimal daThu, BigDecimal soTienDuThu) {
+    }
+
+    record BienLaiXacMinh(long thanhToanId, String maBienLai, String maHoaDon, BigDecimal soTien) {
+    }
+
     private static final String COT_YEU_CAU = "id, order_code, to_chuc_id, hoa_don_id, so_tien, payment_link_id, chuoi_emv, checkout_url, "
             + "ten_tk_nhan, cuoi4_tk_nhan, trang_thai, het_han_luc, nguoi_tao_id, hop_dong_id";
     private static final String TU_HOA_DON = """
@@ -240,17 +251,114 @@ class PayosRepository {
         jdbc.update("UPDATE YEU_CAU_THANH_TOAN_PAYOS SET trang_thai = ? WHERE id = ?", trangThai, id);
     }
 
-    /** Chuyển yêu cầu CHO của hoá đơn sang HUY; trả (toChucId, orderCode) để gọi payOS huỷ sau commit. */
+    void datLyDoCanXuLy(long id, String lyDo) {
+        jdbc.update("UPDATE YEU_CAU_THANH_TOAN_PAYOS SET ly_do_can_xu_ly = ? WHERE id = ?", lyDo, id);
+    }
+
+    String lyDoCanXuLy(long id) {
+        return jdbc.query("SELECT ly_do_can_xu_ly FROM YEU_CAU_THANH_TOAN_PAYOS WHERE id = ?", (rs, i) -> rs.getString(1), id)
+                .stream().filter(java.util.Objects::nonNull).findFirst().orElse(null);
+    }
+
+    List<HoaDonChiTietThongTin> hoaDonTrongYeuCau(long yeuCauId) {
+        return jdbc.query("""
+                SELECT hd.id, hd.ma_hoa_don, ky.thang, ky.nam, hd.trang_thai, hd.tong_tien, hd.da_thu, l.so_tien_phan_bo
+                FROM YEU_CAU_THANH_TOAN_PAYOS y
+                JOIN HOA_DON goc ON goc.id = y.hoa_don_id AND goc.to_chuc_id = y.to_chuc_id
+                JOIN YEU_CAU_PAYOS_HOA_DON l ON l.yeu_cau_id = y.id AND l.to_chuc_id = y.to_chuc_id
+                JOIN HOA_DON hd ON hd.id = l.hoa_don_id AND hd.to_chuc_id = y.to_chuc_id AND hd.hop_dong_id = goc.hop_dong_id
+                LEFT JOIN KY_THANH_TOAN ky ON ky.id = hd.ky_id
+                WHERE l.yeu_cau_id = ?
+                ORDER BY hd.han_thanh_toan, hd.id
+                """, (rs, i) -> new HoaDonChiTietThongTin(
+                rs.getLong(1),
+                rs.getString(2),
+                rs.getObject(3, Integer.class),
+                rs.getObject(4, Integer.class),
+                rs.getString(5),
+                rs.getBigDecimal(6),
+                rs.getBigDecimal(7),
+                rs.getBigDecimal(8)
+        ), yeuCauId);
+    }
+
+    List<ChiTietPhanBo> chiTietPhanBo(long yeuCauId) {
+        return jdbc.query("""
+                SELECT ct.hoa_don_id, ct.so_tien_yeu_cau, ct.so_tien_da_ghi, tt.id, tt.ma_bien_lai, ct.trang_thai, ct.ly_do
+                FROM YEU_CAU_PAYOS_CHI_TIET ct
+                JOIN YEU_CAU_THANH_TOAN_PAYOS y ON y.id = ct.yeu_cau_id AND y.to_chuc_id = ct.to_chuc_id
+                JOIN HOA_DON goc ON goc.id = y.hoa_don_id AND goc.to_chuc_id = y.to_chuc_id
+                JOIN HOA_DON hd ON hd.id = ct.hoa_don_id AND hd.to_chuc_id = y.to_chuc_id AND hd.hop_dong_id = goc.hop_dong_id
+                LEFT JOIN THANH_TOAN tt ON tt.id = ct.thanh_toan_id AND tt.hoa_don_id = hd.id
+                WHERE ct.yeu_cau_id = ?
+                ORDER BY ct.id
+                """, (rs, i) -> new ChiTietPhanBo(
+                rs.getLong(1),
+                rs.getBigDecimal(2),
+                rs.getBigDecimal(3),
+                rs.getObject(4, Long.class),
+                rs.getString(5),
+                rs.getString(6),
+                rs.getString(7)
+        ), yeuCauId);
+    }
+
+    static String tongVaoSoDu(List<ChiTietPhanBo> chiTiet) {
+        if (chiTiet.isEmpty()) return null;
+        return chiTiet.stream().filter(ct -> "DA_GHI".equals(ct.trangThai()))
+                .map(ct -> ct.soTienYeuCau().subtract(ct.soTienDaGhi()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2).toPlainString();
+    }
+
+    List<BienLaiXacMinh> bienLaiTuChiTiet(long yeuCauId) {
+        return jdbc.query("""
+                SELECT tt.id, tt.ma_bien_lai, hd.ma_hoa_don, tt.so_tien
+                FROM YEU_CAU_PAYOS_CHI_TIET ct
+                JOIN YEU_CAU_THANH_TOAN_PAYOS y ON y.id = ct.yeu_cau_id AND y.to_chuc_id = ct.to_chuc_id
+                JOIN HOA_DON goc ON goc.id = y.hoa_don_id AND goc.to_chuc_id = y.to_chuc_id
+                JOIN HOA_DON hd ON hd.id = ct.hoa_don_id AND hd.to_chuc_id = y.to_chuc_id AND hd.hop_dong_id = goc.hop_dong_id
+                JOIN THANH_TOAN tt ON tt.id = ct.thanh_toan_id AND tt.hoa_don_id = hd.id
+                WHERE ct.yeu_cau_id = ? AND ct.trang_thai = 'DA_GHI'
+                ORDER BY ct.id
+                """, (rs, i) -> new BienLaiXacMinh(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getBigDecimal(4)), yeuCauId);
+    }
+
+    /** Chỉ dùng cho đơn cũ V69/V72 có đúng 1 hoá đơn và FK trực tiếp PAYOS_GIAO_DICH.thanh_toan_id. */
+    List<BienLaiXacMinh> bienLaiDonCuMotHoaDon(long yeuCauId) {
+        return jdbc.query("""
+                SELECT tt.id, tt.ma_bien_lai, hd.ma_hoa_don, tt.so_tien
+                FROM PAYOS_GIAO_DICH g
+                JOIN YEU_CAU_THANH_TOAN_PAYOS y ON y.id = g.yeu_cau_id AND y.to_chuc_id = g.to_chuc_id
+                JOIN THANH_TOAN tt ON tt.id = g.thanh_toan_id
+                JOIN HOA_DON hd ON hd.id = tt.hoa_don_id AND hd.id = y.hoa_don_id AND hd.to_chuc_id = y.to_chuc_id
+                WHERE g.yeu_cau_id = ? AND g.ket_qua = 'DA_GHI' AND g.thanh_toan_id IS NOT NULL
+                ORDER BY g.id
+                """, (rs, i) -> new BienLaiXacMinh(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getBigDecimal(4)), yeuCauId);
+    }
+
+    void themChiTietPhanBo(long yeuCauId, Long giaoDichId, long hoaDonId, long toChucId, BigDecimal soTienYeuCau,
+                           BigDecimal soTienDaGhi, Long thanhToanId, String trangThai, String lyDo) {
+        jdbc.update("""
+                INSERT INTO YEU_CAU_PAYOS_CHI_TIET(yeu_cau_id, giao_dich_id, hoa_don_id, to_chuc_id, so_tien_yeu_cau, so_tien_da_ghi, thanh_toan_id, trang_thai, ly_do)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, yeuCauId, giaoDichId, hoaDonId, toChucId, soTienYeuCau, soTienDaGhi, thanhToanId, trangThai, lyDo);
+    }
+
+    private static final String TRA_DON_HUY = " RETURNING to_chuc_id, order_code, (" + PayosGiaLapService.DAU_GIA_LAP_SQL + ")";
+    private static final RowMapper<long[]> DON_HUY = (rs, i) -> rs.getBoolean(3) ? null : new long[]{rs.getLong(1), rs.getLong(2)};
+
+    /** Chuyển yêu cầu CHO của hoá đơn sang HUY; chỉ trả đơn thật để gọi payOS huỷ sau commit. */
     List<long[]> huyChoCuaHoaDon(long hoaDonId) {
         return jdbc.query("UPDATE YEU_CAU_THANH_TOAN_PAYOS SET trang_thai = 'HUY' WHERE trang_thai = 'CHO' "
-                + "AND id IN (SELECT yeu_cau_id FROM YEU_CAU_PAYOS_HOA_DON WHERE hoa_don_id = ?) RETURNING to_chuc_id, order_code", (rs, i) -> new long[]{rs.getLong(1), rs.getLong(2)}, hoaDonId);
+                + "AND id IN (SELECT yeu_cau_id FROM YEU_CAU_PAYOS_HOA_DON WHERE hoa_don_id = ?)" + TRA_DON_HUY, DON_HUY, hoaDonId)
+                .stream().filter(java.util.Objects::nonNull).toList();
     }
 
     List<long[]> huyChoCuaHopDong(long hopDongId) {
         return jdbc.query("""
                 UPDATE YEU_CAU_THANH_TOAN_PAYOS SET trang_thai = 'HUY'
-                WHERE hop_dong_id = ? AND trang_thai IN ('CHO', 'DA_NHAN_MOT_PHAN') RETURNING to_chuc_id, order_code
-                """, (rs, i) -> new long[]{rs.getLong(1), rs.getLong(2)}, hopDongId);
+                WHERE hop_dong_id = ? AND trang_thai IN ('CHO', 'DA_NHAN_MOT_PHAN')
+                """ + TRA_DON_HUY, DON_HUY, hopDongId).stream().filter(java.util.Objects::nonNull).toList();
     }
 
     void huyChoCuaToChuc(long toChucId) {
@@ -259,6 +367,7 @@ class PayosRepository {
 
     List<Long> canDoiSoat(int phutChuaHoi) {
         return jdbc.queryForList("SELECT id FROM YEU_CAU_THANH_TOAN_PAYOS WHERE trang_thai = 'CHO' AND tao_luc > now() - interval '24 hours' "
+                + "AND NOT (" + PayosGiaLapService.DAU_GIA_LAP_SQL + ") "
                 + "AND (doi_soat_luc IS NULL OR doi_soat_luc < now() - make_interval(mins => ?)) ORDER BY id", Long.class, phutChuaHoi);
     }
 
@@ -279,11 +388,12 @@ class PayosRepository {
                 "SELECT EXISTS(SELECT 1 FROM PAYOS_GIAO_DICH WHERE to_chuc_id = ? AND ma_giao_dich = ?)", Boolean.class, toChucId, ma));
     }
 
-    void themGiaoDich(long toChucId, String ma, Long yeuCauId, long orderCode, BigDecimal soTien, String thoiDiem, String nguon,
+    Long themGiaoDich(long toChucId, String ma, Long yeuCauId, long orderCode, BigDecimal soTien, String thoiDiem, String nguon,
                       String ketQua, Long thanhToanId, String duLieuJson) {
-        jdbc.update("INSERT INTO PAYOS_GIAO_DICH(to_chuc_id, ma_giao_dich, yeu_cau_id, order_code, so_tien, thoi_diem_ngan_hang, nguon, "
-                + "ket_qua, thanh_toan_id, du_lieu) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb) ON CONFLICT (to_chuc_id, ma_giao_dich) DO NOTHING",
-                toChucId, ma, yeuCauId, orderCode, soTien, thoiDiem, nguon, ketQua, thanhToanId, duLieuJson);
+        return jdbc.queryForList("INSERT INTO PAYOS_GIAO_DICH(to_chuc_id, ma_giao_dich, yeu_cau_id, order_code, so_tien, thoi_diem_ngan_hang, nguon, "
+                + "ket_qua, thanh_toan_id, du_lieu) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb) ON CONFLICT (to_chuc_id, ma_giao_dich) DO NOTHING RETURNING id",
+                Long.class, toChucId, ma, yeuCauId, orderCode, soTien, thoiDiem, nguon, ketQua, thanhToanId, duLieuJson)
+                .stream().findFirst().orElse(null);
     }
 
     /** Giao dịch tiền cọc đã ghi GIAO_DICH_COC (không có THANH_TOAN). */
