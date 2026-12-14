@@ -12,9 +12,10 @@ import { Card } from './design/layout/Card'
 import { useDialogTrap } from './design/feedback/useDialogTrap'
 import './HoSoNguoiPhong.css'
 import { DataTable, type DataTableColumn } from './design/table/DataTable'
+import { chuanHoaTimKiem } from './design/table/bangDuLieu'
 import { DauTrang } from './design/layout/DauTrang'
 import { dinhDangNgayIso, dinhDangTien } from './design/core/format'
-import { dinhDangSdt } from './tienTheoNguoi'
+import { chuanSdt, dinhDangSdt } from './tienTheoNguoi'
 import { nhomNo, tuCongNo, tuHoaDonQuanLy, type DongNo } from './nhomNoTheoNguoi'
 import { today, useBuildings } from './ManagementShared'
 
@@ -164,74 +165,112 @@ export function NganFormNguoiThue({ token, id: idVao, onSaved, onClose }: { toke
   )
 }
 
-type Dong = Tenant & { phong?: string; toa?: string; hdId?: number; denNgay?: string; conNgay?: number; no: number | null }
-type Nguon<T> = { du: T | null; loi: boolean }
+type HopDongTheoToa = ThongTinHopDong & { toa: string }
+type Dong = Tenant & { hopDong?: HopDongTheoToa; no: number | null }
+type Nguon<T> = { khoa: string; du: T | null; loi: boolean }
+type Nhom = 'dang-thue' | 'ho-so-khac'
+type Loc = 'tat-ca' | 'con-no' | 'sap-het'
 const HAN_SAP = 30
-const TIM_CHIP = { 'tat-ca': () => true, 'con-no': (r: Dong) => (r.no ?? 0) > 0, 'sap-het': (r: Dong) => r.conNgay !== undefined && r.conNgay <= HAN_SAP }
+const NHAN_NHOM = { 'dang-thue': 'Đang thuê', 'ho-so-khac': 'Hồ sơ khác' }
+const TIM_CHIP = { 'tat-ca': () => true, 'con-no': (r: Dong) => (r.no ?? 0) > 0, 'sap-het': (r: Dong) => r.hopDong?.trangThai === 'HIEU_LUC' && r.hopDong.soNgayConLai >= 0 && r.hopDong.soNgayConLai <= HAN_SAP }
 const nhomThuTu = (r: Dong) => ((r.no ?? 0) > 0 ? 0 : TIM_CHIP['sap-het'](r) ? 1 : 2)
 const tongTien = (n: number) => `${dinhDangTien(n)} ₫`
+const uuTienHopDong: Record<string, number> = { HIEU_LUC: 0, DA_COC: 1, CHO_KY: 1, DA_THANH_LY: 3 }
+const nhanHopDong: Record<string, string> = { CHO_KY: 'Chờ ký', DA_COC: 'Đã cọc', DA_THANH_LY: 'Đã trả phòng' }
+const docNhom = (): Nhom => new URLSearchParams(window.location.search).get('nhom') === 'ho-so-khac' ? 'ho-so-khac' : 'dang-thue'
 
-/** Danh sách người thuê: dòng đầu trang nói việc kế tiếp (nợ, hợp đồng sắp hết); bấm một hàng mở hồ sơ 360°. Nợ và hợp đồng tải riêng: nguồn nào lỗi chỉ ảnh hưởng cột của nó. */
+/** Phân loại theo hợp đồng thuộc phạm vi đang xem; nguồn nợ lỗi không làm mất hồ sơ. */
 export default function HoSoNguoiThue({ token, vaiTro = 'CHU', dieuHuong = dieuHuongMacDinh }: { token: string; vaiTro?: string; mobile?: boolean; dieuHuong?: (href: string) => void }) {
   const [rows, setRows] = useState<Tenant[]>([])
   const [query, setQuery] = useState('')
+  const [nhom, setNhom] = useState<Nhom>(docNhom)
+  const [loc, setLoc] = useState<Loc>('tat-ca')
   const [dangTai, setDangTai] = useState(true)
   const [dangThem, setDangThem] = useState(false)
   const [lanTai, setLanTai] = useState(0)
-  const [chipMo, setChipMo] = useState<{ khoa: string; n: number } | undefined>() // n đổi mỗi lần bấm → DataTable dựng lại với chip bật sẵn
-  const [hopDong, setHopDong] = useState<Nguon<(ThongTinHopDong & { toa: string })[]>>({ du: null, loi: false })
-  const [no, setNo] = useState<Nguon<DongNo[]>>({ du: null, loi: false })
+  const [hopDong, setHopDong] = useState<Nguon<HopDongTheoToa[]>>({ khoa: '', du: null, loi: false })
+  const [no, setNo] = useState<Nguon<DongNo[]>>({ khoa: '', du: null, loi: false })
   const action = useAction()
-  const { buildings, buildingId } = useBuildings(token)
+  const { buildings, buildingId, dangTai: taiToa, error: loiToa } = useBuildings(token)
   const toaDung = useMemo(() => (buildingId ? buildings.filter((b) => b.id === buildingId) : buildings), [buildings, buildingId])
-  const khoaToa = toaDung.map((b) => b.id).join(',')
+  const khoaToa = JSON.stringify([token, vaiTro, buildingId, toaDung.map((b) => b.id), lanTai])
+  const hdDung = hopDong.khoa === khoaToa ? hopDong.du : null
+  const noDung = no.khoa === khoaToa ? no.du : null
+  const loiHD = hopDong.khoa === khoaToa && hopDong.loi
+  const loiNo = no.khoa === khoaToa && no.loi
+
+  useEffect(() => {
+    const quayLai = () => { setNhom(docNhom()); setLoc('tat-ca') }
+    window.addEventListener('popstate', quayLai)
+    return () => window.removeEventListener('popstate', quayLai)
+  }, [])
+  const chonNhom = (moi: Nhom) => {
+    if (moi === nhom) return
+    const url = new URL(window.location.href)
+    if (moi === 'ho-so-khac') url.searchParams.set('nhom', moi)
+    else url.searchParams.delete('nhom')
+    window.history.pushState(window.history.state, '', url)
+    setNhom(moi)
+    setLoc('tat-ca')
+  }
 
   useEffect(() => {
     let active = true
     setDangTai(true)
-    managementRequest<Tenant[]>(token, `/api/nguoi-thue?q=${encodeURIComponent(query)}`)
+    managementRequest<Tenant[]>(token, '/api/nguoi-thue?q=')
       .then((data) => { if (active) { setRows(data); action.setError(null) } })
       .catch((e: Error) => { if (active) action.setError(e.message) })
       .finally(() => { if (active) setDangTai(false) })
     return () => { active = false }
-  }, [query, token, lanTai])
+  }, [token, lanTai])
 
   useEffect(() => {
-    if (toaDung.length === 0) return undefined
+    if (taiToa || loiToa) return undefined
     let active = true
     const homNay = today()
     const hd = Promise.all(toaDung.map(async (t) => (await fetchHopDongQuanLy(token, t.id)).map((h) => ({ ...h, toa: t.ten }))))
-    hd.then((l) => { if (active) setHopDong({ du: l.flat(), loi: false }) }).catch(() => { if (active) setHopDong({ du: null, loi: true }) })
+    hd.then((l) => { if (active) setHopDong({ khoa: khoaToa, du: l.flat(), loi: false }) }).catch(() => { if (active) setHopDong({ khoa: khoaToa, du: null, loi: true }) })
     // Quản lý bị 403 ở /api/bao-cao/cong-no: dựng nợ từ hoá đơn của toà (cần hợp đồng để biết người thuê).
     const congNo = vaiTro === 'CHU'
       ? fetchCongNoBaoCao(token, buildingId).then((r) => tuCongNo(r.congNo))
       : Promise.all(toaDung.map(async (t) => tuHoaDonQuanLy(await fetchHoaDonQuanLy(token, t.id), t, homNay, (await hd).flat()))).then((l) => l.flat())
-    congNo.then((l) => { if (active) setNo({ du: l, loi: false }) }).catch(() => { if (active) setNo({ du: null, loi: true }) })
+    congNo.then((l) => { if (active) setNo({ khoa: khoaToa, du: l, loi: false }) }).catch(() => { if (active) setNo({ khoa: khoaToa, du: null, loi: true }) })
     return () => { active = false }
-  }, [token, vaiTro, buildingId, khoaToa, lanTai])
+  }, [token, vaiTro, buildingId, khoaToa, taiToa, loiToa, toaDung])
 
   const dong = useMemo<Dong[]>(() => {
-    const noTheoNguoi = new Map(nhomNo(no.du ?? []).filter((g) => g.nguoiThueId !== null).map((g) => [g.nguoiThueId as number, g.conLai]))
-    return rows.map((r) => {
-      const h = (hopDong.du ?? []).filter((x) => x.nguoiThueId === r.id).sort((a, b) => Number(b.trangThai === 'HIEU_LUC') - Number(a.trangThai === 'HIEU_LUC'))[0]
-      const hieuLuc = h?.trangThai === 'HIEU_LUC'
-      return { ...r, phong: h?.soPhong, toa: h?.toa, hdId: h?.id, denNgay: hieuLuc ? h.ngayKetThuc : undefined, conNgay: hieuLuc ? h.soNgayConLai : undefined, no: no.du ? (noTheoNguoi.get(r.id) ?? 0) : null }
-    }).sort((a, b) => nhomThuTu(a) - nhomThuTu(b) || (nhomThuTu(a) === 0 ? (b.no ?? 0) - (a.no ?? 0) : nhomThuTu(a) === 1 ? (a.conNgay ?? 0) - (b.conNgay ?? 0) : 0) || (a.phong ?? '').localeCompare(b.phong ?? '', 'vi', { numeric: true }))
-  }, [rows, hopDong.du, no.du])
+    const noTheoNguoi = new Map(nhomNo(noDung ?? []).map((g) => [g.nguoiThueId, g.conLai]))
+    const theoNguoi = new Map<number, HopDongTheoToa>()
+    const bac = (h: HopDongTheoToa) => uuTienHopDong[h.trangThai] ?? 3
+    for (const h of hdDung ?? []) {
+      const cu = theoNguoi.get(h.nguoiThueId)
+      if (!cu || bac(h) < bac(cu) || (bac(h) === bac(cu) && (h.ngayBatDau > cu.ngayBatDau || (h.ngayBatDau === cu.ngayBatDau && h.id > cu.id)))) theoNguoi.set(h.nguoiThueId, h)
+    }
+    return rows.map((r) => ({ ...r, hopDong: theoNguoi.get(r.id), no: noDung ? noTheoNguoi.get(r.id) ?? 0 : null }))
+      .sort((a, b) => nhomThuTu(a) - nhomThuTu(b) || (nhomThuTu(a) === 0 ? (b.no ?? 0) - (a.no ?? 0) : nhomThuTu(a) === 1 ? (a.hopDong?.soNgayConLai ?? 0) - (b.hopDong?.soNgayConLai ?? 0) : 0)
+        || (a.hopDong ? bac(a.hopDong) : 2) - (b.hopDong ? bac(b.hopDong) : 2) || (a.hopDong?.soPhong ?? '').localeCompare(b.hopDong?.soPhong ?? '', 'vi', { numeric: true }) || a.hoTen.localeCompare(b.hoTen, 'vi'))
+  }, [rows, hdDung, noDung])
 
-  const nguoiNo = dong.filter(TIM_CHIP['con-no'])
+  const dangThue = nhom === 'dang-thue'
+  const nhomKia = dangThue ? 'ho-so-khac' : 'dang-thue'
+  const dsNhom = { 'dang-thue': dong.filter((r) => r.hopDong?.trangThai === 'HIEU_LUC'), 'ho-so-khac': dong.filter((r) => r.hopDong?.trangThai !== 'HIEU_LUC') }
+  const tuKhoa = chuanHoaTimKiem(query)
+  const q = query.trim()
+  const soTim = /^\+?[\d\s.-]+$/.test(q) ? q.replace(/\D/g, '') : ''
+  const soNoiDia = q.startsWith('+') ? soTim.replace(/^84/, '0') : chuanSdt(soTim) ?? soTim
+  const khop = (r: Dong) => !tuKhoa || chuanHoaTimKiem(r.hoTen).includes(tuKhoa)
+    || (!!soTim && (r.soDienThoai.replace(/\D/g, '').includes(soTim) || chuanSdt(r.soDienThoai)?.includes(soNoiDia)))
+  const timDuoc = dsNhom[nhom].filter(khop)
+  const nguoiNo = timDuoc.filter(TIM_CHIP['con-no'])
   const tongNo = nguoiNo.reduce((t, r) => t + (r.no ?? 0), 0)
-  const sapHet = dong.filter(TIM_CHIP['sap-het'])
-  const dangThue = hopDong.du ? dong.filter((r) => r.conNgay !== undefined).length : rows.length
-  const nutChip = (khoa: string, nhan: string) => <button type="button" className="nt-phu-nut" onClick={() => setChipMo({ khoa, n: (chipMo?.n ?? 0) + 1 })}>{nhan}</button>
-  const toaNhan = buildingId ? toaDung[0]?.ten : buildings.length > 1 ? 'Tất cả toà' : buildings[0]?.ten
-  const phu = (
-    <>
-      {[toaNhan, `${dangThue} người đang thuê`].filter(Boolean).join(' · ')}
-      {nguoiNo.length > 0 ? <> · {nutChip('con-no', `${nguoiNo.length} người còn nợ ${tongTien(tongNo)}`)}</> : null}
-      {sapHet.length > 0 ? <> · {nutChip('sap-het', `${sapHet.length} hợp đồng hết hạn trong ${HAN_SAP} ngày`)}</> : null}
-    </>
-  )
+  const sapHet = timDuoc.filter(TIM_CHIP['sap-het']).length
+  const locDung = loc === 'con-no' && noDung === null ? 'tat-ca' : loc
+  const hienThi = timDuoc.filter(TIM_CHIP[locDung])
+  const khopNhomKia = tuKhoa ? dsNhom[nhomKia].filter(khop).length : 0
+  const sanSang = !dangTai && !action.error && !loiToa && hdDung !== null
+  const nhanTrangThai = (r: Dong) => r.hopDong ? nhanHopDong[r.hopDong.trangThai] ?? r.hopDong.tenTrangThai
+    : buildings.length > 1 && buildingId !== null ? 'Chưa có hợp đồng tại tòa này' : 'Chưa có hợp đồng'
+  const locNhan = (k: Loc, nhan: string, dem?: number) => <button type="button" className="chip" aria-pressed={locDung === k} disabled={k === 'con-no' && noDung === null} onClick={() => setLoc(k)}>{nhan}{dem !== undefined && <span className="n">{dem}</span>}{k === 'con-no' && tongNo > 0 && <span className="nt-tong-no">· {tongTien(tongNo)}</span>}</button>
 
   const moHoSo = (id: number) => dieuHuong(`/nguoi-thue/${id}`)
   // Bấm vào chỗ trống của hàng cũng mở hồ sơ; bấm vào liên kết/nút thì để chính nó xử lý, khỏi điều hướng hai lần.
@@ -241,48 +280,47 @@ export default function HoSoNguoiThue({ token, vaiTro = 'CHU', dieuHuong = dieuH
     if (hang && !target.closest('a,button,input')) moHoSo(Number(hang.getAttribute('data-tenant-row')))
   }
   const muted = (t: string) => <span style={{ color: 'var(--ma-text-secondary)' }}>{t}</span>
+  const phong = (r: Dong) => r.hopDong?.soPhong
+  const han = (r: Dong) => r.hopDong ? dinhDangNgayIso(r.hopDong.ngayKetThuc) : '—'
+  const phongToa = (r: Dong) => <>{phong(r)}{buildingId === null && buildings.length > 1 && r.hopDong?.toa ? <span className="nt-phu">{r.hopDong.toa}</span> : null}</>
 
   const cot: DataTableColumn<Dong>[] = [
-    { key: 'nguoi', label: 'Người thuê', sortable: true, sortValue: (r) => r.hoTen, render: (r) => <a className="nt-ten" href={`/nguoi-thue/${r.id}`}><span className={`avatar sm h${(r.id % 5) + 1}`} aria-hidden="true">{chuCaiDau(r.hoTen)}</span>{r.hoTen}</a> },
-    { key: 'phong', label: 'Phòng', sortable: true, sortValue: (r) => r.phong, render: (r) => (hopDong.loi ? '—' : r.phong ? <>{r.phong}{buildingId === null && buildings.length > 1 && r.toa ? <span className="nt-phu">{r.toa}</span> : null}</> : muted('Chưa thuê')) },
-    { key: 'sdt', label: 'Điện thoại', render: (r) => dinhDangSdt(r.soDienThoai) },
-    { key: 'den', label: 'Thuê đến', sortable: true, sortValue: (r) => r.denNgay, render: (r) => (hopDong.loi ? '—' : r.denNgay ? <>{dinhDangNgayIso(r.denNgay)}{r.conNgay !== undefined && r.conNgay <= HAN_SAP ? <span className="nt-phu nt-cho">còn {r.conNgay} ngày</span> : null}</> : '—') },
-    { key: 'no', label: 'Còn nợ', align: 'num', sortable: true, sortValue: (r) => r.no, render: (r) => (r.no === null ? '—' : r.no > 0 ? <b className="nt-no">{tongTien(r.no)}</b> : muted('Không nợ')) },
-    { key: 'act', label: 'Việc cần làm', the: 'hanh-dong', render: (r) => ((r.no ?? 0) > 0 ? <a className="btn btn-secondary btn-sm" href={`/thu-tien?nguoiThueId=${r.id}`}>Ghi thu</a> : TIM_CHIP['sap-het'](r) && r.hdId ? <a className="btn btn-secondary btn-sm" href={`/hop-dong/${r.hdId}`}>Gia hạn</a> : null) },
+    { key: 'nguoi', label: dangThue ? 'Người thuê' : 'Hồ sơ', sortable: true, sortValue: (r) => r.hoTen, render: (r) => <a className="nt-ten" href={`/nguoi-thue/${r.id}`}><span className="avatar sm" aria-hidden="true">{chuCaiDau(r.hoTen)}</span><span><strong>{r.hoTen}</strong><span className="nt-phu">{dinhDangSdt(r.soDienThoai)}</span><span className="nt-mobile nt-phu">{dangThue ? <>Phòng {phongToa(r)} · Đến {han(r)}{TIM_CHIP['sap-het'](r) && <span className="nt-cho"> · Còn {r.hopDong?.soNgayConLai} ngày</span>}</> : <>{nhanTrangThai(r)}{phong(r) && <> · {r.hopDong?.trangThai === 'DA_THANH_LY' ? 'Phòng cũ' : 'Dự kiến phòng'} {phongToa(r)}</>}</>}</span></span></a> },
+    ...(dangThue ? [
+      { key: 'phong', label: 'Phòng', sortable: true, sortValue: phong, render: phongToa },
+      { key: 'den', label: 'Thuê đến', sortable: true, sortValue: (r: Dong) => r.hopDong?.ngayKetThuc, render: (r: Dong) => <>{han(r)}{TIM_CHIP['sap-het'](r) && <span className="nt-phu nt-cho">Còn {r.hopDong?.soNgayConLai} ngày</span>}</> },
+    ] : [{ key: 'tinh-trang', label: 'Tình trạng', render: (r: Dong) => <><span className={`nt-trang-thai ${r.hopDong && r.hopDong.trangThai !== 'DA_THANH_LY' ? 'nt-cho' : ''}`}>{nhanTrangThai(r)}</span>{phong(r) && <span className="nt-phu">{r.hopDong?.trangThai === 'DA_THANH_LY' ? 'Phòng cũ' : 'Dự kiến phòng'} {phongToa(r)}</span>}</> }]),
+    { key: 'no', label: 'Còn nợ', align: 'num', sortable: true, sortValue: (r) => r.no, render: (r) => (r.no === null ? '—' : r.no > 0 ? <b className="nt-no">{tongTien(r.no)}</b> : <span className="nt-khong">0 ₫</span>) },
+    { key: 'act', label: 'Thao tác', the: 'hanh-dong', render: (r) => <>
+      {(r.no ?? 0) > 0 && <a className="btn btn-secondary btn-sm" href={`/thu-tien?nguoiThueId=${r.id}`}>Ghi thu</a>}
+      {TIM_CHIP['sap-het'](r) && <a className="btn btn-secondary btn-sm" href={`/hop-dong/${r.hopDong?.id}`}>Gia hạn</a>}
+      {!dangThue && !(r.no && r.no > 0) && (r.hopDong?.trangThai === 'CHO_KY' || r.hopDong?.trangThai === 'DA_COC') && <a className="btn btn-secondary btn-sm" href={`/hop-dong/${r.hopDong.id}`}>Xem hợp đồng</a>}
+      {!dangThue && !r.hopDong && !(r.no && r.no > 0) && <a className="btn btn-secondary btn-sm" href={`/hop-dong/moi?nguoiThueId=${r.id}`}>Tạo hợp đồng</a>}
+    </> },
   ]
-  const chips = [{ key: 'tat-ca', label: 'Tất cả', match: TIM_CHIP['tat-ca'] }, { key: 'con-no', label: 'Còn nợ', match: TIM_CHIP['con-no'] }, { key: 'sap-het', label: `Sắp hết hạn (≤ ${HAN_SAP} ngày)`, match: TIM_CHIP['sap-het'] }]
-  const loiNguon = [no.loi ? 'công nợ' : null, hopDong.loi ? 'hợp đồng' : null].filter(Boolean)
 
   return (
-    <section style={{ display: 'grid', gap: 16, minWidth: 0 }}>
+    <section className="nt-danh-sach">
       <style>{CSS_NGUOI_THUE}</style>
-      <DauTrang tieuDe="Người thuê" hanhDong={<a className="btn btn-primary" href="/hop-dong/moi">Thêm người thuê</a>} />
-
-      <Feedback error={action.error} success={null} />
-      {loiNguon.length ? <p className="banner banner-info" role="status"><Icon name="info" />Chưa tải được {loiNguon.join(', ')}; các cột đó hiện “—”. Danh sách vẫn đúng. <button type="button" className="nt-phu-nut" onClick={() => setLanTai((n) => n + 1)}>Tải lại</button></p> : null}
-
+      <DauTrang tieuDe="Người thuê" phu={buildingId ? 'Hồ sơ và hợp đồng tại tòa đang xem.' : 'Hồ sơ và hợp đồng trong phạm vi quản lý.'} hanhDong={<a className="btn btn-primary" href="/hop-dong/moi"><Icon name="plus" />Tạo hợp đồng</a>} />
       <div className="v-register">
-        <div className="v-workfilters">{phu}</div><div className="table-toolbar">
-          <label className="input-wrap">
-            <span className="sr-only">Tìm kiếm theo tên hoặc số điện thoại</span>
-            <Icon name="search" />
-            <input className="input" type="search" placeholder="Tìm tên hoặc số điện thoại…" value={query} onChange={(e) => setQuery(e.target.value)} />
-          </label>
+        <div className="nt-nhom" role="group" aria-label="Nhóm hồ sơ">
+          {(['dang-thue', 'ho-so-khac'] as const).map((k) => <button key={k} type="button" className="chip" aria-pressed={k === nhom} disabled={!sanSang} onClick={() => chonNhom(k)}>{NHAN_NHOM[k]}<span className="n">{sanSang ? dsNhom[k].length : '—'}</span></button>)}
         </div>
-        {dangTai ? (
-          <EmptyState kind="loading" title="Đang tìm kiếm hồ sơ người thuê…" />
-        ) : rows.length === 0 ? (
-          <EmptyState
-            kind={query.trim() !== '' ? 'filtered' : 'first'}
-            title={query.trim() !== '' ? 'Không tìm thấy hồ sơ người thuê nào phù hợp từ khoá.' : 'Chưa có hồ sơ người thuê nào trong hệ thống.'}
-            actionLabel={query.trim() === '' ? 'Thêm người thuê' : undefined}
-            onAction={query.trim() === '' ? () => setDangThem(true) : undefined}
-          />
-        ) : (
-          <div onClick={bamHang}>
-            <DataTable key={chipMo?.n ?? 0} rows={dong} columns={cot} getRowId={(r) => r.id} chips={chips} defaultChip={chipMo?.khoa} noun="hồ sơ" pageSize={20} rowProps={(r) => ({ 'data-tenant-row': String(r.id), className: 'nt-hang' })} />
+        {!sanSang ? (loiToa || loiHD || action.error
+          ? <EmptyState kind="error" title={loiToa ? 'Chưa tải được tòa nhà' : loiHD ? 'Chưa tải được hợp đồng' : 'Chưa tải được hồ sơ người thuê'} body="Chưa đủ dữ liệu để phân nhóm người thuê." actionLabel="Tải lại" onAction={() => loiToa ? window.location.reload() : setLanTai((n) => n + 1)} />
+          : <EmptyState kind="loading" title="Đang tải người thuê và hợp đồng…" />) : <>
+          {loiNo && <p className="banner banner-info" role="status"><Icon name="info" />Chưa tải được công nợ. Số dư hiện “—”. <button type="button" className="nt-phu-nut" onClick={() => setLanTai((n) => n + 1)}>Tải lại</button></p>}
+          <div className="table-toolbar nt-toolbar">
+            <label className="input-wrap"><span className="sr-only">Tìm tên hoặc số điện thoại</span><Icon name="search" /><input className="input" type="search" placeholder="Tìm tên hoặc số điện thoại…" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
+            <div className="v-filters" role="group" aria-label="Lọc hồ sơ">{locNhan('tat-ca', 'Tất cả')}{locNhan('con-no', 'Còn nợ', noDung ? nguoiNo.length : undefined)}{dangThue && locNhan('sap-het', 'Sắp hết hạn', sapHet)}</div>
           </div>
-        )}
+          {hienThi.length ? <div className="nt-bang-nguoi-thue" onClick={bamHang}>
+            <DataTable key={`${buildingId}:${nhom}:${locDung}:${query}`} rows={hienThi} columns={cot} getRowId={(r) => r.id} noun="hồ sơ" pageSize={20} rowProps={(r) => ({ 'data-tenant-row': String(r.id), className: 'nt-hang' })} />
+          </div> : tuKhoa && !timDuoc.length ? <EmptyState kind="filtered" title="Không tìm thấy trong nhóm này" body={khopNhomKia ? `Có ${khopNhomKia} hồ sơ trùng từ khóa ở nhóm ${NHAN_NHOM[nhomKia]}.` : 'Thử một phần tên hoặc kiểm tra lại số điện thoại.'} actionLabel={khopNhomKia ? `Xem nhóm ${NHAN_NHOM[nhomKia]}` : 'Xóa tìm kiếm'} onAction={() => khopNhomKia ? chonNhom(nhomKia) : setQuery('')} />
+            : locDung !== 'tat-ca' ? <EmptyState kind="filtered" title={locDung === 'con-no' ? 'Không có hồ sơ còn nợ' : 'Không có hợp đồng sắp hết hạn'} actionLabel="Bỏ bộ lọc" onAction={() => setLoc('tat-ca')} />
+              : <EmptyState kind="first" title={!rows.length ? 'Chưa có hồ sơ người thuê nào trong hệ thống.' : dangThue ? 'Chưa có người đang thuê' : 'Chưa có hồ sơ khác'} body={dangThue ? 'Hồ sơ sẽ hiện ở đây khi có hợp đồng hiệu lực.' : undefined} actionLabel={!rows.length ? 'Thêm hồ sơ' : undefined} onAction={!rows.length ? () => setDangThem(true) : undefined} />}
+        </>}
       </div>
 
       {dangThem ? <NganFormNguoiThue token={token} id={null} onSaved={() => setLanTai((n) => n + 1)} onClose={() => setDangThem(false)} /> : null}

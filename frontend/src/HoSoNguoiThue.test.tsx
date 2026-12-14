@@ -8,7 +8,7 @@ declare global { var IS_REACT_ACT_ENVIRONMENT: boolean | undefined }
 
 let container: HTMLDivElement
 let root: Root | undefined
-beforeEach(() => { globalThis.IS_REACT_ACT_ENVIRONMENT = true; container = document.createElement('div'); document.body.append(container) })
+beforeEach(() => { window.history.replaceState({}, '', '/nguoi-thue'); globalThis.IS_REACT_ACT_ENVIRONMENT = true; container = document.createElement('div'); document.body.append(container) })
 afterEach(async () => { await act(async () => root?.unmount()); root = undefined; container.remove(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
@@ -54,18 +54,53 @@ async function setValue(input: HTMLInputElement, value: string) {
 }
 
 describe('Hồ sơ người thuê', () => {
-  it('dòng đầu trang nói đúng việc kế tiếp từ dữ liệu; chỉ Thêm người thuê là nút chính', async () => {
+  it('mặc định chỉ hiện hợp đồng hiệu lực; hồ sơ chờ ký và đã trả phòng vẫn tra được và ghi thu được', async () => {
+    const cu = { ...lan, id: 4, hoTen: 'Lý Tuấn Vũ' }
+    const moi = { ...ha, id: 5, hoTen: 'Hà Ngọc Ánh' }
+    const base = mayChu([huy, ha, cu, moi])
+    await render(async (input) => {
+      const u = String(input)
+      if (u.startsWith('/api/hop-dong?')) return json([
+        hd(101, 1, '101', huy.hoTen, 200),
+        { ...hd(202, 2, '202', ha.hoTen, 12), trangThai: 'CHO_KY' },
+        { ...hd(404, 4, '105', cu.hoTen, -15), trangThai: 'DA_THANH_LY' },
+      ])
+      if (u.startsWith('/api/bao-cao/cong-no')) return json({ congNo: [noHuy, { ...noHuy, hoaDonId: 12, nguoiThueId: 4, conLai: '450000' }] })
+      return base(input)
+    })
+    await vi.waitFor(() => expect(hang(1)).not.toBeNull())
+    expect([...container.querySelectorAll('tbody tr')].map((r) => r.getAttribute('data-tenant-row'))).toEqual(['1'])
+    await setValue(container.querySelector('input[type="search"]')!, 'Vũ')
+    await act(async () => button('Xem nhóm Hồ sơ khác').click())
+    expect(container.querySelector('input[type="search"]')).toHaveProperty('value', 'Vũ')
+    expect([...container.querySelectorAll('tbody tr')].map((r) => r.getAttribute('data-tenant-row'))).toEqual(['4'])
+    await setValue(container.querySelector('input[type="search"]')!, '')
+    expect(hang(2).textContent).toContain('Chờ ký')
+    expect(hang(4).textContent).toContain('Đã trả phòng')
+    expect(hang(5).textContent).toContain('Chưa có hợp đồng')
+    await act(async () => button('Còn nợ').click())
+    expect([...container.querySelectorAll('tbody tr')].map((r) => r.getAttribute('data-tenant-row'))).toEqual(['4'])
+    expect(hang(4).querySelector('a[href="/thu-tien?nguoiThueId=4"]')?.textContent).toBe('Ghi thu')
+  })
+
+  it('không xếp nhầm hồ sơ sang nhóm khác khi chưa tải được hợp đồng', async () => {
+    const base = mayChu()
+    await render(async (input) => String(input).startsWith('/api/hop-dong?') ? json({}, 500) : base(input))
+    await vi.waitFor(() => expect(container.textContent).toContain('Chưa tải được hợp đồng'))
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(0)
+    expect(button('Hồ sơ khác').disabled).toBe(true)
+  })
+
+  it('chỉ có một nút chính Tạo hợp đồng; bộ lọc hiện số đếm và tổng nợ của nhóm', async () => {
     await render(mayChu())
-    await vi.waitFor(() => expect(container.querySelector('.v-workfilters')?.textContent).toContain('1 người còn nợ 7.580.000 ₫'))
-    const phu = container.querySelector('.v-workfilters')!.textContent!
-    expect(phu).toContain('An Nhiên · 3 người đang thuê')
-    expect(phu).toContain('1 hợp đồng hết hạn trong 30 ngày')
+    await vi.waitFor(() => expect(button('Còn nợ').textContent).toContain('7.580.000 ₫'))
+    expect(button('Đang thuê').querySelector('.n')?.textContent).toBe('3')
+    expect(button('Sắp hết hạn').querySelector('.n')?.textContent).toBe('1')
     expect(container.querySelectorAll('.btn-primary')).toHaveLength(1)
     expect(container.querySelector('.btn-primary')?.getAttribute('href')).toBe('/hop-dong/moi')
-    expect(container.querySelector('.ma-dautrang-act a')?.getAttribute('href')).toBe('/hop-dong/moi')
-    // bấm cụm "còn nợ" đặt chip lọc
-    await act(async () => [...container.querySelectorAll<HTMLButtonElement>('.nt-phu-nut')].find((b) => b.textContent?.includes('còn nợ'))!.click())
-    expect(container.querySelector('.chip[aria-pressed="true"]')?.textContent).toContain('Còn nợ')
+    expect(container.querySelector('.ma-dautrang-act a')?.textContent).toBe('Tạo hợp đồng')
+    await act(async () => button('Còn nợ').click())
+    expect(button('Còn nợ').getAttribute('aria-pressed')).toBe('true')
     expect(container.querySelectorAll('tbody tr')).toHaveLength(1)
   })
 
@@ -76,9 +111,9 @@ describe('Hồ sơ người thuê', () => {
     expect(hang(1).querySelector('td[data-the="hanh-dong"] a')?.getAttribute('href')).toBe('/thu-tien?nguoiThueId=1')
     expect(hang(1).textContent).toContain('0999 100 001')
     expect(hang(2).querySelector('td[data-the="hanh-dong"] a')?.getAttribute('href')).toBe('/hop-dong/202')
-    expect(hang(2).textContent).toContain('còn 12 ngày')
+    expect(hang(2).textContent).toContain('Còn 12 ngày')
     expect(hang(3).querySelector('td[data-the="hanh-dong"] a, td[data-the="hanh-dong"] button')).toBeNull()
-    expect(hang(3).textContent).toContain('Không nợ')
+    expect(hang(3).querySelector('td[data-label="Còn nợ"]')?.textContent).toBe('0 ₫')
     expect(container.querySelectorAll('.btn-primary')).toHaveLength(1)
     expect(container.querySelector('.btn-primary')?.getAttribute('href')).toBe('/hop-dong/moi')
   })
@@ -86,7 +121,7 @@ describe('Hồ sơ người thuê', () => {
   it('Quản lý không gọi /api/bao-cao/cong-no: nợ dựng từ hoá đơn của toà', async () => {
     const m = mayChu()
     await render(m, undefined, 'QUAN_LY')
-    await vi.waitFor(() => expect(container.querySelector('.v-workfilters')?.textContent).toContain('1 người còn nợ 7.580.000 ₫'))
+    await vi.waitFor(() => expect(button('Còn nợ').textContent).toContain('7.580.000 ₫'))
     expect(m.mock.calls.some(([u]) => String(u).startsWith('/api/bao-cao/cong-no'))).toBe(false)
   })
 
@@ -115,15 +150,30 @@ describe('Hồ sơ người thuê', () => {
     await render(fetchMock)
     await vi.waitFor(() => expect(container.textContent).toContain('Chưa có hồ sơ người thuê nào trong hệ thống.'))
     await setValue(container.querySelector('input[type="search"]')!, 'zzz')
-    await vi.waitFor(() => expect(container.textContent).toContain('Không tìm thấy hồ sơ người thuê nào phù hợp từ khoá.'))
+    await vi.waitFor(() => expect(container.textContent).toContain('Không tìm thấy trong nhóm này'))
   })
 
-  it('tìm kiếm gửi từ khoá lên máy chủ', async () => {
-    const fetchMock = vi.fn(async (_i: RequestInfo | URL, _n?: RequestInit) => json([huy]))
+  it('tìm tên không dấu hoặc số điện thoại đã định dạng trong hồ sơ đã được cấp quyền', async () => {
+    const fetchMock = mayChu([ha, huy])
     await render(fetchMock)
     await vi.waitFor(() => expect(container.textContent).toContain('Trần Quang Huy'))
-    await setValue(container.querySelector('input[type="search"]')!, 'Huy')
-    await vi.waitFor(() => expect(fetchMock.mock.calls.some(([u]) => String(u) === '/api/nguoi-thue?q=Huy')).toBe(true))
+    await setValue(container.querySelector('input[type="search"]')!, 'Bui Ngoc Ha')
+    expect(hang(1)).toBeNull()
+    expect(hang(2)).not.toBeNull()
+    await setValue(container.querySelector('input[type="search"]')!, '0999-100 001')
+    expect(hang(1)).not.toBeNull()
+    expect(hang(2)).toBeNull()
+    expect(fetchMock.mock.calls.filter(([u]) => String(u).startsWith('/api/nguoi-thue?'))).toHaveLength(1)
+  })
+
+  it('tìm được số lưu với +84 bằng số đang hiển thị hoặc bằng tiền tố quốc tế đang gõ', async () => {
+    await render(mayChu([{ ...huy, soDienThoai: '+84999100001' }]))
+    await vi.waitFor(() => expect(hang(1).textContent).toContain('0999 100 001'))
+    const input = container.querySelector<HTMLInputElement>('input[type="search"]')!
+    for (const q of ['0999 100 001', '+84 999 100']) {
+      await setValue(input, q)
+      expect(hang(1)).not.toBeNull()
+    }
   })
 
   it('ngăn sửa hồ sơ nạp đúng dữ liệu rồi lưu bằng PUT, báo cho nơi gọi tải lại', async () => {
@@ -184,7 +234,7 @@ describe('Hồ sơ người thuê', () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => init?.method === 'POST' ? json({ ...huy, id: 9 }, 201) : String(input) === '/api/nguoi-thue/9/anh' ? json({ soAnh: 0, ids: [] }) : json([]))
     await render(fetchMock)
     await vi.waitFor(() => expect(container.textContent).toContain('Chưa có hồ sơ người thuê nào'))
-    await act(async () => button('Thêm người thuê').click())
+    await act(async () => button('Thêm hồ sơ').click())
     await vi.waitFor(() => expect(container.querySelector('[role="dialog"]')?.textContent).toContain('Thêm hồ sơ người thuê mới'))
     const inputs = [...container.querySelectorAll<HTMLInputElement>('[role="dialog"] form input')]
     expect(inputs).toHaveLength(5)

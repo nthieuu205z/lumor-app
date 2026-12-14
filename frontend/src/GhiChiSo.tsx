@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import {
   ApiError,
@@ -35,7 +35,12 @@ type Props = {
   kyIdCoDinh?: number
   nutChinhSlot?: HTMLElement | null
   onGhiXong?: (chiSo: ThongTinGhiChiSo, conNhap: boolean, daLuu: boolean) => void
+  denOThieuRef?: Ref<() => void>
 }
+
+type Phong = ThongTinGhiChiSo['phong'][number]
+type DichVu = Phong['dichVu'][number]
+type CongTo = { phong: Phong; dichVu: DichVu; key: string }
 
 type PendingValues = Record<string, string>
 type PendingReplacementFlags = Record<string, boolean>
@@ -79,8 +84,28 @@ const styleThongBao = {
   lineHeight: 1.55,
 }
 
-export default function GhiChiSo({ token, mobile = false, vaiTro, anNutChot = false, kyIdCoDinh, nutChinhSlot, onGhiXong }: Props) {
+export default function GhiChiSo({ token, mobile = false, vaiTro, anNutChot = false, kyIdCoDinh, nutChinhSlot, onGhiXong, denOThieuRef }: Props) {
   const bangQuanLy = anNutChot && vaiTro === 'QUAN_LY'
+  const khoaLuu = useRef(false)
+  const soAnhDangNen = useRef(0)
+  const [loiLuu, setLoiLuu] = useState<Record<string, string>>({})
+  const [loiAnh, setLoiAnh] = useState<Record<string, string>>({})
+  const [tienDoLuu, setTienDoLuu] = useState<{ xong: number; tong: number } | null>(null)
+  const [phongMobileId, setPhongMobileId] = useState<number | null>(null)
+  const dauPhongMobile = useRef<HTMLHeadingElement>(null)
+  const canCuonPhong = useRef(false)
+  const [chiTiet, setChiTiet] = useState<CongTo | null>(null)
+  const hopChiTiet = useRef<HTMLDialogElement>(null)
+  const nutMoChiTiet = useRef<HTMLButtonElement | null>(null)
+  useEffect(() => {
+    const dialog = hopChiTiet.current
+    if (!chiTiet || !dialog) return
+    if (typeof dialog.showModal === 'function') dialog.showModal()
+    else dialog.setAttribute('open', '')
+    dialog.querySelector('button')?.focus()
+    const nut = nutMoChiTiet.current
+    return () => { if (nut?.isConnected) nut.focus() }
+  }, [chiTiet])
   const [daGhiMoi, setDaGhiMoi] = useState(false)
   const [luuLoat, setLuuLoat] = useState(false)
   const [chiXemThieu, setChiXemThieu] = useState(false)
@@ -118,7 +143,9 @@ export default function GhiChiSo({ token, mobile = false, vaiTro, anNutChot = fa
   // Mobile chỉ render ô của công tơ đang chọn: focus phải chờ ô đó được mount.
   useEffect(() => {
     if (!yeuCauFocus) return
-    inputRefs.current[yeuCauFocus]?.focus()
+    const input = inputRefs.current[yeuCauFocus]
+    input?.scrollIntoView?.({ block: 'center' })
+    input?.focus({ preventScroll: true })
     setYeuCauFocus(null)
   }, [yeuCauFocus, chon])
 
@@ -223,15 +250,16 @@ export default function GhiChiSo({ token, mobile = false, vaiTro, anNutChot = fa
     }
   }, [token, toaNhaId, kyId])
 
-  const conNhap = duLieu?.phong.some(ph => ph.dichVu.some(d => {
-    const k = khoa(ph.id, d.id)
+  function coNhapMoi(phongId: number, d: DichVu) {
+    const k = khoa(phongId, d.id)
     const raw = pendingValues[k]?.trim() ?? ''
     const thay = pendingReplacementFlags[k] ?? d.coThayCongTo
     const soThay = pendingReplacementReadings[k]
     return khacChiSo(raw, d.chiSoCuoi)
       || !!pendingPhotos[k] || thay !== d.coThayCongTo
       || (thay && !!soThay && (khacChiSo(soThay.chiSoCuoiCongToCu, d.chiSoCuoiCongToCu) || khacChiSo(soThay.chiSoDauCongToMoi, d.chiSoDauCongToMoi)))
-  })) ?? false
+  }
+  const conNhap = duLieu?.phong.some(ph => ph.dichVu.some(d => coNhapMoi(ph.id, d))) ?? false
   useEffect(() => {
     if (duLieu) onGhiXong?.(duLieu, conNhap || dangNenAnh > 0 || dangLuu !== null || luuLoat, daGhiMoi && dangLuu === null && !luuLoat)
   }, [daGhiMoi, duLieu, dangLuu, luuLoat, onGhiXong, conNhap, dangNenAnh])
@@ -286,15 +314,25 @@ export default function GhiChiSo({ token, mobile = false, vaiTro, anNutChot = fa
         ? await managementRequest<ThongTinKetQuaGhiChiSo>(token, `/api/toa-nha/${toaNhaId}/ky-thanh-toan/${kyId}/chi-so`, 'PUT', { ...payload, tep: undefined, lyDo: lyDoSua.trim() })
         : await ghiChiSoDichVu(token, toaNhaId, kyId, payload)
 
+      if (bangQuanLy && (ketQua.phongId !== phongId || ketQua.dichVuId !== dichVuId || ketQua.chiSoCuoi == null || ketQua.chiSoCuoi === '')) {
+        throw new Error('Máy chủ chưa xác nhận chỉ số của công tơ này.')
+      }
       setDuLieu((current) => capNhatDuLieu(current, phongId, dichVuId, ketQua))
       setPendingValues((current) => current[key]?.trim() === giaTri ? { ...current, [key]: ketQua.chiSoCuoi } : current)
       setPendingPhotos((current) => current[key] === tep ? boAnhDaChon(current, key) : current)
+      if (bangQuanLy) {
+        setLoiLuu(current => ({ ...current, [key]: '' }))
+        setPendingReplacementFlags(current => ({ ...current, [key]: ketQua.coThayCongTo }))
+        setPendingReplacementReadings(current => ({ ...current, [key]: { chiSoCuoiCongToCu: ketQua.chiSoCuoiCongToCu ?? '', chiSoDauCongToMoi: ketQua.chiSoDauCongToMoi ?? '' } }))
+      }
       setDaGhiMoi(true)
       setDangSua((current) => current.filter((k) => k !== key))
       if (chuyenFocus) requestAnimationFrame(() => focusTiepTheo(phongId, dichVuId))
       return true
     } catch (reason: unknown) {
-      setLoi(chuanHoaLoi(reason, 'Không thể lưu chỉ số.'))
+      const message = chuanHoaLoi(reason, 'Không thể lưu chỉ số.')
+      if (bangQuanLy) setLoiLuu(current => ({ ...current, [key]: message }))
+      else setLoi(message)
       return false
     } finally {
       setDangLuu(null)
@@ -302,14 +340,19 @@ export default function GhiChiSo({ token, mobile = false, vaiTro, anNutChot = fa
   }
 
   async function chonAnhCongTo(key: string, tep: File | null) {
-    if (!tep) return
+    if (!tep || (bangQuanLy && (khoaLuu.current || soAnhDangNen.current > 0 || chiSoBiKhoa))) return
+    soAnhDangNen.current++
     setDangNenAnh(n => n + 1)
     try {
       const tepDaNen = await nenAnhCongTo(tep)
       setPendingPhotos((current) => ({ ...current, [key]: tepDaNen }))
+      if (bangQuanLy) setLoiAnh(current => ({ ...current, [key]: '' }))
     } catch (reason: unknown) {
-      setLoi(chuanHoaLoi(reason, 'Không thể chuẩn bị ảnh công tơ.'))
+      const message = chuanHoaLoi(reason, 'Không thể chuẩn bị ảnh công tơ.')
+      if (bangQuanLy) setLoiAnh(current => ({ ...current, [key]: message }))
+      else setLoi(message)
     } finally {
+      soAnhDangNen.current--
       setDangNenAnh(n => n - 1)
     }
   }
@@ -364,6 +407,37 @@ export default function GhiChiSo({ token, mobile = false, vaiTro, anNutChot = fa
 
   const kyDaChot = kyDangChon?.trangThai === 'DA_CHOT'
   const chiSoBiKhoa = kyDaChot && vaiTro !== 'CHU'
+  const viTri = new Map(thuTuPhong.map((id, i) => [id, i]))
+  const hang = [...phongs].sort((x, y) => (viTri.get(x.id) ?? 1e9) - (viTri.get(y.id) ?? 1e9))
+  const conThieu = (ph: Phong) => ph.dichVu.some(d => !d.chiSoCuoi)
+  const hangThieu = hang.filter(conThieu)
+  const hangHien = chiXemThieu ? hangThieu : hang
+  const danhSachMobile = hang.filter(ph => !chiXemThieu || conThieu(ph) || ph.id === phongMobileId)
+  const phongMobile = danhSachMobile.find(ph => ph.id === phongMobileId) ?? danhSachMobile[0]
+
+  function chuyenPhong(id: number) {
+    canCuonPhong.current = true
+    setPhongMobileId(id)
+  }
+  useEffect(() => {
+    if (!canCuonPhong.current) return
+    canCuonPhong.current = false
+    dauPhongMobile.current?.scrollIntoView?.({ block: 'nearest' })
+    dauPhongMobile.current?.focus({ preventScroll: true })
+  }, [phongMobile?.id])
+
+  function denOThieu() {
+    if (chiSoBiKhoa || (bangQuanLy && khoaLuu.current)) return
+    const ds = (bangQuanLy ? hangHien : hang).flatMap(ph => ph.dichVu.filter(d => !d.chiSoCuoi)
+      .map(d => ({ phong: ph, dichVu: d, key: khoa(ph.id, d.id) })))
+    const c = ds.find(c => !pendingValues[c.key]?.trim()) ?? ds[0]
+    if (!c) return
+    if (bangQuanLy && mobile) setPhongMobileId(c.phong.id)
+    if (!bangQuanLy && mobile) focusKhoa(c.phong.id, c.dichVu.id)
+    else setYeuCauFocus(c.key)
+  }
+  useImperativeHandle(denOThieuRef, () => denOThieu)
+
   const nhanToaNha = toaNhaDangChon?.ten ?? 'Chưa chọn toà'
   const nhanKy = kyDangChon ? `Tháng ${kyDangChon.thang}/${kyDangChon.nam}` : 'Chưa chọn tháng'
   const tienDo = `${duLieu?.daGhi ?? 0} / ${duLieu?.tongPhong ?? 0}`
@@ -734,26 +808,47 @@ export default function GhiChiSo({ token, mobile = false, vaiTro, anNutChot = fa
     )
   }
 
-  const viTri = new Map(thuTuPhong.map((id, i) => [id, i]))
-  const hang = [...phongs].sort((x, y) => (viTri.get(x.id) ?? 1e9) - (viTri.get(y.id) ?? 1e9))
-  const cotDichVu = Array.from(new Map(hang.flatMap((phong) => phong.dichVu.map((dichVu) => [dichVu.tenDichVu, dichVu.donVi] as const))))
+  const cotDichVu = Array.from(new Map(hang.flatMap(ph => ph.dichVu.map(d => [bangQuanLy ? d.id : d.tenDichVu, d] as const))))
+  const maCot = (d: DichVu) => bangQuanLy ? d.id : d.tenDichVu
+  const soNhan = new Map<string, number>()
+  for (const [, d] of cotDichVu) soNhan.set(d.tenDichVu, (soNhan.get(d.tenDichVu) ?? 0) + 1)
+  const tenCongTo = (d: DichVu) => bangQuanLy && (soNhan.get(d.tenDichVu) ?? 0) > 1 ? `${d.tenDichVu} #${d.id}` : d.tenDichVu
   const dangMoSua = (key: string) => dangSua.includes(key)
   const daLuu = congTos.filter((c) => c.dichVu.chiSoCuoi).length
   const coThayDoi = (dichVu: { chiSoCuoi?: string | null }, giaTri: string) => !dichVu.chiSoCuoi || Number(giaTri) !== Number(dichVu.chiSoCuoi)
-  const sanSang = congTos.filter((c) => {
+  const ungVien = mobile && bangQuanLy ? congTos.filter(c => c.phong.id === phongMobile?.id) : congTos
+  const sanSang = ungVien.filter(c => {
     const t = tinhCongTo(c.phong.id, c.dichVu)
-    return !t.luuBiChan && (coThayDoi(c.dichVu, t.giaTri) || (!kyDaChot && !!pendingPhotos[t.key]))
+    return !t.luuBiChan && (bangQuanLy ? coNhapMoi(c.phong.id, c.dichVu) : coThayDoi(c.dichVu, t.giaTri) || (!kyDaChot && !!pendingPhotos[t.key]))
   })
+  const dangXuLy = luuLoat || dangLuu !== null || dangNenAnh > 0
+  const coTheXongPhong = (phong: Phong, keys: Set<string>) => phong.dichVu.every(d => keys.has(khoa(phong.id, d.id))
+    || (!!d.chiSoCuoi && !coNhapMoi(phong.id, d)))
 
-  // Lưu lần lượt từng ô đã nhập qua cùng luuChiSo (cùng API, cùng validate); dừng ở lỗi đầu tiên.
-  async function luuTatCa() {
-    if (luuLoat || dangLuu !== null || dangNenAnh > 0) return
+  // Dừng ở lỗi đầu tiên; chỉ bỏ nháp của công tơ có phản hồi xác nhận.
+  async function luuTatCa(ds = sanSang, xacNhan = false) {
+    if (!ds.length || luuLoat || dangLuu !== null || soAnhDangNen.current > 0 || khoaLuu.current || chiSoBiKhoa) return
+    khoaLuu.current = true
     setLuuLoat(true)
+    if (bangQuanLy) setTienDoLuu({ xong: 0, tong: ds.length })
+    const daXong = new Set<string>()
     try {
-      for (const c of sanSang) {
-        if (!(await luuChiSo(c.phong.id, c.dichVu.id, false, false))) break
+      if (bangQuanLy && mobile && phongMobile) setPhongMobileId(phongMobile.id)
+      for (const c of ds) {
+        if (!(await luuChiSo(c.phong.id, c.dichVu.id, xacNhan, false))) break
+        daXong.add(c.key)
+        if (bangQuanLy) setTienDoLuu({ xong: daXong.size, tong: ds.length })
       }
-    } finally { setLuuLoat(false) }
+      if (xacNhan && daXong.size) setChiTiet(null)
+      if (bangQuanLy && mobile && phongMobile && daXong.size === ds.length && coTheXongPhong(phongMobile, daXong)) {
+        const i = hang.findIndex(ph => ph.id === phongMobile.id)
+        const tiep = [...hang.slice(i + 1), ...hang.slice(0, i)].find(conThieu)
+        if (tiep) chuyenPhong(tiep.id)
+      }
+    } finally {
+      khoaLuu.current = false
+      setLuuLoat(false)
+    }
   }
 
   function tinhCongTo(phongId: number, dichVu: ThongTinGhiChiSo['phong'][number]['dichVu'][number]) {
@@ -773,33 +868,36 @@ export default function GhiChiSo({ token, mobile = false, vaiTro, anNutChot = fa
     )
     const canhBaoTieuThu = thongBaoChiSo ? null : taoCanhBaoTieuThu(mucTieuThu, dichVu)
     const thieuThayCongTo = coThayCongTo && (!chiSoThayCongTo.chiSoCuoiCongToCu || !chiSoThayCongTo.chiSoDauCongToMoi)
-    const luuBiChan = chiSoBiKhoa || (kyDaChot && !lyDoSua.trim()) || dangLuu !== null || !giaTri || thieuThayCongTo || Boolean(thongBaoChiSo) || Boolean(canhBaoTieuThu)
+    const loiNhap = thongBaoChiSo || (bangQuanLy && thieuThayCongTo ? 'Cần đủ hai chỉ số của công tơ cũ và mới.' : '')
+    const luuBiChan = chiSoBiKhoa || (kyDaChot && !lyDoSua.trim()) || dangLuu !== null || !giaTri || thieuThayCongTo || !!loiNhap || !!canhBaoTieuThu
     const lyDoChanLuu = chiSoBiKhoa
       ? 'Tháng này đã chốt, không thể sửa chỉ số.'
       : kyDaChot && !lyDoSua.trim()
         ? 'Nhập lý do sửa tháng đã chốt trước khi lưu.'
         : thongBaoChiSo || (giaTri && thieuThayCongTo ? 'Cần đủ hai chỉ số của công tơ cũ và mới.' : canhBaoTieuThu ? 'Cần xem lại và xác nhận cảnh báo trước khi lưu.' : undefined)
-    return { key, giaTri, coThayCongTo, chiSoThayCongTo, thongBaoChiSo, mucTieuThu, canhBaoTieuThu, luuBiChan, lyDoChanLuu }
+    return { key, giaTri, coThayCongTo, chiSoThayCongTo, thongBaoChiSo, loiNhap, mucTieuThu, canhBaoTieuThu, luuBiChan, lyDoChanLuu }
   }
 
   // Ô ngay dưới, cùng cột (cùng dịch vụ), theo thứ tự hàng trên màn hình.
   function oXuongDuoi(phongId: number, dichVuId: number) {
-    const i = hang.findIndex((ph) => ph.id === phongId)
-    const tiep = hang.slice(i + 1).find((ph) => ph.dichVu.some((d) => d.id === dichVuId))
+    const ds = bangQuanLy ? hangHien : hang
+    const i = ds.findIndex((ph) => ph.id === phongId)
+    const tiep = ds.slice(i + 1).find((ph) => ph.dichVu.some((d) => d.id === dichVuId))
     return tiep ? khoa(tiep.id, dichVuId) : null
   }
 
   function renderPhu(phong: ThongTinGhiChiSo['phong'][number], dichVu: ThongTinGhiChiSo['phong'][number]['dichVu'][number]) {
-    const { key, coThayCongTo, chiSoThayCongTo, canhBaoTieuThu, luuBiChan, lyDoChanLuu, thongBaoChiSo } = tinhCongTo(phong.id, dichVu)
+    const { key, giaTri, coThayCongTo, chiSoThayCongTo, canhBaoTieuThu, luuBiChan, lyDoChanLuu, thongBaoChiSo, loiNhap } = tinhCongTo(phong.id, dichVu)
+    const chiDoc = chiSoBiKhoa || (bangQuanLy && dangXuLy)
     const anhDaChon = pendingPhotos[key]
     return (
       <div className="ghi-cong-to" key={key}>
-        <div className="ghi-ten">
+        {!bangQuanLy && <div className="ghi-ten">
           <strong>{dichVu.tenDichVu} · phòng {phong.soPhong}</strong>
           <span className="t-meta">Tầng {phong.tang} · tháng trước {gonSo(dichVu.chiSoDau)} {dichVu.donVi}</span>
-        </div>
-        <div className="ghi-hanh-dong">
-          {!bangQuanLy ? <label className="btn btn-secondary ghi-anh">
+        </div>}
+        {!bangQuanLy && <div className="ghi-hanh-dong">
+          <label className="btn btn-secondary ghi-anh">
             <Icon name="camera" />
             Chụp ảnh
             <input
@@ -810,7 +908,7 @@ export default function GhiChiSo({ token, mobile = false, vaiTro, anNutChot = fa
               disabled={kyDaChot}
               onChange={(event) => { void chonAnhCongTo(key, event.target.files?.[0] ?? null) }}
             />
-          </label> : null}
+          </label>
           <Button
             variant="secondary"
             data-save-key={key}
@@ -820,14 +918,14 @@ export default function GhiChiSo({ token, mobile = false, vaiTro, anNutChot = fa
           >
             {dangLuu === key ? 'Đang lưu…' : 'Lưu'}
           </Button>
-        </div>
+        </div>}
         <div className="ghi-them">
           <label className="ghi-thay">
             <input
               name={`coThayCongTo-${phong.id}-${dichVu.id}`}
               type="checkbox"
               checked={coThayCongTo}
-              disabled={chiSoBiKhoa}
+              disabled={chiDoc}
               onChange={(event) => {
                 const checked = event.target.checked
                 setPendingReplacementFlags((current) => ({ ...current, [key]: checked }))
@@ -836,8 +934,9 @@ export default function GhiChiSo({ token, mobile = false, vaiTro, anNutChot = fa
             <span>Công tơ đã thay</span>
           </label>
           {anhDaChon ? <span>Đã chọn ảnh: {anhDaChon.name}</span> : null}
-          {thongBaoChiSo ? <span role="alert" style={{ color: 'var(--ma-urgent)' }}>{thongBaoChiSo}</span> : null}
-          {luuBiChan && lyDoChanLuu && !thongBaoChiSo ? <span id={`ly-do-luu-${key}`}>{lyDoChanLuu}</span> : null}
+          {(bangQuanLy ? loiNhap : thongBaoChiSo) ? <span role="alert" className="ghi-m-loi">{bangQuanLy ? loiNhap : thongBaoChiSo}</span> : null}
+          {!bangQuanLy && luuBiChan && lyDoChanLuu && !thongBaoChiSo ? <span id={`ly-do-luu-${key}`}>{lyDoChanLuu}</span> : null}
+          {bangQuanLy && loiLuu[key] && <p className="ghi-m-loi" role="alert">{loiLuu[key]}</p>}
         </div>
         {coThayCongTo ? (
           <div className="ghi-thay-so">
@@ -849,7 +948,7 @@ export default function GhiChiSo({ token, mobile = false, vaiTro, anNutChot = fa
                 inputMode="decimal"
                 step="0.01"
                 value={chiSoThayCongTo.chiSoCuoiCongToCu}
-                disabled={chiSoBiKhoa}
+                disabled={chiDoc}
                 style={styleSoDo}
                 onChange={(event) => {
                   const value = event.target.value
@@ -865,7 +964,7 @@ export default function GhiChiSo({ token, mobile = false, vaiTro, anNutChot = fa
                 inputMode="decimal"
                 step="0.01"
                 value={chiSoThayCongTo.chiSoDauCongToMoi}
-                disabled={chiSoBiKhoa}
+                disabled={chiDoc}
                 style={styleSoDo}
                 onChange={(event) => {
                   const value = event.target.value
@@ -883,10 +982,10 @@ export default function GhiChiSo({ token, mobile = false, vaiTro, anNutChot = fa
               <Button
                 variant="secondary"
                 data-confirm-warning-key={key}
-                blocked={dangLuu === key || chiSoBiKhoa}
+                blocked={bangQuanLy ? chiDoc || !giaTri || !!loiNhap : dangLuu === key || chiSoBiKhoa}
                 blockedReason={chiSoBiKhoa ? 'Tháng này đã chốt, không thể xác nhận lại chỉ số.' : undefined}
                 style={{ justifySelf: 'start' }}
-                onClick={() => void luuChiSo(phong.id, dichVu.id, true)}
+                onClick={() => bangQuanLy ? void luuTatCa([{ phong, dichVu, key }], true) : void luuChiSo(phong.id, dichVu.id, true)}
               >
                 {dangLuu === key ? 'Đang lưu…' : 'Xác nhận và lưu'}
               </Button>
@@ -897,35 +996,42 @@ export default function GhiChiSo({ token, mobile = false, vaiTro, anNutChot = fa
     )
   }
 
+  const duDeSangPhong = bangQuanLy && mobile && phongMobile && sanSang.length > 0 && coTheXongPhong(phongMobile, new Set(sanSang.map(c => c.key)))
   const nutLuu = (
-    <Button variant="primary" data-save-all blocked={sanSang.length === 0 || dangLuu !== null || luuLoat || dangNenAnh > 0} blockedReason={sanSang.length === 0 ? 'Chưa có chỉ số mới nào để lưu.' : undefined} onClick={() => void luuTatCa()}>
-      {dangLuu !== null || luuLoat ? 'Đang lưu…' : sanSang.length ? `Lưu ${sanSang.length} chỉ số` : 'Lưu chỉ số'}
+    <Button variant="primary" data-save-all blocked={!sanSang.length || dangXuLy} aria-describedby={bangQuanLy ? 'ghi-tien-do-luu' : undefined}
+      blockedReason={!bangQuanLy && !sanSang.length ? 'Chưa có chỉ số mới nào để lưu.' : undefined} onClick={() => void luuTatCa()}>
+      {dangNenAnh > 0 && bangQuanLy ? 'Đang chuẩn bị ảnh…' : luuLoat && tienDoLuu ? `Đang lưu ${tienDoLuu.xong}/${tienDoLuu.tong}…`
+        : dangLuu !== null || luuLoat ? 'Đang lưu…' : duDeSangPhong && hangThieu.some(ph => ph.id !== phongMobile.id) ? 'Lưu & sang phòng sau'
+          : sanSang.length ? `Lưu ${sanSang.length} chỉ số` : 'Lưu chỉ số'}
     </Button>
   )
 
   function oNhap(phong: ThongTinGhiChiSo['phong'][number], dichVu: ThongTinGhiChiSo['phong'][number]['dichVu'][number], t: ReturnType<typeof tinhCongTo>) {
     const { key, giaTri, thongBaoChiSo } = t
     const thieu = !dichVu.chiSoCuoi && !giaTri
+    const loiCongTo = bangQuanLy && (t.loiNhap || loiLuu[key] || loiAnh[key] || t.canhBaoTieuThu)
     return (
       <input
         ref={(element) => { inputRefs.current[key] = element }}
         id={`cong-to-${phong.id}-${dichVu.id}`}
-        className={`ghi-o-so${thieu ? ' thieu' : ''}`}
+        className={`ghi-o-so${thieu ? ' thieu' : ''}${bangQuanLy && coNhapMoi(phong.id, dichVu) ? ' ghi-nhap' : ''}`}
         name={`chiSoCuoi-${phong.id}-${dichVu.id}`}
         type="number"
-        inputMode="numeric"
+        inputMode={bangQuanLy && mobile ? 'decimal' : 'numeric'}
         step="0.01"
         placeholder="chưa ghi"
         value={giaTri}
         disabled={chiSoBiKhoa}
-        aria-label={`Chỉ số mới ${dichVu.tenDichVu.toLocaleLowerCase('vi-VN')} phòng ${phong.soPhong}`}
-        aria-invalid={Boolean(thongBaoChiSo) || thieu || undefined}
+        readOnly={bangQuanLy && luuLoat}
+        aria-label={`Chỉ số mới ${tenCongTo(dichVu).toLocaleLowerCase('vi-VN')} phòng ${phong.soPhong}`}
+        aria-invalid={!!loiCongTo || Boolean(thongBaoChiSo) || thieu || undefined}
+        aria-describedby={loiCongTo ? `ghi-loi-${key}` : undefined}
         onChange={(event) => {
           const value = event.target.value
           setPendingValues((current) => ({ ...current, [key]: value }))
         }}
         onKeyDown={(event) => {
-          if (event.key !== 'Enter') return
+          if (event.key !== 'Enter' || (bangQuanLy && mobile)) return
           event.preventDefault()
           const xuong = oXuongDuoi(phong.id, dichVu.id)
           if (xuong) inputRefs.current[xuong]?.focus()
@@ -935,15 +1041,44 @@ export default function GhiChiSo({ token, mobile = false, vaiTro, anNutChot = fa
     )
   }
 
-  const tongTheoDichVu = cotDichVu.map(([ten]) => hang.reduce((tong, phong) => {
-    const dv = phong.dichVu.find((d) => d.tenDichVu === ten)
+  const tongTheoDichVu = cotDichVu.map(([id]) => hang.reduce((tong, phong) => {
+    const dv = phong.dichVu.find((d) => maCot(d) === id)
     const muc = dv ? Number(tinhCongTo(phong.id, dv).mucTieuThu || dv.mucTieuThu || 0) : 0
     return tong + (Number.isFinite(muc) ? muc : 0)
   }, 0))
   const soPhongDaGhi = hang.filter((ph) => ph.dichVu.every((d) => d.chiSoCuoi)).length
 
+  const chuaLuu = (ds: CongTo[]) => ds.filter(c => coNhapMoi(c.phong.id, c.dichVu)).length
+  const viTriMobile = danhSachMobile.findIndex(ph => ph.id === phongMobile?.id)
+  const nhanCongTo = (ph: Phong, d: DichVu) => `công tơ ${tenCongTo(d).toLocaleLowerCase('vi-VN')}, phòng ${ph.soPhong}`
+  const loiCongTo = (t: ReturnType<typeof tinhCongTo>) => {
+    const message = [t.loiNhap, loiLuu[t.key], loiAnh[t.key], t.canhBaoTieuThu && 'Tiêu thụ bất thường. Mở chi tiết để xác nhận.'].filter(Boolean).join(' ')
+    return message && <p className="ghi-m-loi" id={`ghi-loi-${t.key}`} role="alert">{message}</p>
+  }
+  const nutChiTiet = (phong: Phong, dichVu: DichVu) => (!chiSoBiKhoa || dichVu.coThayCongTo) && <Button variant="text" size="sm"
+    className="ghi-ct-nut" aria-label={`Chi tiết ${nhanCongTo(phong, dichVu)}`} aria-haspopup="dialog" blocked={dangXuLy}
+    onClick={e => { nutMoChiTiet.current = e.currentTarget; setChiTiet({ phong, dichVu, key: khoa(phong.id, dichVu.id) }) }}>Chi tiết</Button>
+  const anhTaiCho = (ph: Phong, d: DichVu, key: string) => <AnhCongToTaiCho token={token} nhan={nhanCongTo(ph, d)}
+    tep={pendingPhotos[key]} anhId={d.anhCongToId} chiDoc={chiSoBiKhoa} tamChan={dangXuLy} chon={tep => void chonAnhCongTo(key, tep)} />
+  const trangThaiPhong = (ph: Phong) => {
+    const thieu = ph.dichVu.filter(d => !d.chiSoCuoi && !pendingValues[khoa(ph.id, d.id)]?.trim()).length
+    return thieu ? <StatusTag tone="urgent">Thiếu {thieu} công tơ</StatusTag>
+      : ph.dichVu.some(d => coNhapMoi(ph.id, d)) ? <StatusTag tone="waiting">Chưa lưu</StatusTag> : <StatusTag tone="done">Đã ghi</StatusTag>
+  }
+  const chonLoc = (thieu: boolean) => {
+    setChiXemThieu(thieu)
+    if (thieu && phongMobile && !conThieu(phongMobile)) setPhongMobileId(null)
+  }
+  const chiTietMoi = chiTiet && timDichVu(duLieu, chiTiet.phong.id, chiTiet.dichVu.id)
+  const thongKeLuu = !tienDoLuu || tienDoLuu.xong === tienDoLuu.tong ? null
+    : `${luuLoat ? 'Đang lưu' : 'Đã lưu'} ${tienDoLuu.xong}/${tienDoLuu.tong} chỉ số trong lượt này. `
+  const demNhap = (ds: CongTo[]) => {
+    const n = chuaLuu(ds)
+    return n > 0 ? `${n} chỉ số chưa lưu` : 'Chưa có thay đổi để lưu'
+  }
+
   return (
-    <section className={`ghi-cs${bangQuanLy ? ' ghi-ql' : ''}`} aria-labelledby="meter-title" data-testid="meter-screen" data-layout-variant={mobile ? 'mobile' : 'desktop'}>
+    <section className={`ghi-cs${bangQuanLy ? ` ghi-ql${mobile ? ' ghi-ql-mobile' : ''}` : ''}`} aria-labelledby="meter-title" data-testid="meter-screen" data-layout-variant={mobile ? 'mobile' : 'desktop'}>
       {!anNutChot ? (
         <header className="ghi-cs-dau">
           <p className="t-meta" style={{ margin: 0 }}>{nhanToaNha} · {nhanKy}</p>
@@ -971,73 +1106,102 @@ export default function GhiChiSo({ token, mobile = false, vaiTro, anNutChot = fa
         <section className="ghi-nhom" aria-labelledby="meter-title">
           <div className="spread ghi-nhom-dau">
             <div>
-              <h2 id="meter-title" className="h2" style={{ margin: 0, display: bangQuanLy ? 'block' : 'inline' }}>Ghi chỉ số{kyDangChon ? ` tháng ${kyDangChon.thang}` : ''}</h2>{' '}
-              <span className="t-meta">{bangQuanLy ? `Đã lưu ${daLuu}/${congTos.length} chỉ số` : `đã ghi ${daLuu}/${congTos.length} công tơ · theo bảng chỉ số · phòng thiếu xếp lên đầu`}</span>
+              <h2 id="meter-title" className={bangQuanLy && mobile ? 'sr-only' : 'h2'} style={{ margin: 0, display: bangQuanLy ? 'block' : 'inline' }}>Ghi chỉ số{kyDangChon ? ` tháng ${kyDangChon.thang}` : ''}</h2>{' '}
+              <span className="t-meta">{bangQuanLy ? <><b>Đã lưu {daLuu}/{congTos.length} chỉ số</b> · {hangThieu.length ? `Còn ${hangThieu.length} phòng` : 'Đã đủ'}</> : `đã ghi ${daLuu}/${congTos.length} công tơ · theo bảng chỉ số · phòng thiếu xếp lên đầu`}</span>
+              {bangQuanLy && <progress className="ghi-tien-do" aria-label="Tiến độ ghi chỉ số" value={daLuu} max={congTos.length || 1} />}
+              {bangQuanLy && !mobile && !chiSoBiKhoa && <p className="t-meta" role="status" id="ghi-tien-do-luu">{thongKeLuu}{demNhap(congTos)}</p>}
             </div>
-            {anNutChot ? (nutChinhSlot ? createPortal(nutLuu, nutChinhSlot) : null) : nutLuu}
-            {bangQuanLy && <div className="ghi-bo-loc" role="group" aria-label="Lọc phòng">
-              <Button variant="secondary" size="sm" aria-pressed={!chiXemThieu} onClick={() => setChiXemThieu(false)}>Tất cả · {hang.length}</Button>
-              <Button variant="secondary" size="sm" aria-pressed={chiXemThieu} onClick={() => setChiXemThieu(true)}>Còn thiếu · {hang.length - soPhongDaGhi}</Button>
-            </div>}
+            {bangQuanLy ? <div className="ghi-cong-cu">
+              <div className="ghi-bo-loc" role="group" aria-label="Lọc phòng">
+                <Button variant="secondary" size="sm" blocked={dangXuLy} aria-pressed={!chiXemThieu} onClick={() => chonLoc(false)}>Tất cả · {hang.length}</Button>
+                <Button variant="secondary" size="sm" blocked={dangXuLy} aria-pressed={chiXemThieu} onClick={() => chonLoc(true)}>Còn thiếu · {hangThieu.length}</Button>
+              </div>
+              {!chiSoBiKhoa && <Button variant="secondary" size="sm" blocked={dangXuLy || !hangThieu.length} onClick={denOThieu}>Đến ô thiếu</Button>}
+              {!mobile && !chiSoBiKhoa && nutLuu}
+            </div> : anNutChot ? (nutChinhSlot ? createPortal(nutLuu, nutChinhSlot) : null) : nutLuu}
           </div>
+          {bangQuanLy && chiSoBiKhoa && <p className="ghi-ky-khoa t-sm"><Icon name="lock" size="sm" /> Tháng này đã chốt, không thể sửa chỉ số.</p>}
+          {bangQuanLy && mobile ? <>
+            {phongMobile ? <>
+              <section className="ghi-phong-mobile" aria-labelledby="ghi-phong-mobile-title" key={phongMobile.id}>
+                <div className="spread">
+                  <div><h3 className="h3" id="ghi-phong-mobile-title" ref={dauPhongMobile} tabIndex={-1}>Phòng {phongMobile.soPhong}</h3><span className="t-meta">Tầng {phongMobile.tang}</span></div>
+                  {trangThaiPhong(phongMobile)}
+                </div>
+                {phongMobile.dichVu.map(d => {
+                  const t = tinhCongTo(phongMobile.id, d)
+                  return <div className="ghi-the-cong-to" key={d.id}>
+                    <div className="spread"><strong>{tenCongTo(d)} <small>{d.donVi}</small></strong>{nutChiTiet(phongMobile, d)}</div>
+                    <div className="spread t-sm"><span>Số cũ <b>{gonSo(d.chiSoDau)}</b></span><span data-dung={t.key}>Tiêu thụ <b>{!t.loiNhap && t.mucTieuThu ? gonSo(t.mucTieuThu) : '—'}</b></span></div>
+                    <label className="t-meta" htmlFor={`cong-to-${t.key}`}>Số mới</label>
+                    <div className="ghi-o-va-anh">{oNhap(phongMobile, d, t)}{anhTaiCho(phongMobile, d, t.key)}</div>
+                    {loiCongTo(t)}
+                  </div>
+                })}
+              </section>
+              <nav className="ghi-dieu-huong" aria-label="Chuyển phòng ghi chỉ số">
+                <Button variant="secondary" size="sm" blocked={dangXuLy || viTriMobile <= 0} onClick={() => chuyenPhong(danhSachMobile[viTriMobile - 1].id)}>Trước</Button>
+                <span role="status" className="t-meta">{viTriMobile + 1}/{danhSachMobile.length} phòng</span>
+                <Button variant="secondary" size="sm" blocked={dangXuLy || viTriMobile >= danhSachMobile.length - 1} onClick={() => chuyenPhong(danhSachMobile[viTriMobile + 1].id)}>Sau</Button>
+              </nav>
+            </> : <p className="ghi-ky-khoa t-sm">Không còn phòng thiếu chỉ số.</p>}
+          </> : <>
           <div className="table-wrap">
             <table className="table ghi-bang" role="table">
               <thead>
                 {bangQuanLy && <tr className="ghi-nhom-cot">
                   <th scope="col" rowSpan={2}>Phòng</th>
-                  {cotDichVu.map(([ten, donVi]) => <th scope="colgroup" key={ten} colSpan={3}>{ten} <span>· {donVi}</span></th>)}
+                  {cotDichVu.map(([id, d]) => <th scope="colgroup" key={id} colSpan={3}>{tenCongTo(d)} <span>· {d.donVi}</span></th>)}
                   <th scope="col" rowSpan={2}>Trạng thái</th>
                 </tr>}
                 <tr>
                   {!bangQuanLy && <th scope="col">Phòng</th>}
-                  {cotDichVu.flatMap(([ten, donVi]) => [
-                    <th scope="col" className="num" key={`${ten}-cu`}>{bangQuanLy ? 'Số cũ' : `${ten} cũ`}</th>,
-                    <th scope="col" className="num" key={`${ten}-moi`}>{bangQuanLy ? 'Số mới' : `${ten} mới`}</th>,
-                    <th scope="col" className="num" key={`${ten}-dung`}>{bangQuanLy ? 'Tiêu thụ' : `Dùng ${donVi}`}</th>,
+                  {cotDichVu.flatMap(([id, d]) => [
+                    <th scope="col" className="num" key={`${id}-cu`}>{bangQuanLy ? 'Số cũ' : `${d.tenDichVu} cũ`}</th>,
+                    <th scope="col" className="num" key={`${id}-moi`}>{bangQuanLy ? 'Số mới' : `${d.tenDichVu} mới`}</th>,
+                    <th scope="col" className="num" key={`${id}-dung`}>{bangQuanLy ? 'Tiêu thụ' : `Dùng ${d.donVi}`}</th>,
                   ])}
                   {!bangQuanLy && <th scope="col">Trạng thái</th>}
                 </tr>
               </thead>
               <tbody>
-                {hang.filter(ph => !chiXemThieu || ph.dichVu.some(d => !d.chiSoCuoi)).flatMap((phong) => {
+                {hangHien.flatMap((phong) => {
                   const tinh = phong.dichVu.map((dichVu) => ({ dichVu, ...tinhCongTo(phong.id, dichVu) }))
                   const soThieu = tinh.filter((t) => !t.dichVu.chiSoCuoi && !t.giaTri).length
                   const chuaLuu = tinh.filter(t => (t.giaTri && coThayDoi(t.dichVu, t.giaTri)) || !!pendingPhotos[t.key]).length
                   const tang = tinh.find((t) => t.canhBaoTieuThu)
-                  const moRong = tinh.some((t) => dangMoSua(t.key) || t.canhBaoTieuThu || t.thongBaoChiSo || t.coThayCongTo)
+                  const moRong = !bangQuanLy && tinh.some((t) => dangMoSua(t.key) || t.canhBaoTieuThu || t.thongBaoChiSo || t.coThayCongTo)
                   const trangThai = soThieu > 0 ? <StatusTag tone="urgent">Thiếu {soThieu} công tơ</StatusTag>
                     : chuaLuu > 0 ? <StatusTag tone="waiting">Chưa lưu</StatusTag>
                       : tang?.canhBaoTieuThu ? <StatusTag tone="waiting">{tang.dichVu.tenDichVu.toLocaleLowerCase('vi-VN')} tăng {Math.round((Number(tang.canhBaoTieuThu.gapLan) - 1) * 100)}%</StatusTag>
                         : <StatusTag tone="done">Đã ghi</StatusTag>
                   return [
                     <tr key={phong.id} className="ghi-phong" data-thieu={soThieu > 0 || undefined}>
-                      <th scope="row">{bangQuanLy && <span className="ghi-nhan-phong">Phòng </span>}{phong.soPhong}</th>
-                      {cotDichVu.flatMap(([ten]) => {
-                        const t = tinh.find((x) => x.dichVu.tenDichVu === ten)
-                        if (!t) return [<td className="num" key={`${ten}-cu`}>—</td>, <td key={`${ten}-moi`} />, <td className="num" key={`${ten}-dung`} />]
-                        const dung = t.mucTieuThu || t.dichVu.mucTieuThu || ''
+                      <th scope="row">{phong.soPhong}{bangQuanLy && <small className="ghi-tang">Tầng {phong.tang}</small>}</th>
+                      {cotDichVu.flatMap(([id]) => {
+                        const t = tinh.find(x => maCot(x.dichVu) === id)
+                        if (!t) return [<td className="num ghi-so-cu" key={`${id}-cu`}>—</td>, <td key={`${id}-moi`} />, <td className="num" key={`${id}-dung`} />]
+                        const dung = bangQuanLy && t.loiNhap ? '' : t.mucTieuThu || t.dichVu.mucTieuThu || ''
                         return [
-                          <td className="num ghi-so-cu" key={`${ten}-cu`}>{bangQuanLy && <span className="ghi-nhan-so">{ten} · Số cũ</span>}{gonSo(t.dichVu.chiSoDau)}</td>,
-                          <td className="num ghi-so-moi" key={`${ten}-moi`}>
-                            {bangQuanLy && <span className="ghi-nhan-so">Số mới</span>}
-                            <div className="ghi-o-va-anh">{oNhap(phong, t.dichVu, t)}
-                              {bangQuanLy && <AnhCongToTaiCho token={token} nhan={`công tơ ${ten.toLocaleLowerCase('vi-VN')}, phòng ${phong.soPhong}`} tep={pendingPhotos[t.key]} anhId={t.dichVu.anhCongToId} chiDoc={chiSoBiKhoa} chon={tep => void chonAnhCongTo(t.key, tep)} />}
-                            </div>
+                          <td className="num ghi-so-cu" key={`${id}-cu`}>{gonSo(t.dichVu.chiSoDau)}</td>,
+                          <td className="num ghi-so-moi" key={`${id}-moi`}>
+                            <div className="ghi-o-va-anh">{oNhap(phong, t.dichVu, t)}{bangQuanLy && anhTaiCho(phong, t.dichVu, t.key)}</div>
+                            {bangQuanLy && <div className="ghi-chi-tiet-o">{nutChiTiet(phong, t.dichVu)}{loiCongTo(t)}</div>}
                           </td>,
-                          <td className="num ghi-so-dung" key={`${ten}-dung`} data-dung={t.key}>{bangQuanLy && <span className="ghi-nhan-so">Dùng ({t.dichVu.donVi})</span>}{dung ? gonSo(dung) : bangQuanLy ? '—' : ''}</td>,
+                          <td className="num ghi-so-dung" key={`${id}-dung`} data-dung={t.key}>{dung ? gonSo(dung) : bangQuanLy ? '—' : ''}</td>,
                         ]
                       })}
                       <td className="ghi-trang-thai">
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                          {trangThai}
-                          {(!bangQuanLy || !chiSoBiKhoa) && <Button
+                          {bangQuanLy ? trangThaiPhong(phong) : trangThai}
+                          {!bangQuanLy && <Button
                             variant="text"
                             size="sm"
                             aria-expanded={moRong}
-                            aria-label={`${bangQuanLy ? 'Tuỳ chọn công tơ' : 'Ảnh và thay công tơ'} phòng ${phong.soPhong}`}
+                            aria-label={`Ảnh và thay công tơ phòng ${phong.soPhong}`}
                             onClick={() => setDangSua((current) => (moRong ? current.filter((k) => !phong.dichVu.some((d) => khoa(phong.id, d.id) === k)) : [...current, ...phong.dichVu.map((d) => khoa(phong.id, d.id))]))}
                           >
-                            <Icon name={bangQuanLy ? 'settings' : 'camera'} />
+                            <Icon name="camera" />
                           </Button>}
                         </span>
                       </td>
@@ -1048,17 +1212,34 @@ export default function GhiChiSo({ token, mobile = false, vaiTro, anNutChot = fa
               </tbody>
               <tfoot>
                 <HangTong
-                  o={['Cộng ' + soPhongDaGhi + ' phòng đã ghi', ...cotDichVu.flatMap(([, donVi], i) => ['', '', `${gonSo(String(tongTheoDichVu[i]))} ${donVi}`]), '']}
+                  o={['Cộng ' + soPhongDaGhi + ' phòng đã ghi', ...cotDichVu.flatMap(([, d], i) => ['', '', `${gonSo(String(tongTheoDichVu[i]))} ${d.donVi}`]), '']}
                   canhPhai={cotDichVu.flatMap((_, i) => [i * 3 + 1, i * 3 + 2, i * 3 + 3])}
                 />
               </tfoot>
             </table>
           </div>
-          <p className="t-meta ghi-phim-tat" style={{ margin: 0 }}><kbd className="search-kbd">Tab</kbd> sang ô kế · <kbd className="search-kbd">Enter</kbd> xuống phòng dưới</p>
+          {bangQuanLy && !hangHien.length && <p className="ghi-ky-khoa t-sm">Không còn phòng thiếu chỉ số.</p>}
+          <p className="t-meta ghi-phim-tat" style={{ margin: 0 }}>{!bangQuanLy && <><kbd className="search-kbd">Tab</kbd> sang ô kế · </>}<kbd className="search-kbd">Enter</kbd> xuống ô cùng dịch vụ</p>
+          </>}
         </section>
       )}
 
-      {bangQuanLy && mobile && (sanSang.length > 0 || luuLoat) ? <ChanDinh>{nutLuu}</ChanDinh> : null}
+      {bangQuanLy && mobile && phongMobile && !chiSoBiKhoa && <footer className="ghi-luu-mobile">
+        <p className="t-meta" role="status" id="ghi-tien-do-luu">{thongKeLuu}{demNhap(ungVien)}</p>{nutLuu}
+      </footer>}
+      {chiTiet && chiTietMoi && <dialog ref={hopChiTiet} className="ghi-xem-anh ghi-hop-chi-tiet" aria-labelledby="ghi-ct-title"
+        onCancel={e => { e.preventDefault(); if (!khoaLuu.current) setChiTiet(null) }}
+        onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); if (!khoaLuu.current) setChiTiet(null) } }}>
+        <div className="spread"><h3 className="h3" id="ghi-ct-title">Chi tiết {nhanCongTo(chiTiet.phong, chiTietMoi)}</h3>
+          <Button variant="secondary" size="sm" blocked={luuLoat} onClick={() => setChiTiet(null)}>Đóng</Button></div>
+        <p className="t-meta">Số cũ {gonSo(chiTietMoi.chiSoDau)} · Số mới {tinhCongTo(chiTiet.phong.id, chiTietMoi).giaTri || '—'} {chiTietMoi.donVi}</p>
+        {renderPhu(chiTiet.phong, chiTietMoi)}
+        {!chiSoBiKhoa && <label className="btn btn-secondary ghi-anh"><Icon name="camera" size="sm" /> Tải ảnh công tơ
+          <input type="file" name={`taiAnhCongTo-${chiTiet.key}`} accept="image/*" disabled={dangXuLy}
+            onChange={e => { void chonAnhCongTo(chiTiet.key, e.target.files?.[0] ?? null); e.target.value = '' }} />
+        </label>}
+        {loiAnh[chiTiet.key] && <p className="ghi-m-loi" role="alert">{loiAnh[chiTiet.key]}</p>}
+      </dialog>}
 
       {kyDangChon && !anNutChot ? (
         <section aria-labelledby="meter-close-title" className="ghi-nhom">

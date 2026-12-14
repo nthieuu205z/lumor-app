@@ -1,3 +1,4 @@
+import { NhapTien, kiemTraNhapTien } from './design/forms/NhapTien'
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import {
   fetchHopDongQuanLy,
@@ -527,8 +528,9 @@ export default function HopDongThaoTac({
     }
   }, [selected, token])
 
-  async function create(e: FormEvent) {
+  async function create(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (!kiemTraNhapTien(e.currentTarget)) return
     await action.run(async () => {
       const row = await managementRequest<ThongTinHopDong>(token, '/api/hop-dong', 'POST', taoBody())
       await load(activeBuildingId)
@@ -649,28 +651,26 @@ export default function HopDongThaoTac({
           </div>
 
           <Field title="Giá thuê / tháng (đồng)">
-            <input
+            <NhapTien
               style={fieldStyle}
               required
-              type="number"
+              decimal
               min="0"
-              step="0.01"
               value={form.giaThue}
-              onChange={(e) => setForm({ ...form, giaThue: e.target.value })}
+              onValueChange={(value) => setForm({ ...form, giaThue: value })}
               placeholder="VD: 4500000"
             />
           </Field>
 
           <div>
             <Field title="Tiền cọc cam kết (đồng)">
-              <input
+              <NhapTien
                 style={fieldStyle}
                 required
-                type="number"
+                decimal
                 min="0"
-                step="0.01"
                 value={form.tienCoc}
-                onChange={(e) => setForm({ ...form, tienCoc: e.target.value })}
+                onValueChange={(value) => setForm({ ...form, tienCoc: value })}
                 placeholder="VD: 4500000"
               />
             </Field>
@@ -804,14 +804,14 @@ export default function HopDongThaoTac({
                 </label>
                 {s.id in applied ? (
                   <div style={{ width: 140 }}>
-                    <input
+                    <NhapTien
                       style={{ ...fieldStyle, minHeight: 32, padding: '4px 8px', fontSize: 13 }}
-                      type="number"
+                      decimal
                       min="0"
-                      step="0.01"
+                      aria-label={`Giá riêng của ${s.ten}`}
                       placeholder="Giá riêng"
                       value={applied[s.id]}
-                      onChange={(e) => setApplied({ ...applied, [s.id]: e.target.value })}
+                      onValueChange={(value) => setApplied({ ...applied, [s.id]: value })}
                     />
                   </div>
                 ) : (
@@ -2174,6 +2174,7 @@ export default function HopDongThaoTac({
                 style={{ ...panelStyle, borderLeft: '4px solid var(--ma-amber-500)' }}
                 onSubmit={(e) => {
                   e.preventDefault()
+                  if (!kiemTraNhapTien(e.currentTarget)) return
                   void command('gia-han', {
                     ngayKetThuc: renewal.ngayKetThuc,
                     giaThue: renewal.giaThue || null,
@@ -2201,13 +2202,12 @@ export default function HopDongThaoTac({
                     />
                   </Field>
                   <Field title="Giá thuê mới (để trống: giữ nguyên)">
-                    <input
+                    <NhapTien
                       style={fieldStyle}
-                      type="number"
+                      decimal
                       min="0"
-                      step="0.01"
                       value={renewal.giaThue}
-                      onChange={(e) => setRenewal({ ...renewal, giaThue: e.target.value })}
+                      onValueChange={(value) => setRenewal({ ...renewal, giaThue: value })}
                     />
                   </Field>
                 </div>
@@ -2223,7 +2223,7 @@ export default function HopDongThaoTac({
                 style={{ ...panelStyle, borderLeft: '4px solid var(--ma-urgent)' }}
                 onSubmit={(e) => {
                   e.preventDefault()
-                  if (!confirmed) return
+                  if (!confirmed || !kiemTraNhapTien(e.currentTarget)) return
                   void action.run(async () => {
                     const row = await managementRequest<ThongTinHopDong & { quyetToan: Settlement }>(
                       token,
@@ -2356,14 +2356,13 @@ export default function HopDongThaoTac({
                   })()}
 
                   <Field title="Khấu trừ hư hỏng (đồng)">
-                    <input
+                    <NhapTien
                       style={fieldStyle}
-                      type="number"
+                      decimal
                       min="0"
-                      step="0.01"
                       required
                       value={settle.khauTruHuHong}
-                      onChange={(e) => setSettle({ ...settle, khauTruHuHong: e.target.value })}
+                      onValueChange={(value) => setSettle({ ...settle, khauTruHuHong: value })}
                     />
                   </Field>
 

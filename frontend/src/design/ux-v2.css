@@ -19,6 +19,31 @@ a.tab[aria-current="page"] { color: var(--ma-text-primary); font-weight: 600; ba
 .ma-vung-noi-dung { --vung-y: 24px; --vung-x: 32px; padding: var(--vung-y) var(--vung-x); gap: 16px; }
 @media (max-width: 767px) { .ma-vung-noi-dung { --vung-y: 16px; --vung-x: 16px; } .ma-vung-noi-dung .topbar { padding-top: 0; } } /* .topbar cũ của màn quản trị tự đệm 12px trên ở điện thoại */
 .ma-vung-noi-dung > .tabs-trang { margin: calc(0px - var(--vung-y)) 0 0; }
+.ma-man-trang { min-width: 0; display: grid; align-content: start; gap: inherit; }
+html[data-chuyen-trang] .ma-man-trang { view-transition-name: ma-trang; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Bỏ ảnh chụp toàn trang để thanh điều hướng, thanh trên và tab vẫn là DOM sống. */
+  html[data-chuyen-trang] { view-transition-name: none; }
+  ::view-transition { pointer-events: none; }
+  ::view-transition-group(ma-trang) { animation: none; }
+  ::view-transition-old(ma-trang) {
+    animation: ma-trang-roi 140ms cubic-bezier(0.23, 1, 0.32, 1) both;
+    mix-blend-mode: normal;
+  }
+  ::view-transition-new(ma-trang) {
+    animation: ma-trang-vao 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    mix-blend-mode: normal;
+  }
+  @keyframes ma-trang-roi {
+    from { opacity: 1; transform: translateY(0); }
+    to { opacity: 0; transform: translateY(-6px); }
+  }
+  @keyframes ma-trang-vao {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
 
 /* Ô chọn toà: danh sách mở dưới nút */
 .sb-toa-wrap { position: relative; }

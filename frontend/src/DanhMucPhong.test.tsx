@@ -85,10 +85,16 @@ describe('DanhMucPhong', () => {
     expect(container.querySelector('dialog [data-testid="room-form"]')).not.toBeNull()
     await fill('soPhong', '102')
     await fill('loaiPhong', 'Studio')
+    await fill('giaThueMacDinh', '300.000 đ')
+    await fill('giaThueMacDinh', '10.000.000.000.000')
+    await act(async () => submitForm('room-form'))
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
+    await fill('giaThueMacDinh', '300.000 ₫')
+    expect(container.querySelector<HTMLInputElement>('[name=giaThueMacDinh]')!.value).toBe('300.000')
     await act(async () => submitForm('room-form'))
 
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/toa-nha/1/phong', expect.objectContaining({
-      method: 'POST', body: JSON.stringify({ soPhong: '102', tang: 1, dienTich: '20.00', sucChua: 2, giaThueMacDinh: '0.00', loaiPhong: 'Studio' }),
+      method: 'POST', body: JSON.stringify({ soPhong: '102', tang: 1, dienTich: '20.00', sucChua: 2, giaThueMacDinh: '300000', loaiPhong: 'Studio' }),
     })))
     expect(container.textContent).toContain('Trống')
   })

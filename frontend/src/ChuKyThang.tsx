@@ -82,6 +82,7 @@ export default function ChuKyThang({ token, vaiTro, mobile, dieuHuong }: TrangPr
   const [slotNut, setSlotNut] = useState<HTMLElement | null>(null)
   const [conNhap, setConNhap] = useState(false)
   const buocHai = useRef<HTMLDivElement>(null)
+  const denOThieu = useRef<() => void>(null)
 
   // Hai bước tải: danh sách tháng (đổi toà / sau khi ghi) rồi dữ liệu của tháng đang xem (đổi tháng).
   useEffect(() => {
@@ -199,11 +200,6 @@ export default function ChuKyThang({ token, vaiTro, mobile, dieuHuong }: TrangPr
   const hopDongTheo = new Map(dl.hopDong.map((h) => [khoaHd(h.soPhong, h.hoTenNguoiThue), h]))
   const hrefGhiThu = (h: ThongTinHoaDonQuanLy) => { const id = hopDongTheo.get(khoaHd(h.soPhong, h.nguoiThue))?.nguoiThueId; return id ? `/thu-tien?nguoiThueId=${id}` : '/thu-tien' }
 
-  const cuonToiCongTo = () => {
-    // Id: cong-to-{phongId}-{dichVuId}; chỉ biết phòng nên lấy ô đầu tiên của phòng đó.
-    const o = document.querySelector<HTMLElement>('.ghi-o-so.thieu:not(:disabled)')
-    o?.scrollIntoView?.({ behavior: 'smooth', block: 'center' }); o?.focus?.()
-  }
   async function ghi(viec: () => Promise<string>, buocSau: number | null = null) {
     setXacNhan(null); setDangGhi(true); setLoiGhi(null); setThongBao(null)
     try { setThongBao(await viec()); setBuocChon(buocSau); taiLai() } catch (e) { setLoiGhi(loiChu(e, 'Không thực hiện được.')) } finally { setDangGhi(false) }
@@ -250,12 +246,12 @@ export default function ChuKyThang({ token, vaiTro, mobile, dieuHuong }: TrangPr
 
   const buoc1 = () => <section aria-labelledby="b1" style={{ display: 'grid', gap: 12 }}>
     <h2 className="sr-only" id="b1">Ghi chỉ số tháng {nhanDangXem}</h2>
-    {!daChot && <div className="chu-ky-nhac">
+    {!daChot && (vaiTro !== 'QUAN_LY' || soThieu === 0) && <div className="chu-ky-nhac">
       <div className="t-sm">{soThieu > 0 ? <><b>Còn {soThieu} phòng chưa ghi</b> · {dl.thieu.slice(0, 4).map(p => p.soPhong).join(', ')}{soThieu > 4 ? '…' : ''}</> : <b>Đã ghi đủ chỉ số.</b>}</div>
-      {soThieu > 0 ? <Button variant="secondary" size="sm" onClick={cuonToiCongTo}>Đến ô thiếu</Button>
+      {soThieu > 0 ? <Button variant="secondary" size="sm" onClick={() => denOThieu.current?.()}>Đến ô thiếu</Button>
         : <Button variant="secondary" size="sm" blocked={conNhap} blockedReason="Lưu chỉ số trước khi sang bước khoá." onClick={() => chonBuoc(2)}>Sang bước khoá chỉ số</Button>}
     </div>}
-    <GhiChiSo key={`${toaNhaId}/${ky.id}`} token={token} mobile={mobile} vaiTro={vaiTro} anNutChot kyIdCoDinh={ky.id} nutChinhSlot={slotNut} onGhiXong={onGhiXong} />
+    <GhiChiSo key={`${toaNhaId}/${ky.id}`} token={token} mobile={mobile} vaiTro={vaiTro} anNutChot kyIdCoDinh={ky.id} nutChinhSlot={slotNut} onGhiXong={onGhiXong} denOThieuRef={denOThieu} />
   </section>
 
   const buoc2 = () => {

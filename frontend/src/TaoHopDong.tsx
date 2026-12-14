@@ -1,3 +1,4 @@
+import { NhapTien, kiemTraNhapTien } from './design/forms/NhapTien'
 import { DenPhan } from './DenPhan'
 import { cloneElement, useEffect, useRef, useState, type ReactElement } from 'react'
 import './TaoHopDong.css'
@@ -88,6 +89,7 @@ function LuongTao({ token, mobile, dieuHuong, du, tenToa }: Pick<TrangProps, 'to
   const [cocSuaTay, setCocSuaTay] = useState(false)
   const [busy, setBusy] = useState(false)
   const [loiGui, setLoiGui] = useState<string | null>(null)
+  const formRef = useRef<HTMLFormElement>(null)
 
   const dvDung = du.dichVu.filter((s) => s.dangSuDung)
   const ngayKetThuc = tinhNgayKetThuc(form.ngayBatDau, soThang)
@@ -109,13 +111,19 @@ function LuongTao({ token, mobile, dieuHuong, du, tenToa }: Pick<TrangProps, 'to
 
   // Mặc định mọi dịch vụ đang dùng của toà được áp dụng, theo bảng giá toà; bỏ tích hoặc nhập giá riêng nếu cần.
   useEffect(() => { setApplied(Object.fromEntries(dvDung.map((s) => [s.id, '']))) }, [])
-  // ?phongId= (từ hồ sơ phòng trống): điền sẵn phòng một lần.
+  // Link từ hồ sơ: chỉ điền phòng/người có trong dữ liệu đã được cấp quyền.
   const daDienSan = useRef(false)
   useEffect(() => {
     if (daDienSan.current) return
     daDienSan.current = true
-    const id = new URLSearchParams(window.location.search).get('phongId')
+    const thamSo = new URLSearchParams(window.location.search)
+    const id = thamSo.get('phongId')
     if (id && du.phong.some((p) => p.id === Number(id))) chonPhong(id)
+    const nguoi = du.nguoiThue.find((t) => String(t.id) === thamSo.get('nguoiThueId'))
+    if (nguoi) {
+      setTim(nhanNguoi(nguoi))
+      setForm((p) => ({ ...p, nguoiThueId: String(nguoi.id) }))
+    }
   }, [])
   useEffect(() => { setForm((p) => ({ ...p, ngayKetThuc: tinhNgayKetThuc(p.ngayBatDau, soThang) })) }, [form.ngayBatDau, soThang])
 
@@ -136,7 +144,7 @@ function LuongTao({ token, mobile, dieuHuong, du, tenToa }: Pick<TrangProps, 'to
   const lyDoChan = busy ? 'Đang tạo hợp đồng, vui lòng chờ.' : duDieuKien ? undefined : `Còn thiếu: ${thieuCap.map((t) => t[1]).join(', ')}.`
 
   const gui = async () => {
-    if (!duDieuKien || busy) return
+    if (!duDieuKien || busy || !kiemTraNhapTien(formRef.current)) return
     setBusy(true); setLoiGui(null)
     try {
       const row = await managementRequest<ThongTinHopDong>(token, '/api/hop-dong', 'POST', f.taoBody())
@@ -187,7 +195,7 @@ function LuongTao({ token, mobile, dieuHuong, du, tenToa }: Pick<TrangProps, 'to
         hanhDong={mobile ? undefined : thaoTac}
       />
       <DenPhan muc={[["hd-k1", "Phòng và người thuê"], ["hd-k2", "Thời hạn và tiền"], ["hd-k3", "Dịch vụ"]]} />
-      <form className="hd-moi" onSubmit={(e) => { e.preventDefault(); void gui() }} noValidate data-testid="tao-hop-dong">
+      <form ref={formRef} className="hd-moi" onSubmit={(e) => { e.preventDefault(); void gui() }} noValidate data-testid="tao-hop-dong">
         <div className="hd-moi-trai">
           <section className="card hd-khoi" aria-labelledby="hd-k1">
             <h2 id="hd-k1">1. Phòng và người thuê</h2>
@@ -231,10 +239,10 @@ function LuongTao({ token, mobile, dieuHuong, du, tenToa }: Pick<TrangProps, 'to
               </Muc>
               <Muc nhan="Ngày kết thúc" help="Tự tính."><Input type="date" value={form.ngayKetThuc} disabled readOnly /></Muc>
               <Muc nhan="Giá thuê mỗi tháng" loi={form.giaThue !== '' ? loiForm.giaThue : undefined} help={phongChon ? 'Giá niêm yết của phòng.' : undefined}>
-                <Input className="so-tien" type="number" min="0" step="1000" value={form.giaThue} onChange={(e) => datGia(e.target.value)} />
+                <NhapTien className="so-tien" decimal min={0} required value={form.giaThue} onValueChange={datGia} />
               </Muc>
               <Muc nhan="Tiền cọc" loi={form.tienCoc !== '' ? loiForm.tienCoc : undefined} help="Mặc định 2 tháng tiền phòng.">
-                <Input className="so-tien" type="number" min="0" step="1000" value={form.tienCoc} onChange={(e) => { setCocSuaTay(true); set('tienCoc')(e) }} />
+                <NhapTien className="so-tien" decimal min={0} required value={form.tienCoc} onValueChange={(value) => { setCocSuaTay(true); setForm((p) => ({ ...p, tienCoc: value })) }} />
               </Muc>
               <Muc nhan="Báo trước khi trả phòng" loi={loiForm.soNgayBaoTruoc}>
                 <Select value={form.soNgayBaoTruoc} onChange={set('soNgayBaoTruoc')}>
@@ -261,7 +269,7 @@ function LuongTao({ token, mobile, dieuHuong, du, tenToa }: Pick<TrangProps, 'to
                       <td className="cach">{CACH_TINH[s.cachTinh] ?? 'theo bảng giá'}</td>
                       <td className="gia">
                         {s.id in applied
-                          ? <Input type="number" min="0" step="0.01" placeholder="Theo giá toà" aria-label={`Giá riêng của ${s.ten}`} value={applied[s.id]} onChange={(e) => setApplied({ ...applied, [s.id]: e.target.value })} />
+                          ? <NhapTien decimal min={0} placeholder="Theo giá toà" aria-label={`Giá riêng của ${s.ten}`} value={applied[s.id]} onValueChange={(value) => setApplied({ ...applied, [s.id]: value })} />
                           : <span className="hd-ghichu">Không áp dụng</span>}
                       </td>
                     </tr>

@@ -48,8 +48,14 @@ describe('thao tác con của hợp đồng (ngăn hồ sơ 360)', () => {
     await mount(GiaHanHopDong)
     expect(co('Gia hạn hợp đồng sắp hết hạn')).toBe(true)
     expect(co('Thanh lý hợp đồng & Quyết toán cọc') || co('Người ở cùng phòng') || co('Hồ sơ hợp đồng thuê')).toBe(false)
-    await act(async () => { nhapGiaTri(container.querySelector('input[type="date"]') as HTMLInputElement, '2027-12-31') })
-    await act(async () => { (container.querySelector('form button[type="submit"]') as HTMLButtonElement).click() })
+    const form = container.querySelector('form')!
+    await act(async () => { nhapGiaTri(form.querySelector('input[type="date"]')!, '2027-12-31') })
+    const amount = form.querySelector<HTMLInputElement>('input[inputmode=decimal]')!
+    await act(async () => { nhapGiaTri(amount, '300.00') })
+    await act(async () => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
+    expect(goi.some((g) => g.method === 'POST')).toBe(false)
+    await act(async () => { nhapGiaTri(amount, '') })
+    await act(async () => { form.querySelector<HTMLButtonElement>('button[type=submit]')!.click() })
     await vi.waitFor(() => expect(goi.find((g) => g.method === 'POST')).toBeTruthy())
     expect(goi.find((g) => g.method === 'POST')).toMatchObject({ url: '/api/hop-dong/1/gia-han', body: { ngayKetThuc: '2027-12-31', giaThue: null } })
   })
@@ -62,10 +68,17 @@ describe('thao tác con của hợp đồng (ngăn hồ sơ 360)', () => {
     expect(gui.disabled || gui.getAttribute('aria-disabled') === 'true').toBe(true)
     expect(gui.classList.contains('btn-primary')).toBe(false) // việc phá huỷ là nút danger, không phải nút chính
     expect(gui.classList.contains('btn-danger')).toBe(true)
-    await act(async () => { (formThanhLy().querySelector('input[type="checkbox"]') as HTMLInputElement).click() })
+    await act(async () => {
+      const form = formThanhLy()
+      nhapGiaTri([...form.querySelectorAll('label')].find((l) => l.textContent?.includes('Khấu trừ hư hỏng'))!.querySelector('input')!, '300.000 ₫')
+      const note = form.querySelector('textarea')!
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(note, 'Hư hỏng')
+      note.dispatchEvent(new Event('input', { bubbles: true }))
+      form.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click()
+    })
     await act(async () => { (formThanhLy().querySelector('button[type="submit"]') as HTMLButtonElement).click() })
     await vi.waitFor(() => expect(goi.find((g) => g.method === 'POST')).toBeTruthy())
-    expect(goi.find((g) => g.method === 'POST')).toMatchObject({ url: '/api/hop-dong/1/thanh-ly', body: { khauTruHuHong: '0', xacNhanChenhLech: false, chiSoCuoi: [] } })
+    expect(goi.find((g) => g.method === 'POST')).toMatchObject({ url: '/api/hop-dong/1/thanh-ly', body: { khauTruHuHong: '300000', xacNhanChenhLech: false, chiSoCuoi: [] } })
   })
 
   it('giữ nguyên 5 export mà hồ sơ 360 (y2) dùng', () => {

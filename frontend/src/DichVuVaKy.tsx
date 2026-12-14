@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { NhapTien, kiemTraNhapTien } from './design/forms/NhapTien'
 import { managementRequest, type Service } from './managementApi'
 import { BuildingSelect, Field, Feedback, SaveButton, fieldStyle, gridStyle, today, useAction, useBuildings } from './ManagementShared'
 import { Button } from './design/core/Button'
@@ -82,7 +83,7 @@ export default function DichVuVaKy({ token }: { token: string }) {
     }
   }, [selected, token, form.cheDoGia])
   async function saveService(e: FormEvent) { e.preventDefault(); if (!building.buildingId) return; await action.run(async () => { const row = await managementRequest<Service>(token, `/api/toa-nha/${building.buildingId}/dich-vu${selected ? `/${selected}` : ''}`, selected ? 'PUT' : 'POST', form); await load(); setSelected(row.id) }) }
-  async function savePrice(e: FormEvent) { e.preventDefault(); if (!selected) return; await action.run(async () => { if (form.cheDoGia === 'BAC_THANG') { await managementRequest(token, `/api/dich-vu/${selected}/bac-thang`, 'POST', { ngayHieuLuc: date, giaBanLeBinhQuan: average, cacBac: tiers.map((t) => ({ ...t, denSoLuong: t.denSoLuong || null })) }); setSets(await managementRequest(token, `/api/dich-vu/${selected}/bac-thang`)) } else { await managementRequest(token, `/api/dich-vu/${selected}/bang-gia`, 'POST', { ngayHieuLuc: date, donGia: price }); setPrices(await managementRequest(token, `/api/dich-vu/${selected}/bang-gia`)) } }, 'Đã thêm phiên bản giá mới; lịch sử giá được giữ nguyên.') }
+  async function savePrice(e: FormEvent<HTMLFormElement>) { e.preventDefault(); if (!selected || !kiemTraNhapTien(e.currentTarget)) return; await action.run(async () => { if (form.cheDoGia === 'BAC_THANG') { await managementRequest(token, `/api/dich-vu/${selected}/bac-thang`, 'POST', { ngayHieuLuc: date, giaBanLeBinhQuan: average, cacBac: tiers.map((t) => ({ ...t, denSoLuong: t.denSoLuong || null })) }); setSets(await managementRequest(token, `/api/dich-vu/${selected}/bac-thang`)) } else { await managementRequest(token, `/api/dich-vu/${selected}/bang-gia`, 'POST', { ngayHieuLuc: date, donGia: price }); setPrices(await managementRequest(token, `/api/dich-vu/${selected}/bang-gia`)) } }, 'Đã thêm phiên bản giá mới; lịch sử giá được giữ nguyên.') }
   const dongForm = { display: 'grid', gap: 14 } as const
   const moDichVu = (s?: Service) => {
     setSelected(s?.id ?? null)
@@ -146,7 +147,7 @@ export default function DichVuVaKy({ token }: { token: string }) {
           <form onSubmit={savePrice} style={dongForm}>
             <Field title="Ngày hiệu lực"><input type="date" style={fieldStyle} required value={date} onChange={(e) => setDate(e.target.value)} /></Field>
             {form.cheDoGia === 'BAC_THANG' ? <>
-              <Field title="Giá bán lẻ điện bình quân (đồng)"><input style={fieldStyle} type="number" min="0" step="0.01" required value={average} onChange={(e) => setAverage(e.target.value)} /></Field>
+              <Field title="Giá bán lẻ điện bình quân (đồng)"><NhapTien style={fieldStyle} decimal min={0} required value={average} onValueChange={setAverage} /></Field>
               {tiers.map((tier, i) => <div key={i} className="card-sunken" style={dongForm}><strong>Bậc {i + 1}</strong><div style={gridStyle}>{(['tuSoLuong', 'denSoLuong', 'tyLe'] as const).map((key) => <Field key={key} title={{ tuSoLuong: 'Từ lượng', denSoLuong: 'Đến lượng (để trống: không giới hạn)', tyLe: 'Tỷ lệ so với giá bình quân' }[key]}><input style={fieldStyle} type="number" step="0.0001" min="0" required={key !== 'denSoLuong'} value={tier[key]} onChange={(e) => setTiers(tiers.map((t, j) => j === i ? { ...t, [key]: e.target.value } : t))} /></Field>)}</div></div>)}
               <div className="row-wrap"><Button variant="secondary" onClick={() => {
                 const lastTier = tiers.at(-1)
@@ -160,7 +161,7 @@ export default function DichVuVaKy({ token }: { token: string }) {
               }}>Thêm bậc</Button>{tiers.length > 1 ? <Button variant="text" onClick={() => setTiers(tiers.slice(0, -1))}>Bỏ bậc cuối</Button> : null}</div>
               {sets.map((s) => <p key={s.ngayHieuLuc} className="t-sm" style={{ margin: 0 }}>Hiệu lực {s.ngayHieuLuc} · {s.cacBac.length} bậc{s.dangApDung ? ' · Đang áp dụng' : ''}</p>)}
             </> : <>
-              <Field title="Đơn giá (đồng)"><input style={fieldStyle} type="number" min="0" step="0.01" required value={price} onChange={(e) => setPrice(e.target.value)} /></Field>
+              <Field title="Đơn giá (đồng)"><NhapTien style={fieldStyle} decimal min={0} required value={price} onValueChange={setPrice} /></Field>
               {prices.map((p) => <p key={p.id} className="t-sm" style={{ margin: 0 }}>{p.ngayHieuLuc}: {p.donGia} đồng{p.dangApDung ? ' · Đang áp dụng' : ''}</p>)}
             </>}
             <div><Button type="submit" variant="secondary" blocked={action.busy}>Lưu phiên bản giá</Button></div>
