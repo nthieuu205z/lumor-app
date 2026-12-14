@@ -85,6 +85,13 @@ describe('TaoHopDong một trang', () => {
     expect(post()).toBeUndefined()
   })
 
+  it('tạo từ một hồ sơ điền đúng người và vẫn không tự gửi hợp đồng', async () => {
+    await mount('/hop-dong/moi?toaNhaId=3&nguoiThueId=7')
+    expect((container.querySelector('input[list]') as HTMLInputElement).value).toBe('Lê Thu Trang · 0900000007')
+    expect(thieu()).not.toContain('Chưa chọn người thuê')
+    expect(post()).toBeUndefined()
+  })
+
   it('ngày giáp ranh bị loại; hôm sau chọn được phòng và điền giá/cọc như cũ', async () => {
     await mount('/hop-dong/moi?toaNhaId=3')
     await go(nhap('Ngày bắt đầu'), '2026-12-01')

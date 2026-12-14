@@ -561,6 +561,32 @@ describe('App role navigation', () => {
     expect(nhanToa()).toBe('Toà đang xem: Toà B')
   })
 
+  it('Back/Forward đổi nhóm Người thuê mà không áp lại mã tòa cũ trong URL', async () => {
+    const { nguoiDung } = MENU_BY_ROLE[1]
+    const base = buildFetchMock(nguoiDung)
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => String(input) === '/api/nguoi-thue?q='
+      ? new Response('[]', { headers: { 'Content-Type': 'application/json' } })
+      : base(input, init))
+    mountedApp = await mountAppAndLogin(nguoiDung, '/nguoi-thue?toaNhaId=1', fetchMock)
+    const { container } = mountedApp
+    const toa = () => container.querySelector<HTMLButtonElement>('button.sb-toa')!
+    const nhom = () => container.querySelectorAll<HTMLButtonElement>('.nt-nhom button')[1]
+    await vi.waitFor(() => expect(toa().getAttribute('aria-label')).toBe('Toà đang xem: Toà A'))
+    await act(async () => toa().click())
+    await act(async () => container.querySelector<HTMLElement>('#ma-toa-2')!.click())
+    await vi.waitFor(() => expect(nhom().disabled).toBe(false))
+    await act(async () => nhom().click())
+    const urlNhom = window.location.href
+    for (const url of ['/nguoi-thue?toaNhaId=1', urlNhom]) {
+      await act(async () => {
+        window.history.replaceState({}, '', url)
+        window.dispatchEvent(new PopStateEvent('popstate'))
+      })
+      expect(toa().getAttribute('aria-label')).toBe('Toà đang xem: Toà B')
+    }
+    expect(nhom().getAttribute('aria-pressed')).toBe('true')
+  })
+
   it('FR-BLD-02 lets the manager filter rooms by floor, create a room without client status, preview a batch, and confirm it later', async () => {
     const quanLy = MENU_BY_ROLE[2]
     const fetchMock = buildFetchMock(quanLy.nguoiDung)

@@ -111,13 +111,19 @@ function LuongTao({ token, mobile, dieuHuong, du, tenToa }: Pick<TrangProps, 'to
 
   // Mặc định mọi dịch vụ đang dùng của toà được áp dụng, theo bảng giá toà; bỏ tích hoặc nhập giá riêng nếu cần.
   useEffect(() => { setApplied(Object.fromEntries(dvDung.map((s) => [s.id, '']))) }, [])
-  // ?phongId= (từ hồ sơ phòng trống): điền sẵn phòng một lần.
+  // Link từ hồ sơ: chỉ điền phòng/người có trong dữ liệu đã được cấp quyền.
   const daDienSan = useRef(false)
   useEffect(() => {
     if (daDienSan.current) return
     daDienSan.current = true
-    const id = new URLSearchParams(window.location.search).get('phongId')
+    const thamSo = new URLSearchParams(window.location.search)
+    const id = thamSo.get('phongId')
     if (id && du.phong.some((p) => p.id === Number(id))) chonPhong(id)
+    const nguoi = du.nguoiThue.find((t) => String(t.id) === thamSo.get('nguoiThueId'))
+    if (nguoi) {
+      setTim(nhanNguoi(nguoi))
+      setForm((p) => ({ ...p, nguoiThueId: String(nguoi.id) }))
+    }
   }, [])
   useEffect(() => { setForm((p) => ({ ...p, ngayKetThuc: tinhNgayKetThuc(p.ngayBatDau, soThang) })) }, [form.ngayBatDau, soThang])
 
