@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+import { flushSync } from 'react-dom'
 import {
   ApiError,
   SU_KIEN_TO_CHUC_BI_KHOA,
@@ -139,6 +140,7 @@ function App() {
   const phienBanTaiThongBao = useRef(0)
   const [viTri, setViTri] = useState(() => layViTri())
   const duongDanHienTai = viTri.duongDan
+  const duongDanDaDongBo = useRef(duongDanHienTai)
   const [laManHinhHep, setLaManHinhHep] = useState(() => kiemTraManHinhHep())
   const [laManHinhThuGon, setLaManHinhThuGon] = useState(() => kiemTraManHinhThuGon())
 
@@ -219,7 +221,17 @@ function App() {
     }
 
     function dongBoDuongDan(event: PopStateEvent) {
-      setViTri(layViTri(event.state?.quaBanPhim === true))
+      const noiBo = !event.isTrusted && event.state?.noiBo === true
+      const quaBanPhim = !event.isTrusted && (noiBo ? event.state?.quaBanPhim === true : dangFocusBangBanPhim())
+      const dongBo = () => {
+        const viTriMoi = layViTri(quaBanPhim)
+        duongDanDaDongBo.current = viTriMoi.duongDan
+        setViTri(viTriMoi)
+      }
+      if (noiBo) return dongBo()
+      // URL đã đổi ngoài hàng chờ; không đẩy lại những mục lịch sử đang chờ chụp.
+      hangChoChuyenTrang.length = 0
+      chuyenTrang(window.location.pathname, dongBo, quaBanPhim, duongDanDaDongBo.current)
     }
 
     window.addEventListener('popstate', dongBoDuongDan)
@@ -412,11 +424,11 @@ function KhungUngDung({ nguoiDung, token, viTri, ketQuaTuyen, laManHinhHep, laMa
   useLayoutEffect(() => {
     if (trangTruoc.current === duongDan) return
     trangTruoc.current = duongDan
-    if (quaBanPhim || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-    // Chỉ đổi opacity: transform sẽ đổi mốc neo của các hộp thoại fixed trong trang.
-    const hieuUng = manTrang.current?.animate?.([{ opacity: 0.76 }, { opacity: 1 }], {
-      duration: 200, easing: 'cubic-bezier(0.23, 1, 0.32, 1)',
-    })
+    if (typeof document.startViewTransition === 'function' || quaBanPhim || giamChuyenDong()) return
+    const hieuUng = manTrang.current?.animate?.(
+      [{ opacity: 0.72, transform: 'translateY(8px)' }, { opacity: 1, transform: 'translateY(0)' }],
+      { duration: 240, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+    )
     return () => hieuUng?.cancel()
   }, [duongDan, quaBanPhim])
   const soDem = useSoDemDieuHuong(token, vaiTro, toa.toaNhaId, duongDan)
@@ -597,15 +609,58 @@ function soNguyenDuong(value: string | null) {
   return Number.isSafeInteger(parsed) ? parsed : undefined
 }
 
+function giamChuyenDong() {
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+}
+
+function dangFocusBangBanPhim() {
+  return document.activeElement?.matches(':focus-visible') === true
+}
+
+const hangChoChuyenTrang: Array<{ duongDan: string; capNhat: () => void }> = []
+let soChuyenCanh = 0
+let chuyenCanhDangChay: ViewTransition | undefined
+
+function chuyenTrang(duongDan: string, capNhat: () => void, quaBanPhim: boolean, duongDanTruoc = window.location.pathname) {
+  const doiTrang = duongDan !== (hangChoChuyenTrang.at(-1)?.duongDan ?? duongDanTruoc)
+  const boChuyenCanh = quaBanPhim || giamChuyenDong()
+  if (!doiTrang || boChuyenCanh || typeof document.startViewTransition !== 'function' || !document.querySelector('.ma-man-trang')) {
+    if (boChuyenCanh || hangChoChuyenTrang.length) chuyenCanhDangChay?.skipTransition()
+    for (const muc of hangChoChuyenTrang.splice(0)) muc.capNhat()
+    capNhat()
+    return
+  }
+
+  const muc = { duongDan, capNhat }
+  hangChoChuyenTrang.push(muc)
+  const html = document.documentElement
+  html.dataset.chuyenTrang = '1'
+  soChuyenCanh++
+  const chuyenCanh = document.startViewTransition(() => {
+    // Không đợi rAF vì trình duyệt tạm dừng vẽ lúc chụp; flushSync đã commit DOM.
+    flushSync(() => {
+      // Lượt bị ngắt vẫn có thể gọi callback muộn, nên áp cập nhật theo thứ tự bấm.
+      for (const trang of hangChoChuyenTrang.splice(0, hangChoChuyenTrang.indexOf(muc) + 1)) trang.capNhat()
+    })
+  })
+  chuyenCanhDangChay = chuyenCanh
+  void chuyenCanh.ready.catch(() => {})
+  void chuyenCanh.finished.finally(() => {
+    if (chuyenCanhDangChay === chuyenCanh) chuyenCanhDangChay = undefined
+    if (--soChuyenCanh === 0) delete html.dataset.chuyenTrang
+  }).catch(console.error)
+}
+
 function dieuHuongToi(duongDan: string, quaBanPhim?: boolean) {
   if (typeof window === 'undefined') {
     return
   }
 
-  window.history.pushState({}, '', duongDan)
-  window.dispatchEvent(new PopStateEvent('popstate', {
-    state: { quaBanPhim: quaBanPhim ?? document.activeElement?.matches(':focus-visible') },
-  }))
+  const bangBanPhim = quaBanPhim ?? dangFocusBangBanPhim()
+  chuyenTrang(new URL(duongDan, window.location.href).pathname, () => {
+    window.history.pushState({}, '', duongDan)
+    window.dispatchEvent(new PopStateEvent('popstate', { state: { noiBo: true, quaBanPhim: bangBanPhim } }))
+  }, bangBanPhim)
 }
 
 function thayTheDuongDan(duongDan: string) {
@@ -614,7 +669,7 @@ function thayTheDuongDan(duongDan: string) {
   }
 
   window.history.replaceState({}, '', duongDan)
-  window.dispatchEvent(new PopStateEvent('popstate'))
+  window.dispatchEvent(new PopStateEvent('popstate', { state: { noiBo: true } }))
 }
 
 // Chặn click vào <a href> nội bộ (cùng origin, không target/download, không phím bổ trợ) để điều hướng SPA.

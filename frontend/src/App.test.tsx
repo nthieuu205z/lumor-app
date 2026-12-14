@@ -111,34 +111,117 @@ describe('App role navigation', () => {
     },
   )
 
-  it('chỉ chuyển cảnh khi đổi trang, không chạy lại khi đổi bộ lọc trên cùng trang', async () => {
-    const cancel = vi.fn()
-    const animate = vi.fn(() => ({ cancel }))
-    vi.stubGlobal('matchMedia', () => ({ matches: false }))
-    Object.defineProperty(Element.prototype, 'animate', { configurable: true, value: animate })
-    try {
-      mountedApp = await mountAppAndLogin(MENU_BY_ROLE[2].nguoiDung, '/hom-nay')
-      const nav = mountedApp.container.querySelector('nav')
-      expect(animate).not.toHaveBeenCalled()
+  describe('chuyển cảnh khi điều hướng', () => {
+    type CapNhat = () => void | Promise<void>
+    let startViewTransition: ReturnType<typeof vi.fn<(cb: CapNhat) => ReturnType<typeof taoChuyenCanh>>>
+    let animate: ReturnType<typeof vi.fn>
+    const html = document.documentElement
+    const lienKet = (href: string) => mountedApp!.container.querySelector<HTMLAnchorElement>(`nav a[href="${href}"]`)!
+    const bamChuot = (href: string) => lienKet(href).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }))
+    const taoChuyenCanh = (p: Promise<void>, finished = p) => ({ ready: p, finished, updateCallbackDone: p, skipTransition() {} })
+    const choXong = async () => {
+      await act(async () => { await startViewTransition.mock.results.at(-1)?.value.finished })
+    }
 
-      await act(async () => mountedApp!.container.querySelector<HTMLAnchorElement>('nav a[href="/phong"]')!.click())
+    beforeEach(async () => {
+      mountedApp = await mountAppAndLogin(MENU_BY_ROLE[2].nguoiDung, '/hom-nay')
+      startViewTransition = vi.fn((cb: CapNhat) => taoChuyenCanh(Promise.resolve(cb())))
+      animate = vi.fn(() => ({ cancel: vi.fn() }))
+      Object.defineProperty(document, 'startViewTransition', { configurable: true, writable: true, value: startViewTransition })
+      Object.defineProperty(Element.prototype, 'animate', { configurable: true, value: animate })
+      vi.stubGlobal('matchMedia', () => ({ matches: false }))
+    })
+
+    afterEach(() => {
+      Reflect.deleteProperty(document, 'startViewTransition')
+      Reflect.deleteProperty(Element.prototype, 'animate')
+      delete html.dataset.chuyenTrang
+      vi.unstubAllGlobals()
+    })
+
+    it('chỉ chuyển cảnh khi đổi trang, không chạy lại khi đổi bộ lọc trên cùng trang', async () => {
+      const nav = mountedApp!.container.querySelector('nav')
+      expect(animate).not.toHaveBeenCalled()
+      await act(async () => {
+        bamChuot('/phong')
+        expect(startViewTransition).toHaveBeenCalledTimes(1)
+        expect(html.dataset.chuyenTrang).toBe('1')
+        expect(mountedApp!.container.querySelector('main')?.dataset.url).toBe('/phong')
+      })
       expect(window.location.pathname).toBe('/phong')
-      expect(mountedApp.container.querySelector('nav')).toBe(nav)
-      expect(animate).toHaveBeenCalledTimes(1)
+      expect(mountedApp!.container.querySelector('nav')).toBe(nav)
+      expect(animate).not.toHaveBeenCalled()
+      await choXong()
+      expect(html.dataset.chuyenTrang).toBeUndefined()
 
       await act(async () => {
         window.history.pushState({}, '', '/phong?toaNhaId=2')
         window.dispatchEvent(new PopStateEvent('popstate'))
       })
-      expect(animate).toHaveBeenCalledTimes(1)
+      expect(startViewTransition).toHaveBeenCalledTimes(1)
+      expect(animate).not.toHaveBeenCalled()
+    })
 
-      await act(async () => mountedApp!.container.querySelector<HTMLAnchorElement>('nav a[href="/hom-nay"]')!.click())
+    it('không chuyển cảnh khi Enter trên liên kết đang focus-visible', async () => {
+      const link = lienKet('/phong')
+      link.focus()
+      // jsdom không mô phỏng focus-visible và click do Enter như trình duyệt thật.
+      const matches = link.matches.bind(link)
+      vi.spyOn(link, 'matches').mockImplementation((selector) => selector === ':focus-visible' || matches(selector))
+      await act(async () => link.click())
+      expect(window.location.pathname).toBe('/phong')
+      expect(startViewTransition).not.toHaveBeenCalled()
+      expect(animate).not.toHaveBeenCalled()
+    })
+
+    it('không chuyển cảnh khi bật giảm chuyển động', async () => {
+      vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(prefers-reduced-motion: reduce)' }))
+      await act(async () => { bamChuot('/phong') })
+      expect(window.location.pathname).toBe('/phong')
+      expect(startViewTransition).not.toHaveBeenCalled()
+      expect(animate).not.toHaveBeenCalled()
+    })
+
+    it('dùng WAAPI khi trình duyệt không có View Transitions', async () => {
+      const cancel = vi.fn()
+      animate.mockReturnValue({ cancel })
+      Reflect.deleteProperty(document, 'startViewTransition')
+      await act(async () => { bamChuot('/phong') })
+      expect(animate).toHaveBeenCalledExactlyOnceWith(
+        [{ opacity: 0.72, transform: 'translateY(8px)' }, { opacity: 1, transform: 'translateY(0)' }],
+        { duration: 240, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+      )
+      expect(html.dataset.chuyenTrang).toBeUndefined()
+      await act(async () => { bamChuot('/hom-nay') })
       expect(cancel).toHaveBeenCalledTimes(1)
       expect(animate).toHaveBeenCalledTimes(2)
-    } finally {
-      Reflect.deleteProperty(Element.prototype, 'animate')
-      vi.unstubAllGlobals()
-    }
+    })
+
+    it('giữ tên chuyển cảnh khi bấm nhanh và đến đúng trang dù cập nhật còn chờ', async () => {
+      const capNhat: CapNhat[] = []
+      const ketThuc: Array<() => void> = []
+      startViewTransition.mockImplementation((cb) => {
+        capNhat.push(cb)
+        return taoChuyenCanh(Promise.resolve(), new Promise((resolve) => ketThuc.push(resolve)))
+      })
+      await act(async () => {
+        bamChuot('/phong')
+        bamChuot('/hom-nay')
+        expect(startViewTransition).toHaveBeenCalledTimes(2)
+        expect(html.dataset.chuyenTrang).toBe('1')
+        expect(window.location.pathname).toBe('/hom-nay')
+        await capNhat[0]()
+        ketThuc[0]()
+      })
+      expect(html.dataset.chuyenTrang).toBe('1')
+      await act(async () => {
+        await capNhat[1]()
+        ketThuc[1]()
+      })
+      expect(window.location.pathname).toBe('/hom-nay')
+      expect(html.dataset.chuyenTrang).toBeUndefined()
+      expect(animate).not.toHaveBeenCalled()
+    })
   })
 
   it('giữ lựa chọn giao diện tối khi dựng lại khung và trở về sáng bằng cùng nút', async () => {
