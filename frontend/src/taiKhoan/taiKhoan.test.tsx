@@ -120,7 +120,9 @@ describe('đăng nhập', () => {
   async function dangNhap(xuLy: Xu, ten = 'a@x.vn') {
     await mount('/dang-nhap', xuLy)
     await cho(() => expect(container.querySelector('form')).not.toBeNull())
-    expect(container.textContent).toContain('Tài khoản cũ dùng số điện thoại')
+    expect(container.textContent).not.toMatch(/Tài khoản cũ dùng số điện thoại|Một tài khoản cho mọi nơi bạn tham gia|Chủ nhà, quản lý, thợ và người thuê dùng chung/)
+    expect(container.querySelector('#dn-ten')?.hasAttribute('aria-describedby')).toBe(false)
+    expect(container.querySelector('a[href="/tim-phong"]')).not.toBeNull()
     dat(o('#dn-ten'), ten); dat(o('#dn-mk'), 'mk-chay-thu')
     await gui(container.querySelector('form'))
   }

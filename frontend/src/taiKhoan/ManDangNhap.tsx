@@ -27,7 +27,7 @@ export function ManDangNhap({ onClick, vaoPhien, dangTaiPhien, healthError }: Tr
   const { loi, dang, chay } = usePhatLoi()
   return (
     <KhungTaiKhoan onClick={onClick} nav={<a className="lk" href="/dang-ky">Tạo tài khoản</a>}
-      phai={<><h2 className="t2">Một tài khoản cho mọi nơi bạn tham gia.</h2><p>Chủ nhà, quản lý, thợ và người thuê dùng chung một cổng đăng nhập. Thuộc nhiều tổ chức thì Lumor mở nơi bạn dùng gần nhất, đổi sang nơi khác ngay trong ứng dụng.</p><LinkTimPhong chu="Chỉ đang tìm phòng? Không cần đăng nhập" /></>}>
+      phai={<LinkTimPhong chu="Chỉ đang tìm phòng? Không cần đăng nhập" />}>
       <div className="tk-than">
         <h1 id="auth-title">Đăng nhập</h1>
         {healthError ? <p className="loi" role="alert">Mất kết nối máy chủ: {healthError}</p> : null}
@@ -35,8 +35,7 @@ export function ManDangNhap({ onClick, vaoPhien, dangTaiPhien, healthError }: Tr
           <form aria-labelledby="auth-title" onSubmit={chay(async () => { await vaoPhien(await login({ dinhDanh: dinhDanh.trim(), matKhau })) })}>
             <div className="o">
               <label htmlFor="dn-ten">Email</label>
-              <input id="dn-ten" type="text" autoComplete="username" required value={dinhDanh} onChange={(e) => setDinhDanh(e.target.value)} aria-describedby="dn-ten-gy" />
-              <p className="nho" id="dn-ten-gy">Tài khoản cũ dùng số điện thoại.</p>
+              <input id="dn-ten" type="text" autoComplete="username" required value={dinhDanh} onChange={(e) => setDinhDanh(e.target.value)} />
             </div>
             <div className="o">
               <div className="tk-hang"><label htmlFor="dn-mk">Mật khẩu</label><a className="lk" href="/quen-mat-khau">Quên mật khẩu?</a></div>
