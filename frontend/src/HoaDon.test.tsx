@@ -138,7 +138,10 @@ describe('HoaDon detail and print view', () => {
       tongTien: '1000.00',
       daThu: '0.00',
       conLai: '1000.00',
-      cacDong: [{ tenKhoan: 'Tiền điện', thanhTien: '1000.00', loaiKhoan: 'DICH_VU', dienGiai: '10 × 100 = 1000', cacBac: [] }],
+      cacDong: [
+        { tenKhoan: 'Tiền điện', thanhTien: '1000.00', loaiKhoan: 'DICH_VU', dienGiai: '10 × 100 = 1000', cacBac: [] },
+        { tenKhoan: 'Tiền phòng (12/30 ngày)', soLuong: '12.00', donGia: '3200000.00', thanhTien: '1280000.00', loaiKhoan: 'TIEN_PHONG', dienGiai: '3.200.000 ₫/tháng × 12/30 ngày', cacBac: [] },
+      ],
     }), { status: 200, headers: { 'Content-Type': 'application/json' } })))
 
     root = createRoot(container)
@@ -147,6 +150,10 @@ describe('HoaDon detail and print view', () => {
     await vi.waitFor(() => expect(container.querySelector('[data-testid="invoice-detail"]')).not.toBeNull())
     expect(container.querySelector('[data-layout-variant="mobile"]')).not.toBeNull()
     expect(container.querySelector('[data-mobile-invoice-lines]')).not.toBeNull()
+    const tienPhong = container.querySelector('[data-mobile-invoice-line="Tiền phòng (12/30 ngày)"]')
+    expect(tienPhong?.textContent).toContain('3.200.000 ₫/tháng × 12/30 ngày')
+    expect(tienPhong?.textContent).toContain('1.280.000')
+    expect(tienPhong?.textContent).not.toContain('Mức tiêu thụ')
     expect(container.querySelector('table')).toBeNull()
   })
 
@@ -240,12 +247,12 @@ describe('HoaDon detail and print view', () => {
             }],
           },
           {
-            tenKhoan: 'Tiền phòng',
+            tenKhoan: 'Tiền phòng (31/31 ngày)',
             soLuong: '31.00',
             donGia: '3500000.00',
             thanhTien: '3500000.00',
             loaiKhoan: 'TIEN_PHONG',
-            dienGiai: '31.00 × 3500000.00 = 3500000.00',
+            dienGiai: '3.500.000 ₫/tháng × 31/31 ngày',
             cacBac: [],
           },
         ],
@@ -273,7 +280,7 @@ describe('HoaDon detail and print view', () => {
     expect(invoice?.textContent).toContain('3.500.000 ₫')
     expect(invoice?.textContent).toContain('Thành tiền:')
     expect(invoice?.textContent).toContain('390.000 ₫')
-    expect(invoice?.textContent).toContain('3.500.000 ₫')
+    expect(invoice?.textContent).toContain('3.500.000 ₫/tháng × 31/31 ngày')
     expect(invoice?.textContent).toContain('Bậc 1')
   })
 

@@ -125,21 +125,7 @@ public class HoaDonChiTietService {
                     String lienKet = !kemLienKetAnhKy || dong.anhCongToId() == null
                             ? null
                             : anhDinhKemService.taoLienKet(dong.anhCongToId(), nguoiDung).url();
-                    return new ThongTinDongHoaDon(
-                            dong.tenKhoan(),
-                            toPlain(dong.chiSoDau()),
-                            toPlain(dong.chiSoCuoi()),
-                            toPlain(dong.soLuong()),
-                            toPlain(dong.donGia()),
-                            toPlain(dong.thanhTien()),
-                            dong.loaiKhoan(),
-                            dong.dichVuId(),
-                            dong.dienGiai() == null ? ThongTinDongHoaDon.dienGiai(dong) : dong.dienGiai(),
-                            dong.anhCongToId(),
-                            lienKet,
-                            dong.cacBac().stream().map(ThongTinBacHoaDon::tu).toList(),
-                            dong.lyDo()
-                    );
+                    return ThongTinDongHoaDon.tu(dong, lienKet);
                 })
                 .toList();
         return ThongTinHoaDonChiTiet.tu(hoaDon, hoaDonTrongPhamVi.trangThai(), cacDong);
@@ -158,9 +144,5 @@ public class HoaDonChiTietService {
     private boolean laNhanVien(NguoiDung nguoiDung) {
         return nguoiDung.vaiTro() == VaiTro.CHU
                 || nguoiDung.vaiTro() == VaiTro.QUAN_LY;
-    }
-
-    private String toPlain(java.math.BigDecimal value) {
-        return value == null ? null : value.toPlainString();
     }
 }

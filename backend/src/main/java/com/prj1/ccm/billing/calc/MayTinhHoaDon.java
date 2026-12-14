@@ -24,13 +24,13 @@ public final class MayTinhHoaDon {
         List<DongChiTiet> cacDong = new ArrayList<>();
         List<LyDoBoQua> lyDoBoQua = new ArrayList<>();
 
-        int soNgayO = boiCanh.hopDong().soNgayOTrongKy(boiCanh.ky());
-        TienTe tienPhong = boiCanh.hopDong().tinhTienPhong(boiCanh.ky(), boiCanh.soNgayOThucTe());
+        int soNgayO = boiCanh.soNgayOThucTe();
+        TienTe tienPhong = boiCanh.hopDong().tinhTienPhong(boiCanh.ky(), soNgayO);
         cacDong.add(new DongChiTiet(
-                "Tien phong (" + soNgayO + "/" + boiCanh.ky().soNgayTrongKy() + " ngay)",
+                "Tiền phòng (" + soNgayO + "/" + boiCanh.ky().soNgayTrongKy() + " ngày)",
                 null,
                 null,
-                BigDecimal.valueOf(boiCanh.soNgayOThucTe()),
+                BigDecimal.valueOf(soNgayO),
                 boiCanh.hopDong().giaThue(),
                 tienPhong,
                 LoaiKhoan.TIEN_PHONG
@@ -84,22 +84,22 @@ public final class MayTinhHoaDon {
         BangGiaTaiThoiDiem bangGia = boiCanh.cacBangGia().get(dichVu);
         if (bangGia == null) {
             lyDoBoQua.add(new LyDoBoQua(boiCanh.hopDong().phongId(), MaLyDo.THIEU_BANG_GIA,
-                    "Thieu bang gia tai thoi diem tinh"));
+                    "Thiếu bảng giá tại thời điểm tính"));
             return;
         }
         if (dichVu.cachTinh() == CachTinh.THEO_CHI_SO && !boiCanh.cacChiSo().containsKey(dichVu)) {
             lyDoBoQua.add(new LyDoBoQua(boiCanh.hopDong().phongId(), MaLyDo.THIEU_CHI_SO,
-                    "Thieu chi so tai thoi diem tinh"));
+                    "Thiếu chỉ số tại thời điểm tính"));
             return;
         }
         if (dichVu.cachTinh() == CachTinh.THEO_NGUOI && boiCanh.soNguoiOTrongKy() == null) {
             lyDoBoQua.add(new LyDoBoQua(boiCanh.hopDong().phongId(), MaLyDo.KHONG_XAC_DINH_SO_NGUOI_O,
-                    "Khong xac dinh so nguoi o trong ky"));
+                    "Không xác định số người ở trong kỳ"));
             return;
         }
         if (dichVu.cachTinh() == CachTinh.THEO_SO_LUONG && !boiCanh.cacSoLuongDichVu().containsKey(dichVu)) {
             lyDoBoQua.add(new LyDoBoQua(boiCanh.hopDong().phongId(), MaLyDo.THIEU_SO_LUONG_DICH_VU,
-                    "Thieu so luong dich vu tai thoi diem tinh"));
+                    "Thiếu số lượng dịch vụ tại thời điểm tính"));
             return;
         }
         ChienLuocTinhTien chienLuoc = chienLuocCho(dichVu);

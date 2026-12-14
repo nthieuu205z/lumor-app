@@ -87,7 +87,7 @@ class TinhHoaDonRepository {
                     : List.of();
             if (giaBacThang && cacBac.isEmpty()) {
                 lyDoKhongTheTinh.add(new LyDoBoQua(hopDong.phongId(), MaLyDo.THIEU_BANG_GIA,
-                        "Thieu bang gia tai thoi diem tinh"));
+                        "Thiếu bảng giá tại thời điểm tính"));
             }
             cacBangGia.put(apDung.dichVu(), new BangGiaTaiThoiDiem(
                     ky.ngayBatDau(),
@@ -156,7 +156,7 @@ class TinhHoaDonRepository {
         return dichVuApDung.stream()
                 .filter(apDung -> apDung.dichVu().cachTinh() == com.prj1.ccm.billing.calc.CachTinh.THEO_SO_LUONG)
                 .map(apDung -> new LyDoBoQua(phongId, MaLyDo.THIEU_SO_LUONG_DICH_VU,
-                        "Chua co nguon du lieu so luong cho dich vu " + apDung.dichVu().ten()))
+                        "Chưa có nguồn dữ liệu số lượng cho dịch vụ " + apDung.dichVu().ten()))
                 .toList();
     }
 

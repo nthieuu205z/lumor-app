@@ -14,7 +14,7 @@ const kyLs = (id: number, thang: number, conLai: string): ThongTinHoaDonLichSu =
   soPhong: '101', maToa: 'AN', tenToaNha: 'An Nhiên Residence', ngayPhatHanh: `2026-${thang}-25`, hanThanhToan: `2026-${String(thang).padStart(2, '0')}-05`,
   trangThai: 'QUA_HAN', trangThaiThanhToan: Number(conLai) > 0 ? 'QUA_HAN' : 'DA_THANH_TOAN', hopDongTrangThai: 'HIEU_LUC', tongTien: '3790000.00', daThu: '1895000.00', conLai,
 })
-const hoaDon = { hoaDonId: 10, maHoaDon: 'DEMO-10', soPhong: '101', nguoiThue: 'Huy', ngayPhatHanh: '2026-10-25', hanThanhToan: '2026-10-05', tongTien: '3790000.00', daThu: '1895000.00', conLai: '1895000.00', cacDong: [{ tenKhoan: 'Tiền phòng', soLuong: '29.00', donGia: '3200000.00', thanhTien: '3200000.00', loaiKhoan: 'DICH_VU', dienGiai: '', cacBac: [] }] } as unknown as ThongTinHoaDonChiTiet
+const hoaDon = { hoaDonId: 10, maHoaDon: 'DEMO-10', soPhong: '101', nguoiThue: 'Huy', ngayPhatHanh: '2026-10-25', hanThanhToan: '2026-10-05', tongTien: '3790000.00', daThu: '1895000.00', conLai: '1895000.00', cacDong: [{ tenKhoan: 'Tiền phòng (30/30 ngày)', soLuong: '30.00', donGia: '3200000.00', thanhTien: '3200000.00', loaiKhoan: 'TIEN_PHONG', dienGiai: '3.200.000 ₫/tháng × 30/30 ngày', cacBac: [] }] } as unknown as ThongTinHoaDonChiTiet
 const bonKy = [kyLs(31, 10, '1895000.00'), kyLs(21, 9, '1895000.00'), kyLs(11, 8, '1895000.00'), kyLs(1, 7, '1895000.00')]
 
 let container: HTMLDivElement
@@ -52,6 +52,13 @@ describe('CanTra (khách thuê)', () => {
     await ve(bonKy, null, true)
     expect(container.querySelectorAll('h1')).toHaveLength(0)
     expect(container.querySelector('.can-tra-rong')).toBeNull()
+  })
+
+  it('hiện giá thuê theo tháng nhân tỷ lệ ngày ở, không nhân giá tháng với số ngày', async () => {
+    await ve(bonKy, null, true)
+    const tienPhong = Array.from(container.querySelectorAll('.nt-dong')).find((dong) => dong.textContent?.includes('Tiền phòng'))!
+    expect(tienPhong.querySelector('.nt-phu')?.textContent).toBe('3.200.000 ₫/tháng × 30/30 ngày')
+    expect(tienPhong.querySelector('.nt-tien')?.textContent).toBe('3.200.000 ₫')
   })
 
   it('không nợ → không có nút Trả', async () => {

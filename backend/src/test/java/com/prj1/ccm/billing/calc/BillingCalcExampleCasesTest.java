@@ -16,13 +16,13 @@ class BillingCalcExampleCasesTest {
         assertThat(ketQua.cacDong())
                 .extracting(DongChiTiet::tenKhoan)
                 .containsExactly(
-                        "Tien phong (12/31 ngay)",
-                        "Tien dien",
-                        "Tien nuoc",
+                        "Tiền phòng (12/31 ngày)",
+                        "Tiền điện",
+                        "Tiền nước",
                         "Phi rac",
                         "Internet",
                         "Gui xe",
-                        "Lam tron"
+                        "Làm tròn"
                 );
         assertThat(ketQua.cacDong().get(6).thanhTien()).isEqualTo(BillingCalcTestFixtures.tien("161.29"));
         assertThat(ketQua.cacDong().stream()
