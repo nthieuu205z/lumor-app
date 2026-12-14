@@ -53,7 +53,6 @@ export function TopBar({ tieuDe, toChuc, onMoMenu, menuDangMo = false, onTim, ch
         <button type="button" className="ux-search" style={{ minWidth: 0 }} aria-label="Tìm nhanh: người thuê, phòng, hợp đồng, hoá đơn (Ctrl K)" onClick={onTim}>
           <Icon name="search" />
           <span className="grow" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Tìm phòng, người, hoá đơn…</span>
-          <span className="search-kbd" aria-hidden="true">⌘K</span>
         </button>
       ) : null}
       <div className="push row">
