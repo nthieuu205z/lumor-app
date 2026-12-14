@@ -36,6 +36,10 @@ class AnhDinhKemRepository {
                 """, (resultSet, rowNum) -> mapAnh(resultSet), id).stream().findFirst();
     }
 
+    List<Long> idAnhTheoDoiTuong(String doiTuongLoai, Long doiTuongId) {
+        return jdbcTemplate.queryForList("SELECT id FROM ANH_DINH_KEM WHERE doi_tuong_loai = ? AND doi_tuong_id = ? ORDER BY id", Long.class, doiTuongLoai, doiTuongId);
+    }
+
     boolean existsByDoiTuong(String doiTuongLoai, Long doiTuongId) {
         Integer dem = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*)

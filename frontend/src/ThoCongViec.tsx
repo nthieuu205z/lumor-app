@@ -11,6 +11,7 @@ import {
   type ChiTietViecTho,
   type ChungTuThanhToanTho,
 } from './workerDashboardApi'
+import { AnhPhongTo } from './design/feedback/AnhPhongTo'
 import { fetchCurrentUser, fetchLienKetAnh } from './api'
 import { managementRequest } from './managementApi'
 import { dinhDangTien } from './design/core/format'
@@ -62,8 +63,8 @@ export function ThoCongViec({ token, mobile = false, initialTicketId }: ThoCongV
   const [moBaoGia, setMoBaoGia] = useState(() => thamSo('baoGia') === '1')
   const [chiTiet, setChiTiet] = useState<ChiTietViecTho | null>(null)
   const [dangTaiChiTiet, setDangTaiChiTiet] = useState(false)
-  const [loiChiTiet, setLoiChiTiet] = useState<string | null>(null)
   const [photoUrls, setPhotoUrls] = useState<Record<number, string>>({})
+  const [loiChiTiet, setLoiChiTiet] = useState<string | null>(null)
 
   const [ghiChuKhaoSat, setGhiChuKhaoSat] = useState('')
   const [dangBaoXong, setDangBaoXong] = useState(false)
@@ -134,7 +135,7 @@ export function ThoCongViec({ token, mobile = false, initialTicketId }: ThoCongV
       .then((d) => {
         if (!active) return
         setKetQua(d.ketQuaSuaChua ?? '')
-        d.anhTruocIds.forEach((pid) => fetchLienKetAnh(token, pid).then((url) => active && setPhotoUrls((m) => ({ ...m, [pid]: url }))).catch(() => {}))
+        d.anhTruocIds.forEach((id) => fetchLienKetAnh(token, id).then((url) => active && setPhotoUrls((urls) => ({ ...urls, [id]: url }))).catch(() => {}))
       })
       .catch((err: Error) => { if (active) setLoiChiTiet(err.message) })
       .finally(() => { if (active) setDangTaiChiTiet(false) })
@@ -328,7 +329,7 @@ export function ThoCongViec({ token, mobile = false, initialTicketId }: ThoCongV
               </div>
               {d.anhTruocIds.length > 0 ? (
                 <div style={styleHang}>
-                  {d.anhTruocIds.map((pid) => photoUrls[pid] ? <img key={pid} src={photoUrls[pid]} alt="Ảnh hiện trạng" style={styleAnh} /> : <span key={pid} style={styleAnh} aria-busy="true" />)}
+                  {d.anhTruocIds.map((pid) => <AnhPhongTo key={pid} alt="Ảnh hiện trạng" src={photoUrls[pid]} nhan={`Xem ảnh #${pid}`} taiAnh={() => fetchLienKetAnh(token, pid)} />)}
                 </div>
               ) : null}
             </Card>
@@ -717,6 +718,5 @@ const styleKhung: CSSProperties = { maxWidth: 720, display: 'grid', gap: 16, ali
 const styleLuoi: CSSProperties = { display: 'grid', gap: 12 }
 const styleHang: CSSProperties = { display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }
 const styleLoi: CSSProperties = { margin: 0, color: 'var(--ma-urgent)' }
-const styleAnh: CSSProperties = { width: 90, height: 90, borderRadius: 6, objectFit: 'cover', background: 'var(--ma-bg-sunken)' }
 const styleTextarea: CSSProperties = { width: '100%', boxSizing: 'border-box', padding: 12, borderRadius: 6, border: '1px solid var(--ma-line-600)', background: 'var(--ma-bg-card)', color: 'var(--ma-text-primary)', font: 'inherit' }
 const styleDrawerOverlay: CSSProperties = { position: 'fixed', inset: 0, background: 'rgba(20, 24, 29, 0.4)', display: 'grid', placeItems: 'center', zIndex: 1000 }
