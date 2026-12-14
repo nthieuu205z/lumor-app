@@ -9,17 +9,16 @@ import { EmptyState } from './design/feedback/EmptyState'
 import { Input, Select } from './design/forms/Field'
 import { DauTrang } from './design/layout/DauTrang'
 import { ChanDinh } from './design/layout/ChanDinh'
-import { NhanMinhHoa } from './design/feedback/NhanMinhHoa'
 import type { TrangProps } from './dinhTuyen'
 import { kiemTraFormTao, useFormTaoHopDong, type FormTaoHopDong } from './HopDongThaoTac'
 import { managementRequest, type Service, type Tenant } from './managementApi'
 import { useMotToa } from './toaDangChon'
 
 /** Ô có nhãn luôn hiện, gợi ý (help) dưới ô, lỗi theo ô. */
-function Muc({ nhan, help, loi, mh, children }: { nhan: string; help?: string; loi?: string; mh?: boolean; children: ReactElement<Record<string, unknown>> }) {
+function Muc({ nhan, help, loi, children }: { nhan: string; help?: string; loi?: string; children: ReactElement<Record<string, unknown>> }) {
   return (
     <label className="field">
-      <span className="label">{nhan}{mh ? <> <NhanMinhHoa>cần backend</NhanMinhHoa></> : null}</span>
+      <span className="label">{nhan}</span>
       {loi ? cloneElement(children, { 'aria-invalid': true }) : children}
       {help ? <span className="help">{help}</span> : null}
       {loi ? <span className="error-text" role="alert">{loi}</span> : null}
@@ -85,8 +84,6 @@ function LuongTao({ token, mobile, dieuHuong, du, tenToa }: Pick<TrangProps, 'to
   const f = useFormTaoHopDong(du.phong, du.nguoiThue, du.dichVu)
   const { form, setForm, applied, setApplied, phongChon, nguoiThueChon } = f
   const [tim, setTim] = useState('')
-  const [cccd, setCccd] = useState('')
-  const [soNguoi, setSoNguoi] = useState('1')
   const [soThang, setSoThang] = useState(12)
   const [cocSuaTay, setCocSuaTay] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -126,18 +123,13 @@ function LuongTao({ token, mobile, dieuHuong, du, tenToa }: Pick<TrangProps, 'to
     setTim(v)
     const t = du.nguoiThue.find((x) => nhanNguoi(x) === v) ?? du.nguoiThue.find((x) => x.soDienThoai === v.trim() || x.hoTen.toLowerCase() === v.trim().toLowerCase())
     setForm((p) => ({ ...p, nguoiThueId: t ? String(t.id) : '' }))
-    const gt = (t?.soGiayTo ?? '').replace(/\D/g, '')
-    setCccd(gt.length === 12 ? gt : '')
   }
 
   const loiForm = kiemTraFormTao(form, 5)
-  const sucChua = phongChon?.sucChua
-  const loiSoNguoi = !(Number(soNguoi) >= 1) || !Number.isInteger(Number(soNguoi)) ? 'Nhập số người ở từ 1.' : sucChua && Number(soNguoi) > sucChua ? `Phòng này ở tối đa ${sucChua} người.` : ''
+  const giayToChe = nguoiThueChon?.soGiayToChe
   const thieuCap: [string, string][] = [
     ...(Object.keys(loiForm) as (keyof FormTaoHopDong)[]).map((k): [string, string] => NHAN_THIEU[k] ?? ['Chưa đủ thông tin', 'thông tin']),
     ...(loiPhong ? [[loiPhong, 'phòng phù hợp'] as [string, string]] : []),
-    ...(/^\d{12}$/.test(cccd) ? [] : [['Chưa có số CCCD', 'số CCCD'] as [string, string]]),
-    ...(loiSoNguoi ? [['Số người ở chưa đúng', 'số người ở'] as [string, string]] : []),
   ]
   const thieu = thieuCap.map((t) => t[0])
   const duDieuKien = thieu.length === 0
@@ -213,12 +205,18 @@ function LuongTao({ token, mobile, dieuHuong, du, tenToa }: Pick<TrangProps, 'to
                 <Input list="hd-nguoi-thue" value={tim} placeholder="Gõ tên hoặc số điện thoại" autoComplete="off" onChange={(e) => timNguoi(e.target.value)} />
               </Muc>
               <datalist id="hd-nguoi-thue">{du.nguoiThue.map((t) => <option key={t.id} value={nhanNguoi(t)} />)}</datalist>
-              <Muc nhan="Số CCCD" mh>
-                <Input inputMode="numeric" maxLength={12} placeholder="12 số" value={cccd} onChange={(e) => setCccd(e.target.value.replace(/\D/g, ''))} />
-              </Muc>
-              <Muc nhan="Số người ở" mh loi={loiSoNguoi && phongChon ? loiSoNguoi : undefined} help={sucChua ? `Phòng này ở tối đa ${sucChua} người.` : undefined}>
-                <Input type="number" min="1" step="1" value={soNguoi} onChange={(e) => setSoNguoi(e.target.value)} />
-              </Muc>
+              <div className="field">
+                <span className="label">Giấy tờ người thuê</span>
+                {nguoiThueChon ? <>
+                  <span className="help">{giayToChe?.includes('*') ? giayToChe : giayToChe ? 'Đã có giấy tờ' : 'Chưa cập nhật giấy tờ'}</span>
+                  <a className="link-more" href={`/nguoi-thue/${nguoiThueChon.id}?tab=giay-to`}>Hồ sơ người thuê</a>
+                </> : <span className="help">Chọn người thuê để xem giấy tờ đã che số.</span>}
+              </div>
+              <div className="field">
+                <span className="label">Người ở cùng</span>
+                <span className="help">Chưa có số người ở cho hợp đồng chưa tạo. Sau khi tạo, mở Thao tác khác → Người ở cùng → Thêm người ở cùng và chọn hồ sơ từng người.</span>
+                {phongChon?.sucChua ? <span className="help">Sức chứa phòng: {phongChon.sucChua} người.</span> : null}
+              </div>
             </div>
           </section>
 

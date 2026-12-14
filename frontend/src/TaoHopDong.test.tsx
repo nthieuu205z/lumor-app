@@ -11,7 +11,7 @@ declare global { var IS_REACT_ACT_ENVIRONMENT: boolean | undefined }
 const TOA = { id: 3, maToa: 'T3', ten: 'An Nhiên Residence', diaChi: 'x', soTang: 2, ngayChotSo: 28, soNgayHanTt: 7, maNganHang: '', tkNganHang: '', nguongThatThoat: '1', batBuocAnhCongTo: false }
 const phong = (id: number, soPhong: string, gia: string) => ({ id, toaNhaId: 3, soPhong, tang: 4, dienTich: '20', sucChua: 2, giaThueMacDinh: gia, loaiPhong: 'x', trangThai: 'TRONG', tenTrangThai: 'Trống' })
 const PHONG = [phong(401, '401', '3600000'), phong(402, '402', '4000000')]
-const NGUOI = [{ id: 7, hoTen: 'Lê Thu Trang', soDienThoai: '0900000007', soGiayTo: '012345678901' }, { id: 8, hoTen: 'Chưa Giấy Tờ', soDienThoai: '0900000008' }]
+const NGUOI = [{ id: 7, hoTen: 'Lê Thu Trang', soDienThoai: '0900000007', soGiayTo: '012345678901', soGiayToChe: '********8901' }, { id: 8, hoTen: 'Chưa Giấy Tờ', soDienThoai: '0900000008' }]
 const DICH_VU = [
   { id: 1, toaNhaId: 3, ten: 'Điện', cachTinh: 'x', cheDoGia: 'x', donVi: 'kWh', laDien: true, dangSuDung: true },
   { id: 2, toaNhaId: 3, ten: 'Nước', cachTinh: 'x', cheDoGia: 'x', donVi: 'm3', laDien: false, dangSuDung: true },
@@ -79,8 +79,8 @@ describe('TaoHopDong một trang', () => {
     expect(chinh()).toHaveLength(1)
     expect(chinh()[0].getAttribute('aria-disabled')).toBe('true')
     expect(container.querySelector('.ma-dautrang-act')?.textContent).toContain('Huỷ')
-    expect(thieu()).toEqual(['Chưa chọn phòng', 'Chưa chọn người thuê', 'Chưa nhập giá thuê', 'Chưa nhập tiền cọc', 'Chưa có số CCCD'])
-    expect(container.textContent).toContain('Còn thiếu: phòng, người thuê, giá thuê, tiền cọc, số CCCD.')
+    expect(thieu()).toEqual(['Chưa chọn phòng', 'Chưa chọn người thuê', 'Chưa nhập giá thuê', 'Chưa nhập tiền cọc'])
+    expect(container.textContent).toContain('Còn thiếu: phòng, người thuê, giá thuê, tiền cọc.')
     await act(async () => { chinh()[0].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })) })
     expect(post()).toBeUndefined()
   })
@@ -154,7 +154,9 @@ describe('TaoHopDong một trang', () => {
     await mount('/hop-dong/moi?toaNhaId=3')
     await go(nhap('Phòng'), '401')
     await go(nhap('Người thuê'), 'Lê Thu Trang · 0900000007')
-    expect((nhap('Số CCCD') as HTMLInputElement).value).toBe('012345678901')
+    expect(container.textContent).toContain('********8901')
+    expect([...container.querySelectorAll('input')].map((i) => i.value)).not.toContain('012345678901')
+    expect(container.querySelector('a[href="/nguoi-thue/7?tab=giay-to"]')?.textContent).toContain('Hồ sơ người thuê')
     await go(nhap('Ngày bắt đầu'), '2026-12-01')
     await go(nhap('Giá thuê mỗi tháng'), '3600000')
     await go(container.querySelector('input[aria-label="Giá riêng của Nước"]')!, '25000')
@@ -169,15 +171,19 @@ describe('TaoHopDong một trang', () => {
     })
   })
 
-  it('người thuê chưa có giấy tờ: phải gõ CCCD 12 số mới đủ; số người ở vượt sức chứa bị báo', async () => {
+  it('người thuê chưa có giấy tờ vẫn tạo được; chỉ dẫn khai báo cư trú thay số nhập giả', async () => {
     await mount('/hop-dong/moi?phongId=401&toaNhaId=3')
     await go(nhap('Người thuê'), '0900000008')
-    expect(thieu()).toContain('Chưa có số CCCD')
-    await go(nhap('Số CCCD'), '012345678901')
-    expect(thieu()).toEqual(['Phòng, thời hạn, giá, dịch vụ đã đủ'])
-    await go(nhap('Số người ở'), '3')
-    expect(thieu()).toEqual(['Số người ở chưa đúng'])
-    expect(container.textContent).toContain('Phòng này ở tối đa 2 người.')
+    expect(chinh()[0].getAttribute('aria-disabled')).toBeNull()
+    expect(container.textContent).toContain('Chưa cập nhật giấy tờ')
+    expect(container.querySelector('a[href="/nguoi-thue/8?tab=giay-to"]')).not.toBeNull()
+    const nhanNhap = [...container.querySelectorAll('label.field .label')].map((l) => l.textContent)
+    expect(nhanNhap).not.toEqual(expect.arrayContaining([expect.stringMatching(/Số CCCD|Số người ở/)]))
+    expect(container.textContent).toContain('Chưa có số người ở cho hợp đồng chưa tạo')
+    expect(container.textContent).toContain('Thao tác khác → Người ở cùng → Thêm người ở cùng')
+    await act(async () => { (chinh()[0] as HTMLElement).click() })
+    expect(JSON.parse(post()![1].body)).toMatchObject({ phongId: 401, nguoiThueId: 8 })
+    expect(dieuHuong).toHaveBeenCalledWith('/hop-dong/99')
   })
 
   it('?phongId= điền sẵn phòng', async () => {
