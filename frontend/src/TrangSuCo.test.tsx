@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import TrangSuCo from './TrangSuCo'
 import { buocHienTai, dieuHuongMacDinh } from './SuCoQuanLy'
+import { KHOA_LUU_TOA, ToaDangChonProvider, useToaDangChon } from './toaDangChon'
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } })
 const nay = new Date().toISOString()
@@ -266,6 +267,103 @@ describe('TrangSuCo (3 nhóm + chi tiết 8 bước)', () => {
     expect(lui.textContent).toBe('← Tất cả sự cố')
     await act(async () => lui.click())
     expect(window.location.search).toBe('')
+  })
+})
+
+describe('Mời thợ khi ghi sự cố', () => {
+  const dsTho = '/api/yeu-cau-sua-chua/tho?toaNhaId='
+  const phieu = '/api/yeu-cau-sua-chua'
+  const field = <T extends HTMLElement>(label: string) => Array.from(container.querySelectorAll<HTMLLabelElement>('form label')).find((l) => l.querySelector('.label')?.textContent === label)?.control as T | undefined
+  const moiTho = () => field<HTMLSelectElement>('Mời thợ (không bắt buộc)')
+  const chon = (el: HTMLSelectElement, value: string) => act(async () => {
+    el.value = value; el.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  const nhap = (el: HTMLInputElement | HTMLTextAreaElement, value: string) => act(async () => {
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')!.set!.call(el, value)
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  function KhungToa() {
+    const { chon } = useToaDangChon()
+    return <><button onClick={() => chon(1)}>Toà A</button><button onClick={() => chon(2)}>Toà B</button><TrangSuCo token="m" vaiTro="QUAN_LY" mobile={false} thamSo={{}} dieuHuong={dieuHuong} /></>
+  }
+  async function moForm(taiTho: (toa: number) => Promise<Response>) {
+    const fetchGoc = globalThis.fetch
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url === '/api/toa-nha') return json([{ id: 1, ten: 'Toà A' }, { id: 2, ten: 'Toà B' }])
+      if (url === '/api/toa-nha/2/phong') return json([{ id: 22, soPhong: '201' }])
+      if (url.startsWith(`${phieu}?toaNhaId=`)) return json([])
+      if (url.startsWith(dsTho)) return taiTho(Number(url.slice(dsTho.length)))
+      return fetchGoc(input, init)
+    })
+    localStorage.removeItem(KHOA_LUU_TOA)
+    await act(async () => root.render(<ToaDangChonProvider token="m" vaiTro="QUAN_LY" search=""><KhungToa /></ToaDangChonProvider>))
+    await act(async () => nut('Ghi sự cố mới')!.click())
+  }
+  afterEach(() => localStorage.removeItem(KHOA_LUU_TOA))
+
+  it('hiện ô mời bị vô hiệu khi chưa chọn toà, không gọi GET thợ cho form', async () => {
+    const taiTho = vi.fn(async () => json([]))
+    await moForm(taiTho)
+    expect(moiTho()?.disabled).toBe(true)
+    expect(moiTho()?.selectedOptions[0].textContent).toBe('Chọn toà trước')
+    expect(taiTho).not.toHaveBeenCalled()
+  })
+
+  it.each([[200, 'Không có thợ để mời'], [503, 'Không tải được danh sách thợ']])('phân biệt đang tải và kết quả GET %i', async (status, thongBao) => {
+    let tra!: (r: Response) => void
+    const dangTai = new Promise<Response>((resolve) => { tra = resolve })
+    await moForm(() => dangTai)
+    await act(async () => nut('Toà A')!.click())
+    expect(moiTho()?.disabled).toBe(true)
+    expect(moiTho()?.selectedOptions[0].textContent).toBe('Đang tải danh sách thợ…')
+    await act(async () => tra(status === 200 ? json([]) : new Response(null, { status })))
+    expect(moiTho()?.disabled).toBe(true)
+    expect(moiTho()?.selectedOptions[0].textContent).toBe(thongBao)
+  })
+
+  it.each(['4', ''])('gửi multipart với lựa chọn %j, không gọi phân công riêng', async (thoId) => {
+    await moForm(async () => json([{ id: 4, hoTen: 'Thợ A' }]))
+    await chon(field<HTMLSelectElement>('Toà nhà')!, '1')
+    expect(moiTho()?.value).toBe('')
+    if (thoId) await chon(moiTho()!, thoId)
+    await chon(field<HTMLSelectElement>('Phòng')!, '11')
+    await nhap(field<HTMLInputElement>('Hạng mục')!, 'Vòi nước')
+    await nhap(field<HTMLTextAreaElement>('Mô tả sự cố')!, 'Rò nước')
+    await act(async () => nut('Gửi yêu cầu sửa chữa')!.click())
+    const ghi = calls.filter(([, i]) => i?.method === 'POST')
+    expect(ghi.map(([url]) => url)).toEqual([phieu])
+    expect(ghi[0][1]?.body).toBeInstanceOf(FormData)
+    const data = ghi[0][1]!.body as FormData
+    expect(Object.fromEntries(data)).toEqual({ phongId: '11', hangMuc: 'Vòi nước', moTa: 'Rò nước', mucDo: 'THUONG', ...(thoId ? { thoId: '4' } : {}) })
+  })
+
+  it('đổi toà xoá lựa chọn cũ, giữ mô tả và bỏ phản hồi GET thợ đến muộn', async () => {
+    let tra!: (r: Response) => void
+    const cham = new Promise<Response>((resolve) => { tra = resolve })
+    await moForm(async (toa) => toa === 1 ? json([{ id: 4, hoTen: 'Thợ A' }]) : cham)
+    await act(async () => nut('Toà A')!.click())
+    await chon(moiTho()!, '4')
+    await chon(field<HTMLSelectElement>('Phòng')!, '11')
+    await nhap(field<HTMLTextAreaElement>('Mô tả sự cố')!, 'Giữ bản nháp')
+    await act(async () => nut('Toà B')!.click())
+    expect(moiTho()?.value).toBe('')
+    expect(moiTho()?.textContent).not.toContain('Thợ A')
+    expect(field<HTMLSelectElement>('Phòng')?.value).toBe('')
+    expect(field<HTMLTextAreaElement>('Mô tả sự cố')?.value).toBe('Giữ bản nháp')
+    await act(async () => nut('Toà A')!.click())
+    await act(async () => tra(json([{ id: 5, hoTen: 'Thợ B' }])))
+    expect(Array.from(moiTho()!.options).map((o) => o.value)).toEqual(['', '4'])
+    expect(moiTho()?.value).toBe('')
+    expect(field<HTMLSelectElement>('Phòng')?.value).toBe('')
+  })
+
+  it('hiển thị lời mời chờ thợ nhận, chưa giao việc', async () => {
+    DATA = [yc(1, { trangThai: 'DA_TIEP_NHAN', loiMoi: { ma: 'moi-fixture', thoId: 4, tenTho: 'Thợ A' } })]
+    await mo(1)
+    expect(container.querySelector('[data-repair-detail="1"]')?.textContent).toContain('Thợ A · chờ phản hồi')
+    expect(hang()[0].textContent).toContain('Chờ thợ nhận lời')
+    expect(hang()[0].textContent).not.toContain('Đã giao thợ')
   })
 })
 

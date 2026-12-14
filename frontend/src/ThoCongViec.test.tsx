@@ -165,6 +165,7 @@ describe('ThoCongViec Component', () => {
       goi.push({ url: u, method: init?.method ?? 'GET', body: init?.body as string | undefined })
       if (u === '/api/tho/loi-moi-sua-chua') return new Response(JSON.stringify(moi), { status: 200 })
       if (u === '/api/tho/cong-viec/95/phan-hoi-loi-moi') {
+        if (JSON.parse(String(init?.body)).nhan) ds = [{ ...mockJobList[0], id: 95, hangMuc: 'Nước', trangThaiHieuLuc: 'DA_PHAN_CONG' }]
         moi = []
         return new Response(null, { status: 204 })
       }
@@ -200,6 +201,23 @@ describe('ThoCongViec Component', () => {
     expect(goi.find((r) => r.url.endsWith('/phan-hoi-loi-moi'))?.body).toBe(JSON.stringify({ ma: 'ma-hien-hanh', nhan }))
     expect(container.textContent).not.toContain('Lời mời sửa chữa')
     expect(goi.filter((r) => r.url.startsWith('/api/tho/cong-viec?')).length).toBeGreaterThan(1)
+    expect(Boolean(container.querySelector('[data-testid="worker-task-row-95"]'))).toBe(nhan)
+  })
+
+  it('khi trở lại màn việc, tải lời mời mới và có thể thử lại nếu GET lỗi', async () => {
+    const moi: unknown[] = []
+    await hienThi([], '/viec-cua-toi', { moi })
+    expect(nutTheoNhan('Nhận lời mời')).toBeUndefined()
+    const fetchGoc = globalThis.fetch
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
+      loaiBo(input) === '/api/tho/loi-moi-sua-chua' ? Promise.resolve(new Response(null, { status: 503 })) : fetchGoc(input, init))
+    await act(async () => window.dispatchEvent(new Event('focus')))
+    expect(container.textContent).toContain('Không tải được lời mời')
+    moi.push({ id: 95, hangMuc: 'Nước', toaNha: 'Toà Q', soPhong: '301', loiMoi: { ma: 'moi-fixture' } })
+    vi.stubGlobal('fetch', fetchGoc)
+    await act(async () => nutTheoNhan('Tải lại lời mời')!.click())
+    expect(container.textContent).not.toContain('Không tải được lời mời')
+    expect(nutTheoNhan('Nhận lời mời')).toBeDefined()
   })
 
   it('máy tính: khối Làm trước có hạng mục, toà, phòng; chỉ một h1 và hai tab', async () => {
