@@ -198,7 +198,7 @@ public class HopCatService {
                 .stream().anyMatch(ma -> danhSachCauHinh.stream().anyMatch(c -> c.ma().equals(ma)));
     }
 
-    Long timToChucIdHoac404(String ma) {
+    public Long timToChucIdHoac404(String ma) {
         timCauHinh(ma);
         Long id = timToChucId(ma);
         if (id == null) {

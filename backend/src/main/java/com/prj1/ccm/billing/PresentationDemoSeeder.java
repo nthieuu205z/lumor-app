@@ -249,7 +249,7 @@ public class PresentationDemoSeeder implements CommandLineRunner {
             for (int q=0; q<5; q++) repairs.create(q==0?rooms.get(11).room():rooms.get(q).room(),q,manager,workers[b%2],q==0);
             for (int q=0; q<5; q++) {
                 Long appointment=portal.datLichHen(new YeuCauDatLichHen(personName(150+b*5+q),phone(tienTo,150+b*5+q),
-                        "khach"+(b*5+q)+"@example.invalid",returning.room(),building,ref.plusDays(1+q).atTime(9+q,0),"Lịch xem mô phỏng; khách quan tâm phòng có cửa sổ"));
+                        "khach"+(b*5+q)+"@example.invalid",returning.room(),building,ref.plusDays(1+q).atTime(9+q,0),"Lịch xem mô phỏng; khách quan tâm phòng có cửa sổ"), toChuc);
                 if(q==1) portal.capNhatTrangThaiLichHen(appointment,"DA_XAC_NHAN",manager);
                 if(q==2) portal.capNhatTrangThaiLichHen(appointment,"HUY",manager);
             }
