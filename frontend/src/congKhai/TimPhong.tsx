@@ -34,7 +34,8 @@ export default function TimPhong({ search }: { search: string }) {
   const trong = laTrong
   const datLai = () => { setSoHien(TRANG); setLoc({ noi: '', gia: '', loai: '', q: '', ti: [], tatca: false }) }
 
-  const qs = new URLSearchParams(Object.entries({ tp: b.tp ?? '', toa: b.toa ?? '', gia: loc.gia, loai: loc.loai, q: loc.q, ti: loc.ti.join(','), tatca: loc.tatca ? '1' : '' }).filter(([, v]) => v))
+  const hopCat = new URLSearchParams(search).get('hopCat') ?? ''
+  const qs = new URLSearchParams(Object.entries({ hopCat, tp: b.tp ?? '', toa: b.toa ?? '', gia: loc.gia, loai: loc.loai, q: loc.q, ti: loc.ti.join(','), tatca: loc.tatca ? '1' : '' }).filter(([, v]) => v))
   const query = qs.size ? `?${qs}` : ''
   // Không kích hoạt định tuyến khi đang gõ; link chi tiết mang bộ lọc về danh sách.
   useEffect(() => {

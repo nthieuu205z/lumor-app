@@ -1581,17 +1581,25 @@ export type LichHenXemPhong = {
   taoLuc: string
 }
 
-export async function fetchPublicToaNha(): Promise<PublicToaNha[]> {
-  const response = await fetch('/api/public/toa-nha')
+export async function fetchPublicHopCat(): Promise<string[]> {
+  const response = await fetch('/api/public/hop-cat')
+  if (!response.ok) throw await toApiError(response, 'Không thể tải danh sách hộp cát.')
+  return response.json()
+}
+
+const truyVanHopCat = (hopCat?: string) => hopCat ? `?${new URLSearchParams({ hopCat })}` : ''
+
+export async function fetchPublicToaNha(hopCat?: string): Promise<PublicToaNha[]> {
+  const response = await fetch(`/api/public/toa-nha${truyVanHopCat(hopCat)}`)
   if (!response.ok) {
     throw await toApiError(response, 'Không thể tải danh sách toà nhà công khai.')
   }
   return response.json()
 }
 
-export async function fetchPublicPhong(toaNhaId?: number, giaToiDa?: number): Promise<PublicPhong[]> {
-  const params = new URLSearchParams()
-  params.set('chiPhongTrong', 'false')
+export async function fetchPublicPhong(toaNhaId?: number, giaToiDa?: number, hopCat?: string): Promise<PublicPhong[]> {
+  const params = new URLSearchParams({ chiPhongTrong: 'false' })
+  if (hopCat) params.set('hopCat', hopCat)
   if (toaNhaId) params.append('toaNhaId', String(toaNhaId))
   if (giaToiDa) params.append('giaDen', String(giaToiDa))
   const qs = params.toString() ? `?${params.toString()}` : ''
@@ -1614,8 +1622,8 @@ export async function fetchPublicPhong(toaNhaId?: number, giaToiDa?: number): Pr
   }))
 }
 
-export async function guiDatLichHen(yeuCau: YeuCauDatLichHen): Promise<KetQuaDatLichHen> {
-  const response = await fetch('/api/public/dat-lich-hen', {
+export async function guiDatLichHen(yeuCau: YeuCauDatLichHen, hopCat?: string): Promise<KetQuaDatLichHen> {
+  const response = await fetch(`/api/public/dat-lich-hen${truyVanHopCat(hopCat)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(yeuCau),

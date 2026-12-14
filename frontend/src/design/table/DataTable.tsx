@@ -24,6 +24,8 @@ export type DataTableProps<T> = {
   getRowId: (row: T) => string | number
   chips?: DataTableChip<T>[]
   timTheo?: (row: T) => string
+  /** Giữ dấu nếu người dùng gõ có dấu; từ khoá không dấu vẫn tìm như cũ. */
+  giuDauKhiCoDau?: boolean
   searchLabel?: string
   bulkActions?: DataTableBulkAction<T>[]
   /** Danh từ đếm trong "Đã chọn N …" và "1–11 trong 11 …". */
@@ -38,7 +40,7 @@ export type DataTableProps<T> = {
   tongHang?: ReactNode[]
 }
 
-export function DataTable<T>({ rows, columns, getRowId, chips = [], timTheo, searchLabel = 'Tìm', bulkActions, noun = 'dòng', pageSize = 10, rowLabel, rowProps, defaultChip, tongHang }: DataTableProps<T>) {
+export function DataTable<T>({ rows, columns, getRowId, chips = [], timTheo, giuDauKhiCoDau, searchLabel = 'Tìm', bulkActions, noun = 'dòng', pageSize = 10, rowLabel, rowProps, defaultChip, tongHang }: DataTableProps<T>) {
   const [tuKhoa, setTuKhoa] = useState('')
   const [chip, setChip] = useState<string | null>(defaultChip ?? null)
   const [sapXep, setSapXep] = useState<{ cot: string; chieu: ChieuSapXep } | null>(null)
@@ -46,10 +48,10 @@ export function DataTable<T>({ rows, columns, getRowId, chips = [], timTheo, sea
   const [chon, setChon] = useState<Set<string | number>>(new Set())
 
   // Số đếm của chip tính trên danh sách đã qua ô tìm.
-  const timDuoc = useMemo(() => (timTheo && tuKhoa ? apDungBang(rows, { tuKhoa, timTheo }).hienThi : rows), [rows, tuKhoa, timTheo])
+  const timDuoc = useMemo(() => (timTheo && tuKhoa ? apDungBang(rows, { tuKhoa, timTheo, giuDauKhiCoDau }).hienThi : rows), [rows, tuKhoa, timTheo, giuDauKhiCoDau])
   const dem = useMemo(() => demTheoChip(timDuoc, Object.fromEntries(chips.map((c) => [c.key, c.match]))), [timDuoc, chips])
   const kq = apDungBang(rows, {
-    tuKhoa, timTheo, loc: chips.find((c) => c.key === chip)?.match, sapXep, trang, coTrang: pageSize,
+    tuKhoa, timTheo, giuDauKhiCoDau, loc: chips.find((c) => c.key === chip)?.match, sapXep, trang, coTrang: pageSize,
     layGiaTri: (d, cot) => columns.find((c) => c.key === cot)?.sortValue?.(d),
   })
   const daChon = rows.filter((r) => chon.has(getRowId(r)))

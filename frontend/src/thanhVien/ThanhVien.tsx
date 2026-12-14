@@ -118,7 +118,7 @@ export default function ThanhVien({ token }: { token: string }) {
       {dangTai ? <div role="status" aria-label="Đang tải" className="skel skel-line" /> : tab !== 'ma' ? (
         nhom[tab].length === 0 ? <EmptyState title="Nhóm này chưa có thành viên." /> : (
           <Card><DataTable key={tab} rows={nhom[tab]} columns={cotTV} getRowId={(d) => d.id ?? `moi-${d.emailChe}-${d.vaiTro}-${d.toaNhaIds.join()}`}
-            timTheo={(d) => `${d.hoTen ?? ''} ${d.emailChe}`} searchLabel="Tìm tên hoặc email" noun="thành viên" pageSize={10} rowLabel={(d) => d.hoTen ?? d.emailChe} /></Card>)
+            timTheo={(d) => `${d.hoTen ?? ''} ${d.emailChe}`} giuDauKhiCoDau searchLabel="Tìm tên hoặc email" noun="thành viên" pageSize={10} rowLabel={(d) => d.hoTen ?? d.emailChe} /></Card>)
       ) : (
         ma.length === 0 ? <EmptyState title="Chưa có mã tham gia." actionLabel="Tạo mã tham gia" onAction={() => setDialog({ loai: 'tao-ma' })} /> : (
           <Card><DataTable rows={ma} columns={cotMa} getRowId={(m) => m.id} noun="mã" pageSize={10} rowLabel={(m) => `mã …${m.maCuoi}`} /></Card>)

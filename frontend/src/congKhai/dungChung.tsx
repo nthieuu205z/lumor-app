@@ -1,6 +1,6 @@
 import { createContext, createElement, useContext, useEffect, useRef, useState, type ElementType, type ReactNode } from 'react'
 import { hasAllAmenities } from '../roomAmenities'
-import { fetchPublicPhong, fetchPublicToaNha, type PublicDichVu, type PublicPhong, type PublicToaNha } from '../api'
+import { fetchPublicHopCat, fetchPublicPhong, fetchPublicToaNha, type PublicDichVu, type PublicPhong, type PublicToaNha } from '../api'
 
 export const so = (n: number) => new Intl.NumberFormat('vi-VN').format(n)
 export const thanhPho = (diaChi?: string) => (diaChi ?? '').split(',').pop()!.trim()
@@ -87,20 +87,20 @@ const NguCanh = createContext<DuLieuCongKhai>({ toa: [], phong: [], dangTai: tru
 export const useDuLieuCongKhai = () => useContext(NguCanh)
 export const NhaCungCapDuLieu = NguCanh.Provider
 
-export function useTaiDuLieuCongKhai(): DuLieuCongKhai {
-  const [d, setD] = useState<{ toa: PublicToaNha[]; phong: PublicPhong[] }>({ toa: [], phong: [] })
+export function useTaiDuLieuCongKhai(hopCat?: string): DuLieuCongKhai & { hopCats: string[] } {
+  const [d, setD] = useState<{ toa: PublicToaNha[]; phong: PublicPhong[]; hopCats: string[] }>({ toa: [], phong: [], hopCats: [] })
   const [dangTai, setDangTai] = useState(true)
   const [loi, setLoi] = useState<string | null>(null)
   const [lan, setLan] = useState(0)
   useEffect(() => {
     let song = true
     setDangTai(true); setLoi(null)
-    Promise.all([fetchPublicToaNha(), fetchPublicPhong()])
-      .then(([toa, phong]) => { if (song) setD({ phong, toa: toa.filter((t) => phong.some((p) => p.toaNhaId === t.id)) }) }) // toà chưa có phòng công khai thì không hiện
+    Promise.all([fetchPublicToaNha(hopCat), fetchPublicPhong(undefined, undefined, hopCat), hopCat ? Promise.resolve([]) : fetchPublicHopCat()])
+      .then(([toa, phong, hopCats]) => { if (song) setD({ phong, hopCats, toa: toa.filter((t) => phong.some((p) => p.toaNhaId === t.id)) }) }) // toà chưa có phòng công khai thì không hiện
       .catch((e: unknown) => { if (song) setLoi(e instanceof Error ? e.message : 'Không thể tải danh sách phòng công khai.') })
       .finally(() => { if (song) setDangTai(false) })
     return () => { song = false }
-  }, [lan])
+  }, [lan, hopCat])
   return { ...d, dangTai, loi, taiLai: () => setLan((n) => n + 1) }
 }
 

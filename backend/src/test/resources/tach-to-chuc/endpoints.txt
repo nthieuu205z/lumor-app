@@ -45,10 +45,12 @@ GET /api/lich-hen
 GET /api/nguoi-dung/vai-tro
 GET /api/nguoi-thue
 GET /api/nguoi-thue/{nguoiThueId}
+GET /api/nguoi-thue/{nguoiThueId}/anh
 GET /api/nguoi-thue/{nguoiThueId}/ghi-chu
 GET /api/nhat-ky-thao-tac
 GET /api/phong/{phongId}/bang-gia-dich-vu
 GET /api/phong/{phongId}/tai-san
+MIEN GET /api/public/hop-cat
 MIEN GET /api/public/phong
 MIEN GET /api/public/phong/{id}
 MIEN GET /api/public/toa-nha

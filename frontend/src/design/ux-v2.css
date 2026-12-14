@@ -286,7 +286,7 @@ a.vstep:hover .tt { color: var(--ma-text-link); }
   .cmdk-i { min-height: 48px; }
   .ux-top .icon-btn { width: 44px; height: 44px; }
   .sb-toa { min-height: 44px; }
-  .ux-search { height: 44px; } .ux-search .search-kbd { display: none; }
+  .ux-search { height: 44px; }
   .seg button { height: 44px; }
   .td-person { min-height: 44px; } .gtable .xbtn { width: 44px; height: 44px; }
   .ma-app-shell .nav-item { min-height: 44px; }

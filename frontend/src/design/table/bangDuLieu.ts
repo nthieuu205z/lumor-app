@@ -5,6 +5,7 @@ export type TuyChonBang<T> = {
   tuKhoa?: string
   /** Chuỗi để tìm theo từ khoá (đã gộp các cột cần tìm). */
   timTheo?: (dong: T) => string
+  giuDauKhiCoDau?: boolean
   /** Bộ lọc của chip đang bật; không có = tất cả. */
   loc?: (dong: T) => boolean
   sapXep?: { cot: string; chieu: ChieuSapXep } | null
@@ -29,9 +30,16 @@ export function chuanHoaTimKiem(s: string): string {
   return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'd').toLowerCase().trim()
 }
 
+const chuanHoaGiuDau = (s: string) => s.trim().toLowerCase().normalize('NFC')
+
 export function apDungBang<T>(dong: readonly T[], tc: TuyChonBang<T> = {}): KetQuaBang<T> {
-  const tuKhoa = chuanHoaTimKiem(tc.tuKhoa ?? '')
-  const ketQua = dong.filter((d) => (!tc.loc || tc.loc(d)) && (!tuKhoa || !tc.timTheo || chuanHoaTimKiem(tc.timTheo(d)).includes(tuKhoa)))
+  const goc = chuanHoaGiuDau(tc.tuKhoa ?? '')
+  const khongDau = chuanHoaTimKiem(goc)
+  const giuDau = tc.giuDauKhiCoDau && goc !== khongDau
+  // So cả từ khi gõ có dấu: “Hà” không phải phần tên “nhà” hay “Hàng”.
+  const chuanHoa = giuDau ? (s: string) => ` ${chuanHoaGiuDau(s).replace(/\s+/g, ' ')} ` : chuanHoaTimKiem
+  const tuKhoa = chuanHoa(goc)
+  const ketQua = dong.filter((d) => (!tc.loc || tc.loc(d)) && (!goc || !tc.timTheo || chuanHoa(tc.timTheo(d)).includes(tuKhoa)))
 
   if (tc.sapXep && tc.layGiaTri) {
     const { cot, chieu } = tc.sapXep

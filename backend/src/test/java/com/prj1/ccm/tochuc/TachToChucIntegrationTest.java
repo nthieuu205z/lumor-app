@@ -264,6 +264,75 @@ class TachToChucIntegrationTest {
         assertThat(thayMarker).isTrue();
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"CHU", "QL"})
+    void pccc_ghiDuNamThaoTacVaNhatKy(String vaiTro) throws Exception {
+        var f = new HaiToChucFixture(jdbc, tokens, thanhVienRepo);
+        var t = f.a;
+        long nguoiGhi = t.thanhVien().get(vaiTro);
+        long toa = t.toaNhaId();
+        if (vaiTro.equals("CHU")) {
+            jdbc.update("INSERT INTO PHAN_QUYEN_TOA(nguoi_dung_id, toa_nha_id) VALUES (?, ?)", nguoiGhi, toa);
+        }
+        String token = f.token(nguoiGhi);
+        String pccc = "/api/toa-nha/" + toa + "/pccc";
+        Map<String, Integer> ketQua = Map.of("POST ho-so", 201, "POST thiet-bi", 201, "PUT thiet-bi/{id}", 200,
+                "POST kiem-tra", 201, "PUT lich-kiem-tra", 204);
+        var bodies = EndpointDanhMuc.bodies();
+        for (var e : ketQua.entrySet()) {
+            String[] p = e.getKey().split(" ", 2);
+            String mau = "/api/toa-nha/{toaNhaId}/pccc/" + p[1];
+            var than = p[1].equals("kiem-tra")
+                    ? new EndpointDanhMuc.Than("{\"ngayKiemTra\":\"2020-01-15\",\"hangMuc\":[{\"ten\":\"Loi thoat\",\"dat\":false}]}", false)
+                    : bodies.get(p[0] + " " + mau);
+            assertThat(mockMvc.perform(yeuCau(p[0], thayBien(mau, t), than, t, token)).andReturn().getResponse().getStatus())
+                    .as(e.getKey()).isEqualTo(e.getValue());
+        }
+        mockMvc.perform(get(pccc).header("Authorization", "Bearer " + token))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.kiemTra[0].dat").value(false))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.ngayKiemTraTiep").value("2041-01-01"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.hoSo.length()").value(2))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.thietBi.length()").value(2));
+        assertThat(jdbc.queryForList("SELECT hanh_dong FROM NHAT_KY_THAO_TAC WHERE nguoi_dung_id = ?", String.class, nguoiGhi))
+                .containsExactlyInAnyOrder("THEM_HO_SO_PCCC", "LUU_THIET_BI_PCCC", "LUU_THIET_BI_PCCC", "GHI_KIEM_TRA_PCCC", "DOI_LICH_PCCC");
+    }
+
+    @Test
+    void pccc_khongGhiNgoaiPhamViHoacSaiVaiTro() throws Exception {
+        var f = new HaiToChucFixture(jdbc, tokens, thanhVienRepo);
+        var t = f.a;
+        long toaKhac = jdbc.queryForObject("""
+                INSERT INTO TOA_NHA(to_chuc_id, ma_toa, ten, dia_chi, so_tang, ngay_chot_so, so_ngay_han_tt, tk_ngan_hang, nguong_that_thoat, ma_ngan_hang)
+                SELECT to_chuc_id, 'PCCC-B', 'Toa B', dia_chi, so_tang, ngay_chot_so, so_ngay_han_tt, tk_ngan_hang, nguong_that_thoat, ma_ngan_hang
+                FROM TOA_NHA WHERE id = ? RETURNING id
+                """, Long.class, t.toaNhaId());
+        String ql = f.token(t.thanhVien().get("QL"));
+        String chuKhac = f.token(f.b.thanhVien().get("CHU"));
+        String qtht = f.token(com.prj1.ccm.support.TaiKhoanThu.tao(jdbc, "QTHT", null));
+        for (String vai : List.of("THO", "NT")) {
+            jdbc.update("INSERT INTO PHAN_QUYEN_TOA(nguoi_dung_id, toa_nha_id) VALUES (?, ?)", t.thanhVien().get(vai), t.toaNhaId());
+        }
+        var bodies = EndpointDanhMuc.bodies();
+        var truoc = checksum();
+        for (String e : EndpointDanhMuc.ghi().stream().filter(s -> s.contains("/pccc/")).toList()) {
+            String[] p = e.split(" ", 2);
+            String url = thayBien(p[1], t);
+            String urlToaKhac = p[1].replace("{toaNhaId}", String.valueOf(toaKhac))
+                    .replace("{id}", String.valueOf(t.phu("pcccThietBiId")));
+            var than = bodies.get(e);
+            assertThat(mockMvc.perform(yeuCau(p[0], urlToaKhac, than, t, ql)).andReturn().getResponse().getStatus())
+                    .as("QL sang toà khác: %s", e).isEqualTo(403);
+            assertThat(mockMvc.perform(yeuCau(p[0], url, than, t, chuKhac)).andReturn().getResponse().getStatus())
+                    .as("CHU tổ chức khác: %s", e).isEqualTo(404);
+            for (String token : List.of(f.token(t.thanhVien().get("THO")), f.token(t.thanhVien().get("NT")), qtht)) {
+                assertThat(mockMvc.perform(yeuCau(p[0], url, than, t, token)).andReturn().getResponse().getStatus())
+                        .as("Sai vai trò: %s", e).isEqualTo(403);
+            }
+        }
+        assertThat(checksum()).isEqualTo(truoc);
+    }
+
     /** Spec §2 (S2): token chưa chọn tổ chức - mọi handler nghiệp vụ 403 CHUA_CHON_TO_CHUC; nhóm mức tài khoản không bị chặn nhầm. */
     @Test
     void tokenKhongThanhVien_moiHandlerNghiepVu403ChuaChonToChuc_nhomTaiKhoanKhongBiChan() throws Exception {

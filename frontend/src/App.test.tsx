@@ -152,7 +152,9 @@ describe('App role navigation', () => {
     expect(mountedApp.container.textContent).toContain('Quản lý toà nhà')
     expect(mountedApp.container.textContent).not.toContain('Không gian quản lý')
     expect(mountedApp.container.textContent).not.toContain('Tháng 09/2026')
-    expect(mountedApp.container.querySelector('button[aria-label^="Tìm nhanh"]')).not.toBeNull()
+    const timNhanh = mountedApp.container.querySelector<HTMLButtonElement>('button[aria-label^="Tìm nhanh"]')
+    expect(timNhanh?.textContent).toContain('Tìm phòng, người, hoá đơn')
+    expect(timNhanh?.textContent).not.toContain('⌘K')
     expect(mountedApp.container.querySelector('.crumb')).toBeNull()
   })
 

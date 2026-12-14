@@ -39,17 +39,17 @@ class PublicPortalServiceTest {
     }
 
     @Test void bookingRejectsRoomFromAnotherBuildingBeforeInsert() {
-        when(repository.toaNhaDangCongKhai(1L)).thenReturn(true);
+        when(repository.toaNhaDangCongKhai(1L, null)).thenReturn(true);
         when(repository.phongThuocToa(9L, 1L)).thenReturn(false);
-        assertThatThrownBy(() -> service.datLichHen(new YeuCauDatLichHen("Khách mới", "0900000009", null, 9L, 1L, LocalDateTime.parse("2026-11-05T10:00:00"), null)))
+        assertThatThrownBy(() -> service.datLichHen(new YeuCauDatLichHen("Khách mới", "0900000009", null, 9L, 1L, LocalDateTime.parse("2026-11-05T10:00:00"), null), null))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("không thuộc");
         verify(repository, never()).luuLichHen(any());
     }
 
     @Test void publicReadsNeverWriteAndHourlyJobSynchronizesOnlyPublishedBuildings() {
-        service.layDanhSachToaNha();
-        service.layDanhSachPhong(1L, null, null, null, null, true);
-        service.layChiTietPhong(5L);
+        service.layDanhSachToaNha(null);
+        service.layDanhSachPhong(1L, null, null, null, null, true, null);
+        service.layChiTietPhong(5L, null);
         verifyNoInteractions(rooms);
         when(repository.layIdToaNhaDangDang()).thenReturn(List.of(1L, 3L));
         service.dongBoPhongToaDangDang();
@@ -59,8 +59,8 @@ class PublicPortalServiceTest {
     }
 
     @Test void bookingOnUnpublishedBuildingIs404BeforeInsert() {
-        when(repository.toaNhaDangCongKhai(1L)).thenReturn(false);
-        assertThatThrownBy(() -> service.datLichHen(new YeuCauDatLichHen("Khách mới", "0900000009", null, null, 1L, LocalDateTime.parse("2026-11-05T10:00:00"), null)))
+        when(repository.toaNhaDangCongKhai(1L, null)).thenReturn(false);
+        assertThatThrownBy(() -> service.datLichHen(new YeuCauDatLichHen("Khách mới", "0900000009", null, null, 1L, LocalDateTime.parse("2026-11-05T10:00:00"), null), null))
                 .isInstanceOfSatisfying(ResponseStatusException.class, e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
         verify(repository, never()).luuLichHen(any());
     }

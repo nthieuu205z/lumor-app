@@ -36,8 +36,8 @@ public class PublicPortalService {
         this.thongBaoService = thongBaoService;
     }
 
-    public List<PublicToaNhaDto> layDanhSachToaNha() {
-        return publicPortalRepository.layDanhSachToaNha();
+    public List<PublicToaNhaDto> layDanhSachToaNha(Long toChucId) {
+        return publicPortalRepository.layDanhSachToaNha(toChucId);
     }
 
     public List<PublicPhongDto> layDanhSachPhong(
@@ -46,19 +46,20 @@ public class PublicPortalService {
             BigDecimal giaDen,
             String loaiPhong,
             String tuKhoa,
-            Boolean chiPhongTrong
+            Boolean chiPhongTrong,
+            Long toChucId
     ) {
         return publicPortalRepository.layDanhSachPhong(
                 toaNhaId, giaTu, giaDen, loaiPhong, tuKhoa, chiPhongTrong,
-                LocalDate.now(clock.withZone(ZONE_VN)));
+                LocalDate.now(clock.withZone(ZONE_VN)), toChucId);
     }
 
-    public Optional<PublicPhongDto> layChiTietPhong(Long phongId) {
-        return publicPortalRepository.layChiTietPhong(phongId, LocalDate.now(clock.withZone(ZONE_VN)));
+    public Optional<PublicPhongDto> layChiTietPhong(Long phongId, Long toChucId) {
+        return publicPortalRepository.layChiTietPhong(phongId, LocalDate.now(clock.withZone(ZONE_VN)), toChucId);
     }
 
     @Transactional
-    public Long datLichHen(YeuCauDatLichHen yeuCau) {
+    public Long datLichHen(YeuCauDatLichHen yeuCau, Long toChucId) {
         if (yeuCau == null) throw new IllegalArgumentException("Yêu cầu đặt lịch hẹn không được rỗng");
         if (yeuCau.hoTen() == null || yeuCau.hoTen().trim().length() < 2) {
             throw new IllegalArgumentException("Họ tên phải có ít nhất 2 ký tự");
@@ -68,12 +69,12 @@ public class PublicPortalService {
         }
         Long toaNhaId = yeuCau.toaNhaId();
         if (toaNhaId == null && yeuCau.phongId() != null) {
-            toaNhaId = publicPortalRepository.layChiTietPhong(yeuCau.phongId(), LocalDate.now(clock.withZone(ZONE_VN)))
+            toaNhaId = layChiTietPhong(yeuCau.phongId(), toChucId)
                     .map(PublicPhongDto::toaNhaId)
                     .orElse(null);
         }
         if (toaNhaId == null) throw new IllegalArgumentException("Toà nhà không hợp lệ");
-        if (!publicPortalRepository.toaNhaDangCongKhai(toaNhaId)) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        if (!publicPortalRepository.toaNhaDangCongKhai(toaNhaId, toChucId)) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         if (yeuCau.phongId() != null && !publicPortalRepository.phongThuocToa(yeuCau.phongId(), toaNhaId)) {
             throw new IllegalArgumentException("Phòng không thuộc toà nhà đã chọn");
         }

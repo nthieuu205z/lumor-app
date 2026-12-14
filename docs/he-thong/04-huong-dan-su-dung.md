@@ -150,7 +150,7 @@ Việc hằng ngày:
 2. **Sự cố** `/su-co`: tiếp nhận → phân công thợ → duyệt/từ chối báo giá của thợ → khi thợ báo xong, chờ khách xác nhận (hoặc tự đóng sau 72 giờ) → ghi chi phí (chủ nhà hay người thuê chịu) → trả tiền thợ.
 3. **Chỉ số và kỳ**: `/chu-ky` như phần Chủ (ghi chỉ số, chốt kỳ, tạo nháp, phát hành).
 4. **Thu tiền**: kiểm sao kê khi nhận thông báo "đã chuyển khoản", ghi thu.
-5. **Lịch xem phòng** `/lich-hen`: gọi khách, đổi trạng thái `CHO_XAC_NHAN` → `DA_XAC_NHAN` → `DA_XEM` hoặc `HUY`.
+5. **Lịch xem phòng** `/lich-hen`: tìm khách bằng tên (có thể gõ không dấu) hoặc một phần số điện thoại. Kết quả theo tòa và trạng thái đang chọn. Gọi khách, đổi trạng thái `CHO_XAC_NHAN` → `DA_XAC_NHAN` → `DA_XEM` hoặc `HUY`.
 6. **Báo cho cư dân**: gửi thông báo chung (xem trước rồi gửi; có thể đính kèm tệp).
 7. **Hợp đồng/người ở cùng**: duyệt hoặc từ chối đề xuất của khách thuê; ghi ngày rời phòng.
 

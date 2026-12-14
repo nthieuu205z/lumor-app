@@ -38,7 +38,7 @@ const NGUOI: Record<VaiTro, { id: number; hoTen: string; soDienThoai: string; va
 
 let posts: Array<{ url: string; body: Record<string, unknown> }> = []
 let vaiTroDangNhap: VaiTro = 'CHU'
-function mockFetch(opts: { me?: VaiTro; datLichLoi?: boolean; chuaDangPhongNao?: boolean } = {}) {
+function mockFetch(opts: { me?: VaiTro; datLichLoi?: boolean; chuaDangPhongNao?: boolean; demo?: boolean } = {}) {
   posts = []
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.pathname : input.url
@@ -46,9 +46,11 @@ function mockFetch(opts: { me?: VaiTro; datLichLoi?: boolean; chuaDangPhongNao?:
     if (url === '/api/health') return json({ status: 'UP', database: 'UP' })
     if (url === '/api/auth/me') return opts.me ? json(meMau(NGUOI[opts.me])) : new Headers(init?.headers).get('Authorization') === 'Bearer header.payload.signature' ? json(meMau(NGUOI[vaiTroDangNhap])) : json({ thongBao: 'Chưa đăng nhập' }, 401)
     if (url === '/api/auth/login') return json(dangNhapMau(NGUOI[vaiTroDangNhap]))
-    if (url === '/api/public/toa-nha') return json(opts.chuaDangPhongNao ? [] : TOA)
-    if (url.startsWith('/api/public/phong')) return json(opts.chuaDangPhongNao ? [] : PHONG)
-    if (url === '/api/public/dat-lich-hen') return opts.datLichLoi ? json({ thongBao: 'Phòng này vừa có người đặt.' }, 409) : json({ thanhCong: true, lichHenId: 99, thongBao: 'ok' }, 201)
+    if (url === '/api/public/hop-cat') return json(opts.demo ? ['hop-cat-1', 'hop-cat-2'] : [])
+    const hopCat = new URL(url, 'http://test.local').searchParams.get('hopCat')
+    if (url.startsWith('/api/public/toa-nha')) return json(opts.chuaDangPhongNao ? [] : !opts.demo ? TOA : hopCat === 'hop-cat-2' ? [{ ...TOA[0], id: 22 }] : [])
+    if (url.startsWith('/api/public/phong')) return json(opts.chuaDangPhongNao ? [] : !opts.demo ? PHONG : hopCat === 'hop-cat-2' ? [phong(21, { toaNhaId: 22, soPhong: '101' })] : [])
+    if (url.startsWith('/api/public/dat-lich-hen')) return opts.datLichLoi ? json({ thongBao: 'Phòng này vừa có người đặt.' }, 409) : json({ thanhCong: true, lichHenId: 99, thongBao: 'ok' }, 201)
     if (url === '/api/thong-bao') return json({ thongBao: [], soChuaDoc: 0 })
     return json({ thongBao: 'không có trong mock' }, 404)
   }))
@@ -145,6 +147,32 @@ describe('Phần công khai trong App', () => {
     await act(async () => { window.history.pushState({}, '', '/phong-trong/1'); window.dispatchEvent(new PopStateEvent('popstate')) })
     await cho(() => expect(container.querySelector('h1')?.textContent).toBe('Phòng 101'))
     expect(window.location.pathname).toBe('/phong-trong/1')
+  })
+
+  it('demo chọn hộp cát trước khi tìm, giữ hộp cát qua chọn phòng và gửi lịch', async () => {
+    await mount('/tim-phong', { demo: true })
+    const chon = await vi.waitFor(() => {
+      const link = container.querySelector<HTMLAnchorElement>('a[href="/tim-phong?hopCat=hop-cat-2"]')
+      expect(link).not.toBeNull()
+      return link!
+    })
+    expect(container.querySelector('[data-testid="card-phong-101"]')).toBeNull()
+    await act(async () => chon.click())
+    const phong = await vi.waitFor(() => {
+      const card = container.querySelector<HTMLAnchorElement>('[data-testid="card-phong-101"]')
+      expect(card?.getAttribute('href')).toBe('/phong-trong/21?hopCat=hop-cat-2')
+      return card!
+    })
+    await act(async () => phong.click())
+    await cho(() => expect(container.querySelector('#dat-lich')).not.toBeNull())
+    const form = container.querySelector<HTMLFormElement>('#dat-lich')!
+    await act(async () => {
+      setValue(form.querySelector('input[name="hoTen"]')!, 'Khách thử')
+      setValue(form.querySelector('input[name="soDienThoai"]')!, '0900000008')
+    })
+    await act(async () => form.requestSubmit())
+    await cho(() => expect(posts).toContainEqual({ url: '/api/public/dat-lich-hen?hopCat=hop-cat-2', body: expect.objectContaining({ phongId: 21, toaNhaId: 22 }) }))
+    expect(container.textContent).toContain('99')
   })
 
   it('chưa tổ chức nào đăng phòng: /tim-phong hiện "Chưa có phòng nào đang đăng"', async () => {
