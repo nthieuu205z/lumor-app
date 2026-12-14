@@ -96,10 +96,10 @@ describe('new operational screens', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/toa-nha/3/dich-vu',expect.objectContaining({method:'POST',headers:expect.objectContaining({Authorization:'Bearer manager-token'}),body:JSON.stringify({ten:'Dịch vụ thử',cachTinh:'THEO_CHI_SO',cheDoGia:'CO_DINH',donVi:'kWh',laDien:false})}))
     expect(container.textContent).toContain('Thêm phiên bản giá theo ngày hiệu lực')
   })
-  it('keeps manager safety records read-only while showing real due work', async () => {
+  it.each(['THO', 'NGUOI_THUE', 'QTHT'])('không mở form PCCC cho %s kể cả khi có dữ liệu', async (vaiTro) => {
     vi.stubGlobal('fetch',vi.fn(async(input:RequestInfo|URL)=>String(input)==='/api/toa-nha'?json([{id:3,ten:'Toà C'}]):json({chuKyThang:6,ngayKiemTraTiep:'2026-11-10',soViecDenHan:2,hoSo:[],thietBi:[],kiemTra:[]})))
     root=createRoot(container)
-    await act(async()=>root!.render(<AnToanVanHanh token="manager-token" vaiTro="QUAN_LY"/>))
+    await act(async()=>root!.render(<AnToanVanHanh token="test-token" vaiTro={vaiTro}/>))
     await vi.waitFor(()=>expect(container.textContent).toContain('2 việc đến hạn'))
     expect(container.querySelector('form')).toBeNull()
     expect(container.textContent).not.toContain('Lưu hồ sơ PCCC')
