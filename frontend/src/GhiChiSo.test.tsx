@@ -680,6 +680,122 @@ describe('GhiChiSo mobile screen', () => {
     await vi.waitFor(() => expect(container.querySelector('button[data-save-key="11-22"]')?.textContent).toContain('Lưu, sang 201 · Điện'))
     await vi.waitFor(() => expect(document.activeElement).toBe(container.querySelector('input[name="chiSoCuoi-11-22"]')))
   })
+  describe('quản lý trong bước Ghi chỉ số', () => {
+    const dv = (id: number, chiSoCuoi: string | null = null) => ({ id, tenDichVu: id === 25 ? 'Gas' : 'Nước', donVi: 'm³', chiSoDau: '0', chiSoCuoi, coThayCongTo: false })
+    const rooms = [
+      { id: 11, soPhong: '101', tang: 1, dichVu: [dv(22, '0')] },
+      { id: 12, soPhong: '201', tang: 2, dichVu: [dv(22), dv(21), dv(25)] },
+      { id: 13, soPhong: '301', tang: 3, dichVu: [dv(21), dv(22)] },
+    ]
+    const o = (key: string) => container.querySelector<HTMLInputElement>(`input[name="chiSoCuoi-${key}"]`)!
+    const nut = (nhan: string) => [...container.querySelectorAll('button')].find(b => b.textContent?.trim().startsWith(nhan))!
+    const bam = async (b: HTMLElement) => act(async () => { b.focus(); b.click() })
+    const nhap = (key: string, value: string) => act(async () => setInputValue(o(key), value))
+    async function mo(mobile = false, locked = false, canhBao = false) {
+      const writes: Array<{ url: string; phongId: number; dichVuId: number; chiSoCuoi: string; xacNhanCanhBao?: boolean }> = []
+      let failWater = mobile
+      vi.stubGlobal('fetch', vi.fn(async (req: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(req)
+        if (url === '/api/toa-nha') return jsonResponse([{ id: 1, ten: 'Toà A' }])
+        if (url.endsWith('/ky-thanh-toan')) return jsonResponse([{ id: 8, nam: 2026, thang: 8, trangThai: locked ? 'DA_CHOT' : 'DANG_MO' }])
+        if (url.endsWith('/thieu-chi-so')) return jsonResponse([])
+        if (init?.method === 'POST') {
+          const body = JSON.parse(String(init.body))
+          writes.push({ url, ...body })
+          if (body.dichVuId === 21 && failWater) { failWater = false; return jsonResponse({ thongBao: 'Không lưu được nước 21' }, 500) }
+          return jsonResponse({ ...body, chiSoDau: '0', mucTieuThu: body.chiSoCuoi }, 201)
+        }
+        const phong = structuredClone(rooms)
+        if (canhBao) Object.assign(phong[1].dichVu[2], { thongTinCanhBaoTieuThu: { trungBinhBaKyTruoc: '2', nguongCanhBao: '3' } })
+        return jsonResponse({ tongPhong: 3, daGhi: 1, phong })
+      }))
+      root = createRoot(container)
+      await act(async () => root.render(<GhiChiSo token="meter-token" vaiTro="QUAN_LY" anNutChot kyIdCoDinh={8} mobile={mobile} />))
+      await vi.waitFor(() => expect(o('12-22')).not.toBeNull())
+      return writes
+    }
+
+    it('desktop giới hạn Enter vào danh sách hiện và ánh xạ cột theo ID dù trùng tên', async () => {
+      const writes = await mo()
+      expect(container.querySelectorAll('table')).toHaveLength(1)
+      expect(container.querySelectorAll('thead th[scope="colgroup"]')).toHaveLength(3)
+      expect(o('12-21').getAttribute('aria-label')).toContain('nước #21')
+      expect(o('12-22').getAttribute('aria-label')).toContain('nước #22')
+      expect(o('11-22').value).toBe('0')
+      await bam(nut('Còn thiếu'))
+      expect(o('11-22')).toBeNull()
+      await bam(nut('Đến ô thiếu'))
+      const first = document.activeElement as HTMLInputElement
+      expect(first.name).toMatch(/^chiSoCuoi-12-/)
+      await act(async () => first.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
+      expect(document.activeElement).toBe(o(first.name.replace('chiSoCuoi-12-', '13-')))
+      expect(writes).toEqual([])
+    })
+
+    it('desktop chỉ xác nhận cảnh báo cho đúng công tơ, rồi khôi phục focus khi Escape', async () => {
+      const writes = await mo(false, false, true)
+      await nhap('12-25', '7')
+      const detail = container.querySelector<HTMLButtonElement>('[aria-label="Chi tiết công tơ gas, phòng 201"]')!
+      await bam(detail)
+      const dialog = container.querySelector<HTMLDialogElement>('dialog[open]')!
+      expect(dialog.querySelectorAll('[name^="coThayCongTo-"]')).toHaveLength(1)
+      expect(dialog.querySelector('[name="coThayCongTo-12-25"]')).not.toBeNull()
+      await bam(nut('Xác nhận và lưu'))
+      expect(writes).toEqual([expect.objectContaining({ url: '/api/toa-nha/1/ky-thanh-toan/8/chi-so', dichVuId: 25, phongId: 12, chiSoCuoi: '7', xacNhanCanhBao: true })])
+      if (!dialog.open) await bam(detail)
+      await act(async () => document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
+      expect(container.querySelector('dialog[open]')).toBeNull()
+      expect(document.activeElement).toBe(detail)
+    })
+
+    it('mobile chỉ hiện một phòng, giữ nháp qua điều hướng/lọc và lưu một phần không chuyển phòng', async () => {
+      const writes = await mo(true)
+      expect(container.querySelectorAll('input[name^="chiSoCuoi-"]')).toHaveLength(3)
+      expect(o('13-22')).toBeNull()
+      await nhap('12-22', '0')
+      await bam(nut('Sau'))
+      expect(o('13-22')).not.toBeNull()
+      await bam(nut('Còn thiếu'))
+      await bam(nut('Trước'))
+      expect(o('12-22').value).toBe('0')
+      await bam(nut('Lưu'))
+      expect(writes).toEqual([expect.objectContaining({ phongId: 12, dichVuId: 22, chiSoCuoi: '0' })])
+      expect(o('12-21')).not.toBeNull()
+      expect(o('13-22')).toBeNull()
+    })
+
+    it('mobile giữ lỗi dưới đúng ô, thử lại chỉ ô chưa được server xác nhận và đợi đủ mới sang phòng', async () => {
+      const writes = await mo(true)
+      await nhap('12-22', '1')
+      await nhap('12-21', '2')
+      await nhap('12-25', '3')
+      const save = nut('Lưu')
+      await act(async () => { save.click(); save.click() })
+      expect(writes.at(-1)?.dichVuId).toBe(21)
+      const loi = [...container.querySelectorAll('[role="alert"]')].find(e => e.textContent?.includes('Không lưu được nước 21'))!
+      expect(o('12-21').getAttribute('aria-describedby')?.split(' ')).toContain(loi.id)
+      expect(o('12-21').value).toBe('2')
+      expect(o('12-25').value).toBe('3')
+      expect(o('13-22')).toBeNull()
+      const thanhCong = writes.slice(0, -1).map(p => p.dichVuId)
+      await bam(nut('Lưu'))
+      expect(writes.filter(p => p.dichVuId === 21)).toHaveLength(2)
+      for (const id of thanhCong) expect(writes.filter(p => p.dichVuId === id)).toHaveLength(1)
+      expect(writes.filter(p => p.dichVuId === 22)).toHaveLength(1)
+      expect(writes.filter(p => p.dichVuId === 25)).toHaveLength(1)
+      expect(o('13-22')).not.toBeNull()
+    })
+
+    it('mobile tháng đã khoá chỉ xem, không thể đổi số hay chọn ảnh', async () => {
+      const writes = await mo(true, true)
+      expect(o('12-22').disabled).toBe(true)
+      expect(container.querySelector('input[type="file"]')).toBeNull()
+      expect(container.querySelector('button[data-save-all]')).toBeNull()
+      expect(container.textContent).toContain('Tháng này đã chốt')
+      expect(writes).toEqual([])
+    })
+  })
+
   describe('x8 bước 1 Tháng tính tiền', () => {
     const duLieuHaiPhong = {
       tongPhong: 2,

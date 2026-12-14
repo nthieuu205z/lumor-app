@@ -196,7 +196,9 @@ describe('ChuKyThang', () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(o, v)
       o.dispatchEvent(new Event('input', { bubbles: true }))
     }
-    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Tuỳ chọn công tơ phòng 101"]')!.click())
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Chi tiết công tơ điện, phòng 101"]')!.click())
+    const chiTiet = container.querySelector<HTMLDialogElement>('dialog[open]')!
+    expect(chiTiet.querySelector('[name="coThayCongTo-5-2"]')).toBeNull()
     await act(async () => container.querySelector<HTMLInputElement>('[name="coThayCongTo-5-1"]')!.click())
     await act(async () => {
       nhap(container.querySelector<HTMLInputElement>('[name="chiSoCuoiCongToCu-5-1"]')!, '11')
@@ -204,6 +206,7 @@ describe('ChuKyThang', () => {
       for (const id of [1, 2]) nhap(input(id), '12')
     })
     expect(writes).toEqual([])
+    await act(async () => chiTiet.querySelector<HTMLButtonElement>('button')!.click())
     await act(async () => nut('Lưu 2 chỉ số').click())
     expect(writes).toEqual(['ghi:1', 'ghi:2'])
     expect(container.querySelector('li[aria-current=step]')?.textContent).toContain('Khoá chỉ số')
