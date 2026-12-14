@@ -23,13 +23,22 @@ describe('TaoHopDong một trang', () => {
   let root: Root
   let fetchMock: ReturnType<typeof vi.fn>
   const dieuHuong = vi.fn()
+  let hopDong: Response
+  let taoHopDong: Response
+  const trungNgay = 'Phòng 401 đang có hợp đồng #12 chiếm chỗ đến hết 2026-12-01.'
 
   beforeEach(() => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true
     localStorage.clear()
     dieuHuong.mockClear()
+    hopDong = json([
+      { id: 13, phongId: 403, ngayBatDau: '2024-12-01', ngayKetThuc: '2026-12-01', trangThai: 'HIEU_LUC' },
+      { id: 14, phongId: 402, ngayBatDau: '2024-12-01', ngayKetThuc: '2040-12-01', trangThai: 'DA_THANH_LY' },
+    ])
+    taoHopDong = json({ id: 99 })
     fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-      if (init?.method === 'POST') return json({ id: 99 })
+      if (url === '/api/hop-dong' && init?.method === 'POST') return taoHopDong
+      if (url === '/api/hop-dong?toaNhaId=3') return hopDong
       if (url === '/api/toa-nha') return json([TOA])
       if (url === '/api/toa-nha/3/phong') return json([...PHONG, { ...phong(403, '403', '1'), trangThai: 'DANG_THUE' }])
       if (url === '/api/nguoi-thue') return json(NGUOI)
@@ -76,11 +85,13 @@ describe('TaoHopDong một trang', () => {
     expect(post()).toBeUndefined()
   })
 
-  it('chỉ liệt kê phòng trống; chọn phòng điền giá niêm yết và cọc 2 tháng; Tổng thu khi ký = cọc + tháng đầu', async () => {
+  it('ngày giáp ranh bị loại; hôm sau chọn được phòng và điền giá/cọc như cũ', async () => {
     await mount('/hop-dong/moi?toaNhaId=3')
-    const opts = [...(nhap('Phòng') as HTMLSelectElement).options].map((o) => o.textContent)
-    expect(opts).toEqual(['Chọn phòng', '401 · 20 m² · 3.600.000 ₫/tháng', '402 · 20 m² · 4.000.000 ₫/tháng'])
-    expect(container.textContent).toContain('Chỉ hiện 2 phòng đang trống.')
+    await go(nhap('Ngày bắt đầu'), '2026-12-01')
+    const opts = [...(nhap('Phòng') as HTMLSelectElement).options].map((o) => o.value)
+    expect(opts).toEqual(['', '401', '402'])
+    await go(nhap('Ngày bắt đầu'), '2026-12-02')
+    expect(nhap('Phòng').querySelector('option[value="403"]')).not.toBeNull()
     await go(nhap('Phòng'), '401')
     expect((nhap('Giá thuê mỗi tháng') as HTMLInputElement).value).toBe('3600000')
     expect((nhap('Tiền cọc') as HTMLInputElement).value).toBe('7200000')
@@ -89,6 +100,42 @@ describe('TaoHopDong một trang', () => {
     expect(container.querySelector('[data-tong-thu]')?.textContent).toBe('8.600.000 ₫')
     await go(nhap('Giá thuê mỗi tháng'), '4000000') // đã sửa cọc tay thì cọc không nhảy theo giá
     expect((nhap('Tiền cọc') as HTMLInputElement).value).toBe('5000000')
+  })
+
+  it('phòng điền sẵn bị chặn khi đổi ngày vào khoảng đã có hợp đồng', async () => {
+    await mount('/hop-dong/moi?phongId=403&toaNhaId=3')
+    await go(nhap('Ngày bắt đầu'), '2026-12-02')
+    await go(nhap('Người thuê'), '0900000007')
+    expect(chinh()[0].getAttribute('aria-disabled')).toBeNull()
+    await go(nhap('Ngày bắt đầu'), '2026-12-01')
+    expect(chinh()[0].getAttribute('aria-disabled')).toBe('true')
+    expect(nhap('Phòng').getAttribute('aria-invalid')).toBe('true')
+    await act(async () => { (chinh()[0] as HTMLElement).click() })
+    expect(post()).toBeUndefined()
+  })
+
+  it.each([false, true])('409 cạnh nút gửi và giữ dữ liệu (mobile=%s)', async (mobile) => {
+    taoHopDong = json({ thongBao: trungNgay }, 409)
+    await mount('/hop-dong/moi?phongId=401&toaNhaId=3', mobile)
+    await go(nhap('Người thuê'), '0900000007')
+    await go(nhap('Tiền cọc'), '5000000')
+    await act(async () => { (chinh()[0] as HTMLElement).click() })
+    expect(post()?.[0]).toBe('/api/hop-dong')
+    const khuNut = chinh()[0].closest(mobile ? '.ma-chandinh' : '.ma-dautrang-act')
+    expect(khuNut?.querySelector('[role="alert"]')?.textContent).toContain(trungNgay)
+    expect((nhap('Tiền cọc') as HTMLInputElement).value).toBe('5000000')
+    expect((nhap('Người thuê') as HTMLInputElement).value).toBe('0900000007')
+    expect(dieuHuong).not.toHaveBeenCalled()
+  })
+
+  it('không tải được hợp đồng: không xác nhận phòng trống, vẫn gửi để backend kiểm tra', async () => {
+    hopDong = json({}, 503)
+    await mount('/hop-dong/moi?phongId=401&toaNhaId=3')
+    await go(nhap('Người thuê'), '0900000007')
+    expect(container.textContent).toContain('Chưa đối chiếu được lịch hợp đồng')
+    expect(container.textContent).not.toContain('phòng đang trống')
+    await act(async () => { (chinh()[0] as HTMLElement).click() })
+    expect(dieuHuong).toHaveBeenCalledWith('/hop-dong/99')
   })
 
   it('ngày kết thúc tự tính từ ngày bắt đầu và thời hạn', async () => {
