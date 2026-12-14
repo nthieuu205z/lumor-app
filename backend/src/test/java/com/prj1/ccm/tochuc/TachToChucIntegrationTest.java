@@ -48,6 +48,11 @@ class TachToChucIntegrationTest {
     static final PostgreSQLContainer<?> POSTGRES = new com.prj1.ccm.support.TestPostgres("postgres:17-alpine");
     private static final Pattern BIEN = Pattern.compile("\\{([A-Za-z]+)}");
     private static final long KHONG_CO = 987_654_321L;
+    private static final String XUAT_CAN_THU = "/api/bao-cao/can-thu/xuat-excel";
+
+    private static boolean coVaiXuatCanThu(String danhTinh) {
+        return Set.of("CHU_A", "CHU_B", "QL_A", "QL_B", "M1_A", "M1_B", "M4_B").contains(danhTinh);
+    }
 
     @Autowired MockMvc mockMvc;
     @Autowired JdbcTemplate jdbc;
@@ -93,6 +98,11 @@ class TachToChucIntegrationTest {
                     String ghi = tanCong.nhan() + "->" + nan.nhan() + " " + dt.getKey() + " " + e + " = " + status;
                     if (coId && status / 100 == 2) { soHai++; loi.add("2xx tren id kia: " + ghi); }
                     if (thanPhanHoi.contains(nan.marker())) loi.add("lo marker: " + ghi);
+                    if (e.equals("POST " + XUAT_CAN_THU)) {
+                        // POST chỉ chuyển đổi thân gửi lên, không có dữ liệu tổ chức đích hay thao tác ghi.
+                        if (status != (coVaiXuatCanThu(dt.getKey()) ? 200 : 403)) loi.add("quyen xuat XLSX: " + ghi);
+                        continue;
+                    }
                     var than = bodies.get(e);
                     if (than != null && !than.spec().equals("SELF") && status != 403 && status != 404) {
                         chamQuyen.computeIfAbsent(e, k -> new TreeSet<>()).add(dt.getKey().replaceAll("_[AB]$", "") + "=" + status + " "
@@ -104,7 +114,7 @@ class TachToChucIntegrationTest {
         Set<String> chuaPhuThuc = chamQuyen.keySet();
         Set<String> chuaPhuKhaiBao = new TreeSet<>();
         bodies.forEach((k, v) -> { if (v.chuaPhu()) chuaPhuKhaiBao.add(k); });
-        int ghi = EndpointDanhMuc.ghi().size();
+        int ghi = EndpointDanhMuc.ghi().size() - 1; // Không tính POST chỉ chuyển đổi XLSX.
         System.out.println("TACH_TO_CHUC: " + soRequest + " request, " + endpoints.size() + " handler x 8 danh tinh x 2 chieu, " + soHai
                 + " phan hoi 2xx tren id to chuc kia; " + (ghi - chuaPhuThuc.size()) + "/" + ghi + " endpoint ghi bi chan o tang quyen (403/404), "
                 + chuaPhuThuc.size() + " chua phu");
@@ -113,6 +123,65 @@ class TachToChucIntegrationTest {
         assertThat(loi).as("vi pham tach to chuc").isEmpty();
         assertThat(chuaPhuThuc).as("endpoint ghi chua toi tang quyen (bodies.txt danh dau '?')").isEqualTo(chuaPhuKhaiBao);
         assertThat(checksum()).as("du lieu khong doi sau luot quet").isEqualTo(truoc);
+    }
+
+    @Test
+    void xuatCanThu_chiChuyenBangDaGuiThanhXlsx_khongDocDuLieuToChucKhac() throws Exception {
+        HaiToChucFixture f = new HaiToChucFixture(jdbc, tokens, thanhVienRepo);
+        String path = XUAT_CAN_THU;
+        String body = "[[\"=Tên Việt\",\"+Toà & A\",\"001\",2,40,1234.56],[\"-Tên\",\"@Toà\",\"010\",1,0,1]]";
+        var truoc = checksum();
+        for (ToChuc org : List.of(f.a, f.b)) {
+            var danhTinh = f.danhTinh(org);
+            for (var dt : danhTinh.entrySet()) {
+                var response = mockMvc.perform(request(HttpMethod.POST, path).contentType(MediaType.APPLICATION_JSON)
+                        .content(body).header("Authorization", "Bearer " + dt.getValue())).andReturn().getResponse();
+                boolean quanLy = coVaiXuatCanThu(dt.getKey());
+                assertThat(response.getStatus()).as(dt.getKey()).isEqualTo(quanLy ? 200 : 403);
+                if (!quanLy) continue;
+                assertThat(response.getContentType()).isEqualTo("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+                assertThat(response.getHeader("Content-Disposition")).endsWith("can-thu.xlsx");
+                kiemWorkbookCanThu(response.getContentAsByteArray());
+            }
+        }
+        assertThat(mockMvc.perform(request(HttpMethod.POST, path).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andReturn().getResponse().getStatus()).isEqualTo(401);
+        String chu = f.danhTinh(f.a).get("CHU_A");
+        for (String sai : List.of("[[42,\"B\",\"001\",2,40,1234.56]]", "[[\"A\",\"B\",\"001\",2,40,\"1234.56\"]]",
+                "[[\"A\",\"B\",\"001\",2,40,1e1000000]]", "[[\"A\",\"B\",\"001\",2.5,40,1]]", "[null]", "{}", body + " []",
+                "[[\"" + "a".repeat(256) + "\",\"B\",\"001\",2,40,1]]",
+                "[" + (body.substring(1, body.length() - 1) + ",").repeat(2500) + "[]]")) {
+            assertThat(mockMvc.perform(request(HttpMethod.POST, path).contentType(MediaType.APPLICATION_JSON).content(sai)
+                    .header("Authorization", "Bearer " + chu)).andReturn().getResponse().getStatus()).isEqualTo(400);
+        }
+        assertThat(mockMvc.perform(request(HttpMethod.POST, path).contentType(MediaType.APPLICATION_JSON).content(" ".repeat(4_194_305))
+                .header("Authorization", "Bearer " + chu)).andReturn().getResponse().getStatus()).isEqualTo(413);
+        assertThat(checksum()).isEqualTo(truoc);
+    }
+
+    private static void kiemWorkbookCanThu(byte[] bytes) throws Exception {
+        var entries = new java.util.HashMap<String, byte[]>();
+        try (var zip = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(bytes))) {
+            java.util.zip.ZipEntry entry;
+            while ((entry = zip.getNextEntry()) != null) entries.put(entry.getName(), zip.readAllBytes());
+        }
+        assertThat(entries.keySet()).containsExactlyInAnyOrder("[Content_Types].xml", "_rels/.rels", "xl/workbook.xml",
+                "xl/_rels/workbook.xml.rels", "xl/worksheets/sheet1.xml");
+        var xml = javax.xml.parsers.DocumentBuilderFactory.newDefaultInstance().newDocumentBuilder();
+        var sheet = xml.parse(new java.io.ByteArrayInputStream(entries.get("xl/worksheets/sheet1.xml")));
+        var cells = sheet.getElementsByTagName("c");
+        var expected = List.of("Họ tên", "Toà", "Phòng", "Số tháng", "Trễ lâu nhất (ngày)", "Còn nợ",
+                "=Tên Việt", "+Toà & A", "001", "2", "40", "1234.56", "-Tên", "@Toà", "010", "1", "0", "1");
+        assertThat(sheet.getElementsByTagName("row").getLength()).isEqualTo(3);
+        assertThat(sheet.getElementsByTagName("f").getLength()).isZero();
+        assertThat(cells.getLength()).isEqualTo(expected.size());
+        for (int i = 0; i < expected.size(); i++) {
+            var cell = (org.w3c.dom.Element) cells.item(i);
+            boolean text = i < 6 || i % 6 < 3;
+            assertThat(cell.getTextContent()).isEqualTo(expected.get(i));
+            assertThat(cell.getAttribute("t")).isEqualTo(text ? "inlineStr" : "");
+            assertThat(cell.getElementsByTagName(text ? "t" : "v").getLength()).isEqualTo(1);
+        }
     }
 
     /** H19: chủ trọ tổ chức B không lập được bút toán đối ứng lên thanh toán của tổ chức A. */
