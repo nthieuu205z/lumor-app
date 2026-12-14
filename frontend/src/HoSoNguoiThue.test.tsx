@@ -166,6 +166,16 @@ describe('Hồ sơ người thuê', () => {
     expect(fetchMock.mock.calls.filter(([u]) => String(u).startsWith('/api/nguoi-thue?'))).toHaveLength(1)
   })
 
+  it('tìm được số lưu với +84 bằng số đang hiển thị hoặc bằng tiền tố quốc tế đang gõ', async () => {
+    await render(mayChu([{ ...huy, soDienThoai: '+84999100001' }]))
+    await vi.waitFor(() => expect(hang(1).textContent).toContain('0999 100 001'))
+    const input = container.querySelector<HTMLInputElement>('input[type="search"]')!
+    for (const q of ['0999 100 001', '+84 999 100']) {
+      await setValue(input, q)
+      expect(hang(1)).not.toBeNull()
+    }
+  })
+
   it('ngăn sửa hồ sơ nạp đúng dữ liệu rồi lưu bằng PUT, báo cho nơi gọi tải lại', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
       const url = String(input)

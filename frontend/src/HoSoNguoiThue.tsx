@@ -15,7 +15,7 @@ import { DataTable, type DataTableColumn } from './design/table/DataTable'
 import { chuanHoaTimKiem } from './design/table/bangDuLieu'
 import { DauTrang } from './design/layout/DauTrang'
 import { dinhDangNgayIso, dinhDangTien } from './design/core/format'
-import { dinhDangSdt } from './tienTheoNguoi'
+import { chuanSdt, dinhDangSdt } from './tienTheoNguoi'
 import { nhomNo, tuCongNo, tuHoaDonQuanLy, type DongNo } from './nhomNoTheoNguoi'
 import { today, useBuildings } from './ManagementShared'
 
@@ -255,8 +255,11 @@ export default function HoSoNguoiThue({ token, vaiTro = 'CHU', dieuHuong = dieuH
   const nhomKia = dangThue ? 'ho-so-khac' : 'dang-thue'
   const dsNhom = { 'dang-thue': dong.filter((r) => r.hopDong?.trangThai === 'HIEU_LUC'), 'ho-so-khac': dong.filter((r) => r.hopDong?.trangThai !== 'HIEU_LUC') }
   const tuKhoa = chuanHoaTimKiem(query)
-  const soTim = /^[\d\s.-]+$/.test(query) ? query.replace(/\D/g, '') : ''
-  const khop = (r: Dong) => !tuKhoa || chuanHoaTimKiem(r.hoTen).includes(tuKhoa) || (!!soTim && r.soDienThoai.replace(/\D/g, '').includes(soTim))
+  const q = query.trim()
+  const soTim = /^\+?[\d\s.-]+$/.test(q) ? q.replace(/\D/g, '') : ''
+  const soNoiDia = q.startsWith('+') ? soTim.replace(/^84/, '0') : chuanSdt(soTim) ?? soTim
+  const khop = (r: Dong) => !tuKhoa || chuanHoaTimKiem(r.hoTen).includes(tuKhoa)
+    || (!!soTim && (r.soDienThoai.replace(/\D/g, '').includes(soTim) || chuanSdt(r.soDienThoai)?.includes(soNoiDia)))
   const timDuoc = dsNhom[nhom].filter(khop)
   const nguoiNo = timDuoc.filter(TIM_CHIP['con-no'])
   const tongNo = nguoiNo.reduce((t, r) => t + (r.no ?? 0), 0)
@@ -312,7 +315,7 @@ export default function HoSoNguoiThue({ token, vaiTro = 'CHU', dieuHuong = dieuH
             <label className="input-wrap"><span className="sr-only">Tìm tên hoặc số điện thoại</span><Icon name="search" /><input className="input" type="search" placeholder="Tìm tên hoặc số điện thoại…" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
             <div className="v-filters" role="group" aria-label="Lọc hồ sơ">{locNhan('tat-ca', 'Tất cả')}{locNhan('con-no', 'Còn nợ', noDung ? nguoiNo.length : undefined)}{dangThue && locNhan('sap-het', 'Sắp hết hạn', sapHet)}</div>
           </div>
-          {hienThi.length ? <div className="nt-bang" onClick={bamHang}>
+          {hienThi.length ? <div className="nt-bang-nguoi-thue" onClick={bamHang}>
             <DataTable key={`${buildingId}:${nhom}:${locDung}:${query}`} rows={hienThi} columns={cot} getRowId={(r) => r.id} noun="hồ sơ" pageSize={20} rowProps={(r) => ({ 'data-tenant-row': String(r.id), className: 'nt-hang' })} />
           </div> : tuKhoa && !timDuoc.length ? <EmptyState kind="filtered" title="Không tìm thấy trong nhóm này" body={khopNhomKia ? `Có ${khopNhomKia} hồ sơ trùng từ khóa ở nhóm ${NHAN_NHOM[nhomKia]}.` : 'Thử một phần tên hoặc kiểm tra lại số điện thoại.'} actionLabel={khopNhomKia ? `Xem nhóm ${NHAN_NHOM[nhomKia]}` : 'Xóa tìm kiếm'} onAction={() => khopNhomKia ? chonNhom(nhomKia) : setQuery('')} />
             : locDung !== 'tat-ca' ? <EmptyState kind="filtered" title={locDung === 'con-no' ? 'Không có hồ sơ còn nợ' : 'Không có hợp đồng sắp hết hạn'} actionLabel="Bỏ bộ lọc" onAction={() => setLoc('tat-ca')} />

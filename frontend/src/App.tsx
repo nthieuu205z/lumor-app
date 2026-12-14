@@ -337,8 +337,16 @@ function App() {
 
   if (!ketQuaTuyen || ketQuaTuyen.loai === 'chuyen') return null
 
+  let searchToa = viTri.search
+  if (ketQuaTuyen.loai === 'trang' && ketQuaTuyen.khoa === 'ho-so-toa') searchToa = ''
+  if (ketQuaTuyen.loai === 'trang' && ketQuaTuyen.khoa === 'nguoi-thue') {
+    // Back/Forward giữa nhóm không phải là điều hướng lại tới tòa trong link cũ.
+    const thamSo = new URLSearchParams(searchToa)
+    thamSo.delete('nhom')
+    searchToa = thamSo.toString()
+  }
   return (
-    <ToaDangChonProvider token={token} vaiTro={nguoiDung.vaiTro} search={ketQuaTuyen.loai === 'trang' && ketQuaTuyen.khoa === 'ho-so-toa' ? '' : viTri.search}>
+    <ToaDangChonProvider token={token} vaiTro={nguoiDung.vaiTro} search={searchToa}>
       <KhungUngDung
         nguoiDung={nguoiDung}
         token={token}
