@@ -88,7 +88,9 @@ function KhoiGiaDichVu({ token, toaId }: { token: string; toaId: number }) {
 
 export default function HoSoToa360({ token, vaiTro, mobile, thamSo, dieuHuong }: TrangProps) {
   const id = Number(thamSo.id)
-  const [du, setDu] = useState<DuLieu | null>(null)
+  const phamVi = `${token}|${vaiTro}|${id}`
+  const [hoSo, setHoSo] = useState<{ phamVi: string; du: DuLieu | null } | null>(null)
+  const du = hoSo?.phamVi === phamVi ? hoSo.du : null
   const [dangTai, setDangTai] = useState(true)
   const [loi, setLoi] = useState<string | null>(null)
   const [lan, setLan] = useState(0)
@@ -104,7 +106,7 @@ export default function HoSoToa360({ token, vaiTro, mobile, thamSo, dieuHuong }:
     let con = true
     setDangTai(true); setLoi(null)
     taiHoSo(token, vaiTro, id)
-      .then((d) => { if (con) setDu(d) })
+      .then((d) => { if (con) setHoSo({ phamVi, du: d }) })
       .catch((e: unknown) => { if (con) setLoi(thongBaoLoi(e, 'Không thể tải hồ sơ toà nhà.')) })
       .finally(() => { if (con) setDangTai(false) })
     return () => { con = false }
@@ -259,7 +261,10 @@ export default function HoSoToa360({ token, vaiTro, mobile, thamSo, dieuHuong }:
         <>
           <div className="ma-dongviec hs-viec" data-muc={viec?.muc ?? 'ok'}>
             <span className="ma-dongviec-cham" aria-hidden="true" />
-            <div className="ma-dongviec-than"><span className="ma-dongviec-mt">Việc kế tiếp</span><span className="ma-dongviec-td">{viec ? viec.td : 'Không có việc gấp ở toà này.'}</span></div>
+            <div className="ma-dongviec-than">
+              <span className="ma-dongviec-mt">Việc kế tiếp</span><span className="ma-dongviec-td">{viec ? viec.td : 'Không có việc gấp ở toà này.'}</span>
+              {!dangTai && Array.isArray(ky) && ky.length === 0 ? <a className="link-more brand" href={`/chu-ky${q}`}>Mở kỳ đầu tiên</a> : null}
+            </div>
             {mobile ? null : nutViec}
           </div>
           <KhoiSo so={[
@@ -290,7 +295,7 @@ export default function HoSoToa360({ token, vaiTro, mobile, thamSo, dieuHuong }:
 
       {nganSua ? (
         <Ngan tieuDe="Sửa thông tin toà" onDong={() => setNganSua(false)}>
-          <FormToaNha token={token} toa={toa} mobile={mobile} onHuy={() => setNganSua(false)} onXong={(x) => { setDu({ ...du, toa: x }); setNganSua(false); setThongBao('Đã cập nhật thông tin toà nhà.') }} />
+          <FormToaNha token={token} toa={toa} mobile={mobile} onHuy={() => setNganSua(false)} onXong={(x) => { setHoSo({ phamVi, du: { ...du, toa: x } }); setNganSua(false); setThongBao('Đã cập nhật thông tin toà nhà.') }} />
         </Ngan>
       ) : null}
     </div>

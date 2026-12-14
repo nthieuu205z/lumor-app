@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import {
   ApiError,
   SU_KIEN_TO_CHUC_BI_KHOA,
@@ -362,6 +362,27 @@ type KhungProps = {
   onLogout: () => void
 }
 
+const KHOA_GIAO_DIEN = 'ma.theme'
+
+function NutGiaoDien() {
+  const [toi, setToi] = useState(() => {
+    try {
+      const daLuu = localStorage.getItem(KHOA_GIAO_DIEN)
+      if (daLuu === 'light' || daLuu === 'dark') return daLuu === 'dark'
+    } catch { /* Storage có thể bị chặn. */ }
+    return document.documentElement.dataset.theme === 'dark'
+  })
+  useLayoutEffect(() => { document.documentElement.dataset.theme = toi ? 'dark' : 'light' }, [toi])
+  return <button type="button" className="icon-btn" aria-label="Giao diện tối" title="Giao diện tối" aria-pressed={toi} onClick={() => {
+    setToi(!toi)
+    try { localStorage.setItem(KHOA_GIAO_DIEN, toi ? 'light' : 'dark') } catch { /* Vẫn đổi giao diện trong phiên này. */ }
+  }}>
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+      <circle cx="12" cy="12" r="9" /><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor" />
+    </svg>
+  </button>
+}
+
 /** Khung sau đăng nhập: sidebar nhóm theo việc (hoặc bottom-nav cho Thợ/Khách), thanh trên, tab trang, nội dung. */
 function KhungUngDung({ nguoiDung, token, viTri, ketQuaTuyen, laManHinhHep, laManHinhThuGon, healthError, soThongBaoChuaDoc, capNhatChuaDoc, onLogout }: KhungProps) {
   const [dangMoTim, setDangMoTim] = useState(false)
@@ -434,6 +455,7 @@ function KhungUngDung({ nguoiDung, token, viTri, ketQuaTuyen, laManHinhHep, laMa
           onMoMenu={coNgan ? () => setMoNgan(true) : undefined}
           menuDangMo={moNgan}
           onTim={quanLy ? () => setDangMoTim(true) : undefined}
+          doiGiaoDien={<NutGiaoDien />}
           chuong={quanLy || vaiTro === 'THO' || vaiTro === 'NGUOI_THUE' ? <ChuongThongBao {...trangProps} onUnreadCountChange={capNhatChuaDoc} /> : undefined}
           notifications={soThongBaoChuaDoc ?? undefined}
           notificationHref={['CHU', 'QUAN_LY', 'THO', 'NGUOI_THUE'].includes(vaiTro) ? '/thong-bao' : undefined}

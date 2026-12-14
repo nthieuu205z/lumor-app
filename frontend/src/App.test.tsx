@@ -111,6 +111,34 @@ describe('App role navigation', () => {
     },
   )
 
+  it('giữ lựa chọn giao diện tối khi dựng lại khung và trở về sáng bằng cùng nút', async () => {
+    const html = document.documentElement
+    const nut = () => mountedApp!.container.querySelector<HTMLButtonElement>('button[aria-label="Giao diện tối"]')!
+    localStorage.removeItem('ma.theme')
+    delete html.dataset.theme
+    try {
+      mountedApp = await mountAppAndLogin(MENU_BY_ROLE[2].nguoiDung)
+      expect(nut()).not.toBeNull()
+      expect(nut().getAttribute('aria-pressed')).toBe('false')
+      expect(html.dataset.theme).not.toBe('dark')
+      await act(async () => nut().click())
+      expect(nut().getAttribute('aria-pressed')).toBe('true')
+      expect(html.dataset.theme).toBe('dark')
+      await act(async () => mountedApp!.root.unmount())
+      mountedApp = null
+      delete html.dataset.theme
+      mountedApp = await mountAppAndLogin(MENU_BY_ROLE[2].nguoiDung)
+      expect(nut().getAttribute('aria-pressed')).toBe('true')
+      expect(html.dataset.theme).toBe('dark')
+      await act(async () => nut().click())
+      expect(nut().getAttribute('aria-pressed')).toBe('false')
+      expect(html.dataset.theme).not.toBe('dark')
+    } finally {
+      localStorage.removeItem('ma.theme')
+      delete html.dataset.theme
+    }
+  })
+
   it('FR-AUT-04 shows the manager shell with job-based groups, a fixed building box and a slim top bar', async () => {
     const quanLyToaNha = MENU_BY_ROLE[2]
     mountedApp = await mountAppAndLogin(quanLyToaNha.nguoiDung)

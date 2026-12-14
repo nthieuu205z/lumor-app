@@ -81,13 +81,13 @@ describe('HoSoToa360', () => {
 
   describe('Việc kế tiếp', () => {
     const KHAN = { id: 9, maYeuCau: 'SC-9', phongId: 1, soPhong: '302', hangMuc: 'Điện', mucDo: 'KHAN_CAP', tenMucDo: 'Khẩn cấp', trangThai: 'MOI_TIEP_NHAN', tenTrangThai: 'Mới', nguoiXuLyId: null, taoLuc: '2026-11-20T10:00:00Z' }
-    const dat = (o: { suCo?: unknown[]; congNo?: unknown; hopDong?: unknown[]; ky?: unknown[]; hoaDon?: unknown[] }) => fetchMock.mockImplementation(async (url: string) => {
+    const dat = (o: { suCo?: unknown[]; congNo?: unknown; hopDong?: unknown[]; ky?: unknown[]; loiKy?: boolean; hoaDon?: unknown[] }) => fetchMock.mockImplementation(async (url: string) => {
       if (url === '/api/toa-nha') return json([TOA])
       if (url === '/api/toa-nha/3/phong') return json(PHONG)
       if (url.startsWith('/api/hop-dong')) return json(o.hopDong ?? [])
       if (url.startsWith('/api/bao-cao/cong-no')) return json(o.congNo ?? { toaNhaId: 3, tinhLuc: 'x', congNo: [] })
       if (url.startsWith('/api/yeu-cau-sua-chua')) return json(o.suCo ?? [])
-      if (url === '/api/toa-nha/3/ky-thanh-toan') return json(o.ky ?? [])
+      if (url === '/api/toa-nha/3/ky-thanh-toan') return o.loiKy ? json({}, 503) : json(o.ky ?? [])
       if (url.startsWith('/api/hoa-don')) return json(o.hoaDon ?? [])
       return json([])
     })
@@ -118,10 +118,27 @@ describe('HoSoToa360', () => {
       expect(viec()).toContain('Hợp đồng phòng P5 chờ ký')
       expect(chinh()?.getAttribute('href')).toBe('/hop-dong/3')
     })
+    const moKy = () => [...container.querySelectorAll('.hs-viec a')].filter(a => a.textContent === 'Mở kỳ đầu tiên')
+
+    it.each(['CHU', 'QUAN_LY'])('%s có một link mở kỳ đầu đúng toà, giữ nguyên việc khẩn', async vaiTro => {
+      dat({ suCo: [KHAN], ky: [] })
+      await mount(vaiTro)
+      expect(moKy().map(a => a.getAttribute('href'))).toEqual(['/chu-ky?toaNhaId=3'])
+      expect(chinh()?.getAttribute('href')).toBe('/su-co?id=9')
+    })
+
+    it.each([['CHU', true], ['QTHT', false]] as const)('không mời mở kỳ đầu với %s (lỗi GET: %s)', async (vaiTro, loiKy) => {
+      dat({ loiKy })
+      await mount(vaiTro)
+      expect(container.textContent).not.toContain('Mở kỳ đầu tiên')
+      if (vaiTro === 'QTHT') expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith('/ky-thanh-toan'))).toBe(false)
+    })
+
     it('4) tháng này chưa gửi hoá đơn → Xem tiến độ; tháng trước đã thu % cộng từ hoá đơn', async () => {
       dat({ ky: [{ id: 5, nam: 2026, thang: 11, trangThai: 'DANG_MO' }, { id: 4, nam: 2026, thang: 10, trangThai: 'DA_CHOT' }], hoaDon: [{ hoaDonId: 1, kyId: 4, trangThai: 'DA_THU', tongTien: '1000', daThu: '690', conLai: '310' }] })
       await mount('CHU')
       expect(viec()).toContain('Tháng 11 chưa gửi hoá đơn')
+      expect(moKy()).toHaveLength(0)
       expect(chinh()?.textContent).toBe('Xem tiến độ'); expect(chinh()?.getAttribute('href')).toBe('/chu-ky?toaNhaId=3')
       expect(container.querySelector('.ma-khoiso')?.textContent).toContain('Tháng 10 đã thu69%')
     })
