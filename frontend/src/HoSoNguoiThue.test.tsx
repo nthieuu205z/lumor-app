@@ -54,13 +54,14 @@ async function setValue(input: HTMLInputElement, value: string) {
 }
 
 describe('Hồ sơ người thuê', () => {
-  it('dòng đầu trang nói đúng việc kế tiếp từ dữ liệu; không có nút chính', async () => {
+  it('dòng đầu trang nói đúng việc kế tiếp từ dữ liệu; chỉ Thêm người thuê là nút chính', async () => {
     await render(mayChu())
-    await vi.waitFor(() => expect(container.querySelector('.ma-dautrang-phu')?.textContent).toContain('1 người còn nợ 7.580.000 ₫'))
-    const phu = container.querySelector('.ma-dautrang-phu')!.textContent!
+    await vi.waitFor(() => expect(container.querySelector('.v-workfilters')?.textContent).toContain('1 người còn nợ 7.580.000 ₫'))
+    const phu = container.querySelector('.v-workfilters')!.textContent!
     expect(phu).toContain('An Nhiên · 3 người đang thuê')
     expect(phu).toContain('1 hợp đồng hết hạn trong 30 ngày')
-    expect(container.querySelector('.btn-primary')).toBeNull()
+    expect(container.querySelectorAll('.btn-primary')).toHaveLength(1)
+    expect(container.querySelector('.btn-primary')?.getAttribute('href')).toBe('/hop-dong/moi')
     expect(container.querySelector('.ma-dautrang-act a')?.getAttribute('href')).toBe('/hop-dong/moi')
     // bấm cụm "còn nợ" đặt chip lọc
     await act(async () => [...container.querySelectorAll<HTMLButtonElement>('.nt-phu-nut')].find((b) => b.textContent?.includes('còn nợ'))!.click())
@@ -78,13 +79,14 @@ describe('Hồ sơ người thuê', () => {
     expect(hang(2).textContent).toContain('còn 12 ngày')
     expect(hang(3).querySelector('td[data-the="hanh-dong"] a, td[data-the="hanh-dong"] button')).toBeNull()
     expect(hang(3).textContent).toContain('Không nợ')
-    expect(container.querySelector('.btn-primary')).toBeNull()
+    expect(container.querySelectorAll('.btn-primary')).toHaveLength(1)
+    expect(container.querySelector('.btn-primary')?.getAttribute('href')).toBe('/hop-dong/moi')
   })
 
   it('Quản lý không gọi /api/bao-cao/cong-no: nợ dựng từ hoá đơn của toà', async () => {
     const m = mayChu()
     await render(m, undefined, 'QUAN_LY')
-    await vi.waitFor(() => expect(container.querySelector('.ma-dautrang-phu')?.textContent).toContain('1 người còn nợ 7.580.000 ₫'))
+    await vi.waitFor(() => expect(container.querySelector('.v-workfilters')?.textContent).toContain('1 người còn nợ 7.580.000 ₫'))
     expect(m.mock.calls.some(([u]) => String(u).startsWith('/api/bao-cao/cong-no'))).toBe(false)
   })
 

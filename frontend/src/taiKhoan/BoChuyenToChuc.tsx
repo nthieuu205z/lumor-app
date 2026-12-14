@@ -13,7 +13,7 @@ export function chuyenSangToChuc(res: { token: string; dangChon: { vaiTro: strin
 
 const Cham = () => <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: '#B98D4F', flex: 'none' }} /> // Đồng: chỉ điểm nhấn
 
-/** Bộ chuyển tổ chức ở thanh trên (spec §6). Một tổ chức: chỉ hiện tên, không mũi tên. */
+/** Chỉ cần nút chuyển khi có nhiều tổ chức hoặc lời mời. */
 export function BoChuyenToChuc({ token, dangChon }: { token: string; dangChon: { nguoiDungId: number; ten: string } }) {
   const [ds, setDs] = useState<ThanhVienCuaToi[] | null>(null)
   const [mo, setMo] = useState(false)
@@ -31,13 +31,13 @@ export function BoChuyenToChuc({ token, dangChon }: { token: string; dangChon: {
   const dungDuoc = (ds ?? []).filter((t) => t.trangThai === 'HOAT_DONG' || t.trangThai === 'CHO_DUYET' || t.trangThai === 'BI_KHOA')
   const loiMoi = (ds ?? []).filter((t) => t.trangThai === 'CHO_NHAN').length
   const chiMotToChuc = dungDuoc.length <= 1 && loiMoi === 0
-  const ten = <span className="t-strong" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{dangChon.ten}</span>
-  if (ds === null || chiMotToChuc) return <div className="row" style={{ gap: 8, minWidth: 0 }}><Cham />{ten}</div>
+  if (ds === null || chiMotToChuc) return null
+  const ten = <span title={dangChon.ten} className="t-strong">Tổ chức</span>
 
   const chon = (t: ThanhVienCuaToi) => chuyenToChuc(token, t.nguoiDungId).then(chuyenSangToChuc, (e: Error) => setLoi(e.message))
   return (
     <div ref={goc} style={{ position: 'relative', minWidth: 0 }}>
-      <button type="button" className="btn btn-ghost" aria-haspopup="menu" aria-expanded={mo} onClick={() => setMo(!mo)} style={{ gap: 8, maxWidth: '100%', minWidth: 0, color: 'inherit' }}>
+      <button type="button" className="btn btn-ghost" aria-label={`${dangChon.ten} · Chuyển tổ chức`} aria-haspopup="menu" aria-expanded={mo} onClick={() => setMo(!mo)} style={{ gap: 8, maxWidth: '100%', minWidth: 0, color: 'inherit' }}>
         <Cham />{ten}<span aria-hidden="true">▾</span>
       </button>
       {mo ? (

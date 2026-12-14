@@ -77,29 +77,29 @@ const chonThoMoi = async () => {
 }
 
 describe('TrangSuCo (3 nhóm + chi tiết 8 bước)', () => {
-  it('chia 3 nhóm đúng trạng thái; khẩn lên đầu; báo giá chờ duyệt vào Cần quyết', async () => {
+  it('chia 3 nhóm đúng trạng thái; khẩn lên đầu; báo giá chờ duyệt và ca chờ nghiệm thu vào Cần xử lý', async () => {
     await render()
-    expect(nhom('can')).toEqual([6, 8, 2, 1]) // khẩn trước, rồi mới nhất; 8 vì có báo giá chờ duyệt
-    expect(nhom('dang')).toEqual([7, 4, 3])
+    expect(nhom('can')).toEqual([6, 8, 4, 2, 1]) // khẩn trước, rồi mới nhất; 8 vì có báo giá chờ duyệt
+    expect(nhom('dang')).toEqual([7, 3])
     expect(nhom('xong')).toEqual([5]) // 9 đóng từ năm ngoái: không thuộc "tháng này"
-    expect(container.querySelector('.ma-dautrang-phu')?.textContent).toBe('Toà A · 4 việc cần quyết · 3 thợ đang làm')
-    expect(hang().find((a) => a.dataset.repairRow === '8')?.textContent).toContain('báo giá 450.000 ₫ chờ duyệt')
+    expect(container.querySelector('.ma-dautrang-phu')?.textContent).toBe('Toà A')
+    expect(hang().find((a) => a.dataset.repairRow === '8')?.textContent).toContain('Chờ duyệt · 450.000 ₫')
     expect(hang().find((a) => a.dataset.repairRow === '8')?.textContent).toContain('Chờ duyệt')
     expect(hang().find((a) => a.dataset.repairRow === '6')?.textContent).toContain('Khẩn')
     expect(hang().find((a) => a.dataset.repairRow === '2')?.textContent).toContain('phòng 101')
-    expect(hang().find((a) => a.dataset.repairRow === '2')?.textContent).toContain('đã nhận, chưa giao thợ')
+    expect(hang().find((a) => a.dataset.repairRow === '2')?.textContent).toContain('Đã nhận, chưa giao thợ')
   })
 
-  it('?loc= cũ vẫn chạy: mo = Cần quyết + Thợ đang làm, xong = Đã xong, can/dang từng nhóm', async () => {
+  it('?loc= cũ vẫn chạy: mo = Cần xử lý + Thợ đang làm, xong = Đã xong, can/dang từng nhóm', async () => {
     window.history.replaceState({}, '', '/su-co?loc=mo'); await render()
-    expect([nhom('can').length, nhom('dang').length, nhom('xong').length]).toEqual([4, 3, 0])
+    expect([nhom('can').length, nhom('dang').length, nhom('xong').length]).toEqual([5, 2, 0])
     expect(chip('Đang mở').getAttribute('aria-pressed')).toBe('true')
     await act(async () => chip('Đã xong').click())
     expect(window.location.search).toBe('?loc=xong')
     expect(hang().map((a) => a.dataset.repairRow)).toEqual(['5'])
     await act(async () => root.unmount()); root = createRoot(container)
     window.history.replaceState({}, '', '/su-co?loc=can'); await render()
-    expect([nhom('can').length, nhom('dang').length]).toEqual([4, 0])
+    expect([nhom('can').length, nhom('dang').length]).toEqual([5, 0])
   })
 
   it('tìm không dấu; bấm một hàng đổi query và đánh dấu hàng chọn', async () => {

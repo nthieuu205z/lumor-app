@@ -1,12 +1,19 @@
-/* y4: /su-co dùng lưới 5/7. Chỉ token --ma-*; .irow/.toolbar/.kv/.table/.chip dùng chung từ design/*.css. */
+/* /su-co: danh sách ưu tiên bên trái, ca đang chọn bên phải. */
 .sc-trang { display: grid; gap: var(--ma-space-4); min-width: 0; }
-.sc-luoi { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--ma-space-4); align-items: start; }
-.sc-ds .toolbar .input-wrap { width: 220px; }
-.sc-nhom { display: flex; justify-content: space-between; align-items: center; min-height: 40px; padding: 0 var(--ma-space-6); background: var(--ma-paper-1); border-top: 1px solid var(--ma-line-200); color: var(--ma-text-secondary); font: var(--ma-text-body-sm); font-weight: 500; }
-.sc-ds [data-nhom]:first-child .sc-nhom { border-top: 0; }
-.sc-ds .irow { min-height: var(--ma-row-h); }
-.sc-ds .irow .t { font-weight: 500; }
-.sc-ds .irow.sel { background: var(--ma-paper-3); }
+.sc-cong-cu { justify-content: space-between; padding: 0; gap: 8px 16px; flex-wrap: wrap; }
+.sc-loc { display: flex; flex-wrap: wrap; gap: 8px; }
+.sc-cong-cu .input-wrap { width: min(320px, 100%); }
+.sc-luoi { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--ma-space-6); align-items: start; }
+.sc-ds { min-width: 0; }
+.sc-ds [data-nhom] + [data-nhom] { margin-top: var(--ma-space-4); }
+.sc-nhom { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 var(--ma-space-3); margin: 0 0 4px; background: var(--ma-paper-1); border-radius: var(--ma-radius-md); color: var(--ma-text-primary); font: var(--ma-text-body-sm); font-weight: 600; }
+.sc-nhom .n { color: var(--ma-text-secondary); font-variant-numeric: tabular-nums; }
+.sc-ds .irow { min-height: max(54px, var(--ma-row-h)); padding: 8px var(--ma-space-3); border: 0; border-radius: var(--ma-radius-md); }
+.sc-ds .irow .body { min-width: 0; }
+.sc-ds .irow .t { font-weight: 550; white-space: normal; overflow-wrap: anywhere; }
+.sc-ds .sc-nhan-hang { margin-top: 4px; }
+.sc-ds .sc-nhan-hang .tag { display: inline-flex; white-space: normal; }
+.sc-mo { flex: none; color: var(--ma-text-secondary); }
 .sc-phai { display: grid; gap: var(--ma-space-3); min-width: 0; }
 .sc-lui { justify-self: start; min-height: var(--ma-control-h); display: inline-flex; align-items: center; color: var(--ma-text-link); }
 .sc-ct { gap: var(--ma-space-4); }
@@ -23,15 +30,12 @@
 .sc-ct .kv dd { text-align: left; }
 .sc-ls { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ma-space-2); font: var(--ma-text-body-sm); }
 .sc-ls li { display: flex; justify-content: space-between; gap: var(--ma-space-3); }
-.sc-ct .ma-chandinh { margin-top: var(--ma-space-2); padding-top: var(--ma-space-4); border-top: 1px solid var(--ma-line-200); }
+.sc-ct .ma-chandinh { position: static; margin: 0; padding: 0 0 var(--ma-space-4); border: 0; border-bottom: 1px solid var(--ma-line-200); }
 
 @media (max-width: 767px) {
   .sc-luoi { grid-template-columns: minmax(0, 1fr); }
-  .sc-ds .toolbar { padding: var(--ma-space-3) var(--ma-space-4); }
-  .sc-ds .toolbar .input-wrap { width: 100%; }
-  .sc-ds .toolbar .push { display: none; }
-  .sc-nhom { padding: 0 var(--ma-space-4); }
-  .sc-ds .irow { padding: var(--ma-space-2) var(--ma-space-4); }
+  .sc-cong-cu .input-wrap { width: 100%; }
+  .sc-loc .chip { min-height: 44px; }
   .sc-ct { padding: var(--ma-space-4); }
   .sc-ct .ma-chandinh { flex-wrap: wrap; }
   .sc-ct .ma-chandinh .btn-primary { order: -1; flex-basis: 100%; }

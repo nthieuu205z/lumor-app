@@ -29,10 +29,7 @@ describe('DichVuVaKy', () => {
         { id: 1, toaNhaId: 3, ten: 'Điện sinh hoạt', cachTinh: 'THEO_CHI_SO', cheDoGia: 'BAC_THANG', donVi: 'kWh', laDien: true, dangSuDung: true },
         { id: 2, toaNhaId: 3, ten: 'Internet Wifi', cachTinh: 'CO_DINH', cheDoGia: 'CO_DINH', donVi: 'Phòng', laDien: false, dangSuDung: false },
       ])
-      if (url === '/api/toa-nha/3/ky-thanh-toan') return json([
-        { id: 8, thang: 8, nam: 2026, trangThai: 'DA_CHOT' },
-        { id: 9, thang: 9, nam: 2026, trangThai: 'DANG_MO' },
-      ])
+
       if (url === '/api/dich-vu/2/bang-gia') return json([{ id: 5, donGia: '100000', ngayHieuLuc: '2026-01-01', dangApDung: true }])
       if (url === '/api/dich-vu/2/bac-thang') return json([])
       throw new Error(`Unexpected fetch: ${url}`)
@@ -50,16 +47,32 @@ describe('DichVuVaKy', () => {
     await vi.waitFor(() => expect(container.textContent).toContain('Internet Wifi'))
   }
 
-  it('liệt kê dịch vụ (cách tính, chế độ giá, đơn vị, trạng thái) và tháng tính tiền, chỉ đọc khi mở màn', async () => {
+  it('chỉ tải danh sách dịch vụ khi mở màn, không hiện form hoặc tải kỳ tính tiền', async () => {
     await mount()
     const text = container.textContent ?? ''
     expect(text).toContain('Điện sinh hoạt')
     expect(text).toContain('Theo chỉ số')
     expect(text).toContain('Bậc thang')
     expect(text).toContain('Ngừng sử dụng')
-    expect(text).toContain('Tháng đang mở: 9/2026')
-    expect(text).not.toContain('Đã chốt')
-    expect(container.querySelector('a[href="/chu-ky"]')?.textContent).toContain('Tháng tính tiền')
+    expect(text).not.toContain('Mở tháng tính tiền')
+    expect(container.querySelector('form, dialog')).toBeNull()
+    expect(calls.some(({ url }) => url.includes('/ky-thanh-toan'))).toBe(false)
+    expect(calls.every((c) => !c.method || c.method === 'GET')).toBe(true)
+  })
+
+  it('chỉ mở form khi bấm Thêm dịch vụ và bỏ bản nháp khi huỷ', async () => {
+    await mount()
+    const them = Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Thêm dịch vụ')!
+    await act(async () => { them.click() })
+    const dialog = container.querySelector('dialog[open]')!
+    const ten = dialog.querySelector<HTMLInputElement>('input[required]:not([type])')!
+    expect(ten.value).toBe('')
+    await act(async () => { Array.from(dialog.querySelectorAll('button')).find((b) => b.textContent === 'Internet')!.click() })
+    expect(ten.value).toBe('Internet Wifi')
+    await act(async () => { dialog.querySelector<HTMLButtonElement>('button[aria-label="Đóng"]')!.click() })
+    expect(container.querySelector('dialog')).toBeNull()
+    await act(async () => { them.click() })
+    expect(container.querySelector<HTMLInputElement>('dialog input[required]:not([type])')?.value).toBe('')
     expect(calls.every((c) => !c.method || c.method === 'GET')).toBe(true)
   })
 
@@ -70,6 +83,6 @@ describe('DichVuVaKy', () => {
     await vi.waitFor(() => expect(container.textContent).toContain('Đang áp dụng'))
     expect(container.textContent).toContain('Sửa dịch vụ')
     expect(container.textContent).toContain('100000 đồng')
-    expect((container.querySelector('input[required]:not([type])') as HTMLInputElement).value).toBe('Internet Wifi')
+    expect(container.querySelector<HTMLInputElement>('dialog[open] input[required]:not([type])')?.value).toBe('Internet Wifi')
   })
 })

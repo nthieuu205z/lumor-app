@@ -1,3 +1,4 @@
+import { DenPhan } from './DenPhan'
 import { useState } from 'react'
 import { fetchChiSoDichVu, fetchHoaDonQuanLy, fetchHopDongQuanLy, fetchKyThanhToan, fetchPhong, type ThongTinGhiChiSo, type ThongTinKyThanhToan, type ThongTinNguoiOCungDto, type ThongTinPhong, type ThongTinToaNha, type ThongTinYeuCauSuaChua } from './api'
 import { homNayIso } from './dongHo'
@@ -114,8 +115,8 @@ function HoSoPhong({ token, mobile, thamSo, toaUrl }: TrangProps & { toaUrl: str
 
   return (
     <section className={`hs-khoi${mobile && nutChinh ? ' hs-pad-sticky' : ''}`} style={{ minWidth: 0 }}>
+      <a className="btn btn-secondary btn-sm hs-back" href={`/toa-nha/${toa.id}`}><Icon name="chevron-left" size="sm" />Về sơ đồ phòng</a>
       <DauTrang
-        vet={[{ nhan: toa.ten, href: `/toa-nha/${toa.id}` }, { nhan: `Phòng ${phong.soPhong}`, href: `/phong/${id}` }]}
         tieuDe={`Phòng ${phong.soPhong}`}
         phu={`${toa.ten} · tầng ${phong.tang} · ${dinhDangSo(phong.dienTich)} m² · ${phong.loaiPhong}`}
         hanhDong={<>
@@ -132,6 +133,7 @@ function HoSoPhong({ token, mobile, thamSo, toaUrl }: TrangProps & { toaUrl: str
       ]} />
       <NguoiTrongPhong key={hopDongDangO?.id} token={token} hopDong={hopDongDangO} ngay={ngay} />
       {du.khongTai.length ? <p className="banner banner-info" role="status"><Icon name="info" />Chưa tải được: {du.khongTai.join(', ')}. Phần còn lại vẫn đúng. <button type="button" className="nt-phu-nut" onClick={lai}>Tải lại</button></p> : null}
+      <DenPhan muc={[["hs-hoa-don", "Hoá đơn"], ["hs-ls-hd", "Lịch sử hợp đồng"]]} />
       <div className="cols">
         <div className="side">
           <section className="card" aria-labelledby="hs-hoa-don">

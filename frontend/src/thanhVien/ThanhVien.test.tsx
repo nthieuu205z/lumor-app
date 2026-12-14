@@ -49,6 +49,22 @@ const mo = async () => { await act(async () => { root.render(<ThanhVien token="t
 const nop = async () => { await act(async () => { document.querySelector<HTMLFormElement>('form[role="dialog"]')!.requestSubmit() }) }
 
 describe('màn Thành viên', () => {
+  it('tách quản lý và chủ nhà, thợ, người thuê; đổi nhóm bỏ từ khoá cũ', async () => {
+    tra = (url) => url === '/api/thanh-vien' ? json([...TV, { ...TV[2], id: 8, hoTen: 'An thuê', vaiTro: 'NGUOI_THUE' }]) : undefined
+    await mo()
+    const ten = () => [...container.querySelectorAll('tbody b')].map((el) => el.textContent)
+    expect(ten()).toEqual(['Chủ nhà · bạn', 'Lan Quản Lý', 'Mai QL'])
+    await bam('Thợ')
+    expect(ten()).toEqual(['Hùng Thợ'])
+    await go(container.querySelector('input[type=search]')!, 'An thuê')
+    expect(ten()).toEqual([])
+    await bam('Người thuê')
+    expect(container.querySelector<HTMLInputElement>('input[type=search]')!.value).toBe('')
+    expect(ten()).toEqual(['An thuê'])
+    await bam('Quản lý')
+    expect(ten()).toContain('Lan Quản Lý')
+  })
+
   it('lời mời chờ nhận không hiện họ tên, chỉ email che', async () => {
     await mo()
     const hang = [...container.querySelectorAll('tr')].find((r) => r.textContent?.includes('n***@gmail.com'))!
@@ -60,7 +76,7 @@ describe('màn Thành viên', () => {
     await mo()
     await bam('Duyệt'); expect(goi.some((g) => g.url === '/api/thanh-vien/5/duyet' && g.method === 'POST')).toBe(true)
     await bam('Từ chối'); expect(goi.some((g) => g.url === '/api/thanh-vien/5/tu-choi')).toBe(true)
-    await bam('Khoá'); await bam('Khoá thành viên')
+    await bam('Thợ'); await bam('Khoá'); await bam('Khoá thành viên')
     expect(goi.some((g) => g.url === '/api/thanh-vien/6/khoa')).toBe(true)
     expect(goi.filter((g) => g.url === '/api/thanh-vien' && g.method === 'GET').length).toBeGreaterThan(1)
   })

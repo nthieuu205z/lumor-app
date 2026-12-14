@@ -41,9 +41,20 @@ describe('Thu tiền: QR payOS của QL/Chủ', () => {
     expect(container.querySelector('[data-payos] img[data-qr]')!.getAttribute('src')).toMatch(/^data:image\/svg\+xml/)
   })
 
-  it('tổ chức chưa bật payOS (409 PAYOS_CHUA_CAU_HINH) → báo dùng ghi thu tiền mặt, không vỡ màn', async () => {
+  it('đơn giả lập trong ngăn thu không đưa người dùng sang trang payOS thật', async () => {
+    taoPayos = () => json({ ...YC, giaLap: true, orderCode: 12345 })
+    await mo(); await bam()
+    expect(container.querySelector('[data-payos] img[data-qr]')?.getAttribute('alt')).toBe('Mã QR giả lập, không dùng để chuyển tiền')
+    expect(container.querySelector('[data-payos]')?.textContent).toContain('Giả lập · Đơn #12345')
+    expect(container.querySelector('[data-qr-payos-mo], a[href="https://pay.payos.vn/x"]')).toBeNull()
+    expect(goi.filter(g => g.method === 'POST').map(g => g.url)).toEqual(['/api/toa-nha/2/ky-thanh-toan/4/hoa-don/9/payos'])
+  })
+
+  it('tổ chức chưa bật payOS (409 PAYOS_CHUA_CAU_HINH) → hiện lỗi, không fallback thu tay', async () => {
     taoPayos = () => json({ thongBao: 'PAYOS_CHUA_CAU_HINH' }, 409) // đúng dạng backend trả (ResponseStatusException)
     await mo(); await bam()
     expect(container.querySelector('[data-qr-payos-loi]')!.textContent).toContain('Tổ chức chưa bật thanh toán tự động (payOS)')
+    expect(container.textContent).not.toMatch(/tiền mặt|ghi tay/i)
+    expect(goi.filter(g => g.method === 'POST').map(g => g.url)).toEqual(['/api/toa-nha/2/ky-thanh-toan/4/hoa-don/9/payos'])
   })
 })

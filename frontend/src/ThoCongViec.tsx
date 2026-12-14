@@ -432,7 +432,7 @@ export function ThoCongViec({ token, mobile = false, initialTicketId }: ThoCongV
       ) : !lamTruoc ? (
         <EmptyState title="Chưa có việc nào được giao" body="Khi quản lý giao việc, bạn sẽ nhận thông báo." />
       ) : (
-        <>
+        <div className="v-work">
           <Card aria-labelledby={`viec-${lamTruoc.id}`} data-testid={`worker-task-row-${lamTruoc.id}`} style={styleLuoi}>
             <div className="spread"><span style={{ color: 'var(--ma-text-secondary)' }}>Làm trước</span><TrangThai r={lamTruoc} /></div>
             <h2 id={`viec-${lamTruoc.id}`} style={{ margin: 0, font: 'var(--ma-text-block-title)' }}>{lamTruoc.hangMuc} · phòng {phongCua(lamTruoc.soPhong)}</h2>
@@ -453,7 +453,7 @@ export function ThoCongViec({ token, mobile = false, initialTicketId }: ThoCongV
           {khac.length > 0 ? (
             <Card title={`Việc khác (${khac.length} việc)`}>{khac.map((r) => <HangViec key={r.id} r={r} mo={() => dieuHuong(r.id)} />)}</Card>
           ) : null}
-        </>
+        </div>
       )}
     </>,
   )

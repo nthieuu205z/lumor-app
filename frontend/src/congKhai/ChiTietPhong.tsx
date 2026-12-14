@@ -70,8 +70,8 @@ function NoiDung({ p }: { p: PublicPhong }) {
           </figure>
 
           <aside className="ct-ben" ref={benRef}>
-            <p className="ct-toa">{p.tenToaNha} · {p.diaChiToaNha}</p>
             <h1 className="tc2">Phòng {p.soPhong}</h1>
+            <p className="ct-toa">{p.tenToaNha} · {p.diaChiToaNha}</p>
             <p className="ct-mo">{moTaNgan(p)} · tối đa {p.sucChua} người</p>
             <p className="ct-gia"><b><Tien n={p.giaThueMacDinh} /></b> /tháng</p>
             {laTrong(p)

@@ -14,8 +14,7 @@ import {
 } from './api'
 import { managementRequest } from './managementApi'
 import { today } from './ManagementShared'
-import { BoLocThangNam } from './BoLocThangNam'
-import { dauThangLui, khoangCuaThang, ngayKinhDoanhHienTai } from './khoangThoiGianBaoCao'
+import { docKy, thamSoKy } from './kyBaoCao'
 import { dinhDangNgayIso, dinhDangTien } from './design/core/format'
 import { Icon } from './design/core/Icon'
 import { DauTrang } from './design/layout/DauTrang'
@@ -71,7 +70,6 @@ async function taiChiTiet(token: string, toaNhaId: number | null): Promise<ChiTi
 /** FR-RPT-01: báo cáo một trang của Chủ, chỉ đọc. Tiền cộng từ hoá đơn đã gửi; phòng và sự cố là trạng thái hiện tại. */
 export default function BaoCaoTongQuan({ token, mobile = false }: Props): React.ReactElement {
   const [boLoc, setBoLoc] = useState<BoLocTongQuanBaoCao>(() => docBoLocTuUrl())
-  const [moTuyChon, setMoTuyChon] = useState<boolean>(() => laKhoangTuyChonTuUrl())
   const [baoCao, setBaoCao] = useState<ThongTinTongQuanBaoCao | null>(null)
   const [dangTai, setDangTai] = useState(true)
   const [loi, setLoi] = useState<string | null>(null)
@@ -81,18 +79,13 @@ export default function BaoCaoTongQuan({ token, mobile = false }: Props): React.
   useToaKhung(boLoc.toaNhaId, (toaNhaId) => setBoLoc((b) => ({ ...b, toaNhaId })))
 
   useEffect(() => {
-    const query = new URLSearchParams()
-    if (boLoc.tatCa) {
-      query.set('tatCa', 'true')
-    } else {
-      query.set('tuNgay', boLoc.tuNgay)
-      query.set('denNgay', boLoc.denNgay)
-    }
+    const query = new URLSearchParams(thamSoKy(boLoc))
     if (boLoc.toaNhaId !== null) query.set('toaNhaId', String(boLoc.toaNhaId))
     window.history.replaceState({}, '', `${window.location.pathname}?${query.toString()}`)
 
     let mounted = true
     setDangTai(true)
+    setBaoCao(null)
     setLoi(null)
     fetchBaoCaoTongQuan(token, boLoc)
       .then((data) => {
@@ -123,7 +116,6 @@ export default function BaoCaoTongQuan({ token, mobile = false }: Props): React.
   useEffect(() => {
     function docLaiBoLocTuLichSu() {
       setBoLoc(docBoLocTuUrl())
-      setMoTuyChon(laKhoangTuyChonTuUrl())
     }
 
     window.addEventListener('popstate', docLaiBoLocTuLichSu)
@@ -139,15 +131,8 @@ export default function BaoCaoTongQuan({ token, mobile = false }: Props): React.
 
   const { kpi } = baoCao
   const homNay = today()
-  const homNayKy = ngayKinhDoanhHienTai()
   const hieuLucTu = (boLoc.tatCa && baoCao.tuNgay) ? baoCao.tuNgay : boLoc.tuNgay
   const hieuLucDen = (boLoc.tatCa && baoCao.denNgay) ? baoCao.denNgay : boLoc.denNgay
-  const chip = [
-    ['Tháng này', dauThangLui(homNayKy, 0)],
-    ['5 tháng', dauThangLui(homNayKy, 4)],
-    ['Cả năm', `${homNayKy.slice(0, 4)}-01-01`],
-    ['12 tháng', dauThangLui(homNayKy, 11)],
-  ] as const
   const thang = cacThang(hieuLucTu, hieuLucDen)
 
   const hoaDon = ct ? ct.hoaDon.filter((h) => h.trangThai !== 'NHAP' && h.trangThai !== 'DA_HUY' && ngayGui(h) >= hieuLucTu && ngayGui(h) <= hieuLucDen) : []
@@ -182,76 +167,14 @@ export default function BaoCaoTongQuan({ token, mobile = false }: Props): React.
     return { id: t.id, ten: t.ten, ...h, thue: demThue(ph), soPhong: ph.length, chiSua: sc.reduce((a, s) => a + so(s.chiPhi), 0) }
   })
   const lonNhat = Math.max(1, ...theoThang.map((t) => t.daGui))
-  const namSomNhat = ct?.hoaDon.length
-    ? Math.min(...ct.hoaDon.map((h) => Number(ngayGui(h).slice(0, 4))).filter((y) => Number.isFinite(y)))
-    : Number(hieuLucTu.slice(0, 4))
 
   return (
     <div data-testid="report-overview-screen" data-layout-variant={variant} className="bc-trang">
       <DauTrang
         tieuDe="Báo cáo"
-        phu={`${ct && boLoc.toaNhaId === null ? `Tất cả ${ct.toa.length} toà` : baoCao.tenToaNha} · từ tháng ${Number(hieuLucTu.slice(5, 7))}${hieuLucTu.slice(0, 4) === hieuLucDen.slice(0, 4) ? '' : `/${hieuLucTu.slice(0, 4)}`} đến hết ${dinhDangNgayIso(hieuLucDen)} · tính trên hoá đơn đã gửi`}
-        hanhDong={<>
-          <span className="bc-chip" role="group" aria-label="Khoảng thời gian">
-            {chip.map(([ten, tu]) => (
-              <button
-                key={ten}
-                type="button"
-                className="chip"
-                aria-pressed={!boLoc.tatCa && !moTuyChon && boLoc.tuNgay === tu && boLoc.denNgay === homNayKy}
-                onClick={() => {
-                  setMoTuyChon(false)
-                  setBoLoc((b) => ({ toaNhaId: b.toaNhaId, tuNgay: tu, denNgay: homNayKy, tatCa: false }))
-                }}
-              >
-                {ten}
-              </button>
-            ))}
-            <button
-              type="button"
-              className="chip"
-              aria-pressed={Boolean(boLoc.tatCa)}
-              onClick={() => {
-                setMoTuyChon(false)
-                setBoLoc((b) => ({ toaNhaId: b.toaNhaId, tuNgay: hieuLucTu, denNgay: homNayKy, tatCa: true }))
-              }}
-            >
-              Tất cả
-            </button>
-            <button
-              type="button"
-              className="chip"
-              aria-pressed={moTuyChon}
-              onClick={() => {
-                setMoTuyChon((mo) => {
-                  const tiep = !mo
-                  if (tiep && boLoc.tatCa) {
-                    const nam = Number(hieuLucDen.slice(0, 4)) || Number(homNayKy.slice(0, 4))
-                    const m = Number(hieuLucDen.slice(5, 7)) || Number(homNayKy.slice(5, 7))
-                    const k = khoangCuaThang(nam, m)
-                    setBoLoc((b) => ({ toaNhaId: b.toaNhaId, tuNgay: k.tuNgay, denNgay: k.denNgay, tatCa: false }))
-                  }
-                  return tiep
-                })
-              }}
-            >
-              Chọn tháng/năm
-            </button>
-          </span>
-          <ExcelExportButton token={token} report="tong-quan" filters={{ toaNhaId: boLoc.toaNhaId, tuNgay: hieuLucTu, denNgay: hieuLucDen }} loading={dangTai} />
-        </>}
+        phu={`${ct && boLoc.toaNhaId === null ? `Tất cả ${ct.toa.length} toà` : baoCao.tenToaNha} · ${dinhDangNgayIso(hieuLucTu)} – ${dinhDangNgayIso(hieuLucDen)} · tính trên hoá đơn đã gửi`}
+        hanhDong={<ExcelExportButton token={token} report="tong-quan" filters={{ toaNhaId: boLoc.toaNhaId, tuNgay: hieuLucTu, denNgay: hieuLucDen }} loading={dangTai} />}
       />
-
-      {moTuyChon ? (
-        <BoLocThangNam
-          tuNgay={hieuLucTu}
-          denNgay={hieuLucDen}
-          namHienTai={Number(homNayKy.slice(0, 4))}
-          namSomNhat={namSomNhat}
-          onChange={(tu, den) => setBoLoc((b) => ({ toaNhaId: b.toaNhaId, tuNgay: tu, denNgay: den, tatCa: false }))}
-        />
-      ) : null}
-
       {dangTai ? <p className="t-2" role="status" aria-live="polite">Đang cập nhật báo cáo…</p> : null}
       {loi ? <p className="alert alert-danger" role="alert"><Icon name="alert" />{loi}</p> : null}
 
@@ -277,7 +200,7 @@ export default function BaoCaoTongQuan({ token, mobile = false }: Props): React.
                 action={<span className="bc-chuthich"><span><i className="gui" />đã gửi hoá đơn</span><span><i className="thu" />đã thu</span></span>}>
                 <div data-report-chart className="chart-scroll">
                   <div style={theoThang.length > 8 ? { minWidth: theoThang.length * 64 } : undefined}>
-                    <div className="bc-cot" role="img" aria-label={`Cột đã gửi hoá đơn và đã thu theo tháng: ${theoThang.map((t) => `${nhanThang(t.m)} thu ${tien(t.daThu)} trên ${tien(t.daGui)}`).join('; ')}`}>
+                    <div className="v-plot"><div className="v-axis" aria-hidden="true">{[1,.75,.5,.25,0].map(f=><span key={f}>{Number((lonNhat*f/1e6).toFixed(2)).toLocaleString('vi')} tr</span>)}</div><div className="bc-cot" role="img" aria-label={`Cột đã gửi hoá đơn và đã thu theo tháng: ${theoThang.map((t) => `${nhanThang(t.m)} thu ${tien(t.daThu)} trên ${tien(t.daGui)}`).join('; ')}`}>
                       {theoThang.map((t) => (
                         <div key={t.m} data-report-chart-month={t.m} title={`${nhanThang(t.m)}: đã gửi ${tien(t.daGui)}, đã thu ${tien(t.daThu)}`}>
                           <i className="gui" style={{ height: `${phanTram(t.daGui, lonNhat)}%` }} />
@@ -285,12 +208,13 @@ export default function BaoCaoTongQuan({ token, mobile = false }: Props): React.
                         </div>
                       ))}
                     </div>
-                    <div className="bc-nhan" style={{ gridTemplateColumns: `repeat(${theoThang.length}, minmax(0, 1fr))` }}>
+                    </div><div className="bc-nhan" style={{ gridTemplateColumns: `repeat(${theoThang.length}, minmax(0, 1fr))` }}>
                       {theoThang.map((t) => <div key={t.m}><b>{nhanThang(t.m)}</b><span>{Math.round(t.daThu / 1e6)}<span className="an-hep"> / {Math.round(t.daGui / 1e6)}</span> tr</span></div>)}
                     </div>
                   </div>
                   {thapVi ? <p className="t-2" style={{ margin: '12px 0 0' }}>{nhanThang(cuoi.m)} thấp vì hoá đơn {nhanThang(cuoi.m).toLowerCase()} chưa gửi (mới có {cuoi.n} hoá đơn).</p> : null}
                 </div>
+                <details className="v-months"><summary>Xem số tiền từng tháng</summary><table><caption>Đơn vị: đồng</caption><thead><tr><th>Tháng</th><th>Đã gửi</th><th>Đã thu</th></tr></thead><tbody>{theoThang.map(t=><tr key={t.m}><th scope="row">{nhanThang(t.m)}</th><td>{tien(t.daGui)}</td><td>{tien(t.daThu)}</td></tr>)}</tbody></table></details>
               </Card>
 
               <Card aria-labelledby="report-no-title" title={<span id="report-no-title">Nợ theo thời gian quá hạn</span>}>
@@ -334,24 +258,7 @@ export default function BaoCaoTongQuan({ token, mobile = false }: Props): React.
   )
 }
 
-function laKhoangTuyChonTuUrl(): boolean {
-  const q = new URLSearchParams(window.location.search)
-  const tu = q.get('tuNgay')
-  const den = q.get('denNgay')
-  const homNay = ngayKinhDoanhHienTai()
-  if (q.get('tatCa') === 'true' || !tu || !den) return false
-  return den !== homNay
-}
-
 function docBoLocTuUrl(): BoLocTongQuanBaoCao {
-  const denNgay = ngayKinhDoanhHienTai()
-  const tuNgay = dauThangLui(denNgay, 4) // V3: mặc định "5 tháng"
-  const query = new URLSearchParams(window.location.search)
-  const toaNha = query.get('toaNhaId')
-  return {
-    toaNhaId: toaNha && /^\d+$/.test(toaNha) ? Number(toaNha) : null,
-    tuNgay: query.get('tuNgay') || tuNgay,
-    denNgay: query.get('denNgay') || denNgay,
-    tatCa: query.get('tatCa') === 'true',
-  }
+  const toa = new URLSearchParams(window.location.search).get('toaNhaId')
+  return { toaNhaId: toa && /^\d+$/.test(toa) ? Number(toa) : null, ...docKy() }
 }

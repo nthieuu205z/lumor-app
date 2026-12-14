@@ -63,7 +63,7 @@ function TongQuan({ hoaDon, chuaTra, moi }: { hoaDon: ThongTinHoaDonChiTiet; chu
   const soThangMoi = kyMoi.split('/')[0]
   return (
     <>
-      <section className="nt-khoi nt-hero" aria-labelledby="can-tra-hero" data-can-tra-hero>
+      <div className="v-due"><section className="nt-khoi nt-hero" aria-labelledby="can-tra-hero" data-can-tra-hero>
         <h2 className="nt-nhan" id="can-tra-hero">Bạn cần trả</h2>
         {chuaTra.length > 0 ? (
           <>
@@ -85,7 +85,7 @@ function TongQuan({ hoaDon, chuaTra, moi }: { hoaDon: ThongTinHoaDonChiTiet; chu
         )}
       </section>
 
-      <div className="can-tra-ds">
+
         {chuaTra.length > 0 ? (
           <section className="nt-khoi" aria-labelledby="can-tra-cac-thang">
             <h2 className="nt-h2" id="can-tra-cac-thang">Gồm các tháng</h2>
@@ -107,6 +107,7 @@ function TongQuan({ hoaDon, chuaTra, moi }: { hoaDon: ThongTinHoaDonChiTiet; chu
           </section>
         ) : null}
 
+      </div><div className="can-tra-ds">
         <section className="nt-khoi" aria-labelledby="can-tra-tinh-the-nao">
           <h2 className="nt-h2" id="can-tra-tinh-the-nao">Tháng {soThangMoi} tính thế nào</h2>
           <div data-ky-moi-gom>

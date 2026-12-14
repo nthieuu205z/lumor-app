@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import {
   ApiError,
   SU_KIEN_TO_CHUC_BI_KHOA,
@@ -54,7 +54,8 @@ import { TabTrang } from './design/shell/TabTrang'
 import { TopBar } from './design/shell/TopBar'
 import { Icon } from './design/core/Icon'
 import { layCauHinhDieuHuong, mucDangChon, timMucTheoDuongDan, type MucDieuHuong } from './roleNavigation'
-import { TRANG_DAU, laVaiTro, timTuyen, type KetQuaTuyen, type KhoaTrang, type TrangProps, type VaiTro } from './dinhTuyen'
+import { docKy, thamSoKy } from './kyBaoCao'
+import { TRANG_DAU, laVaiTro, nhomTabCua, timTuyen, type KetQuaTuyen, type KhoaTrang, type TrangProps, type VaiTro } from './dinhTuyen'
 import { useSoDemDieuHuong } from './soDemDieuHuong'
 import { matDoTheoVaiTro } from './matDo'
 import CongKhaiKhung from './congKhai/CongKhaiKhung'
@@ -362,6 +363,27 @@ type KhungProps = {
   onLogout: () => void
 }
 
+const KHOA_GIAO_DIEN = 'ma.theme'
+
+function NutGiaoDien() {
+  const [toi, setToi] = useState(() => {
+    try {
+      const daLuu = localStorage.getItem(KHOA_GIAO_DIEN)
+      if (daLuu === 'light' || daLuu === 'dark') return daLuu === 'dark'
+    } catch { /* Storage có thể bị chặn. */ }
+    return document.documentElement.dataset.theme === 'dark'
+  })
+  useLayoutEffect(() => { document.documentElement.dataset.theme = toi ? 'dark' : 'light' }, [toi])
+  return <button type="button" className="icon-btn" aria-label="Giao diện tối" title="Giao diện tối" aria-pressed={toi} onClick={() => {
+    setToi(!toi)
+    try { localStorage.setItem(KHOA_GIAO_DIEN, toi ? 'light' : 'dark') } catch { /* Vẫn đổi giao diện trong phiên này. */ }
+  }}>
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+      <circle cx="12" cy="12" r="9" /><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor" />
+    </svg>
+  </button>
+}
+
 /** Khung sau đăng nhập: sidebar nhóm theo việc (hoặc bottom-nav cho Thợ/Khách), thanh trên, tab trang, nội dung. */
 function KhungUngDung({ nguoiDung, token, viTri, ketQuaTuyen, laManHinhHep, laManHinhThuGon, healthError, soThongBaoChuaDoc, capNhatChuaDoc, onLogout }: KhungProps) {
   const [dangMoTim, setDangMoTim] = useState(false)
@@ -387,7 +409,8 @@ function KhungUngDung({ nguoiDung, token, viTri, ketQuaTuyen, laManHinhHep, laMa
     glyph: 'o-vuong',
     icon: muc.icon,
     shortLabel: muc.nhanNgan,
-    count: muc.dem ? soDem[muc.dem] : undefined,
+    count: muc.duongDan === '/thong-bao' ? soThongBaoChuaDoc ?? undefined : muc.dem ? soDem[muc.dem] : undefined,
+    countLabel: muc.duongDan === '/thong-bao' ? `${soThongBaoChuaDoc ?? 0} thông báo chưa đọc` : undefined,
     hot: muc.nong,
   })
   const nhomDieuHuong: NavGroup[] = cauHinh.nhom.map((nhom) => ({ label: nhom.nhan, items: nhom.muc.map(taoMuc) }))
@@ -404,7 +427,7 @@ function KhungUngDung({ nguoiDung, token, viTri, ketQuaTuyen, laManHinhHep, laMa
   const kieuNav = coThanhDuoi ? 'bar' : coNgan ? 'drawer' : 'side'
 
   return (
-    <main className="ma-app-shell" data-bottom-nav={coThanhDuoi ? '' : undefined} data-density={matDoTheoVaiTro(vaiTro, laManHinhHep)} onClick={chanLienKetNoiBo} style={laManHinhHep ? styleKhungUngDungMobile : laManHinhThuGon ? styleKhungUngDungThuGon : styleKhungUngDungDesktop}>
+    <main className="ma-app-shell" data-vai={vaiTro} data-url={duongDan} data-bottom-nav={coThanhDuoi ? '' : undefined} data-density={matDoTheoVaiTro(vaiTro, laManHinhHep)} onClick={chanLienKetNoiBo} style={laManHinhHep ? styleKhungUngDungMobile : laManHinhThuGon ? styleKhungUngDungThuGon : styleKhungUngDungDesktop}>
       <NavPanel
         className="ma-no-print"
         variant={kieuNav}
@@ -433,7 +456,8 @@ function KhungUngDung({ nguoiDung, token, viTri, ketQuaTuyen, laManHinhHep, laMa
           onMoMenu={coNgan ? () => setMoNgan(true) : undefined}
           menuDangMo={moNgan}
           onTim={quanLy ? () => setDangMoTim(true) : undefined}
-          chuong={quanLy || vaiTro === 'THO' || vaiTro === 'NGUOI_THUE' ? <ChuongThongBao {...trangProps} /> : undefined}
+          doiGiaoDien={<NutGiaoDien />}
+          chuong={quanLy || vaiTro === 'THO' || vaiTro === 'NGUOI_THUE' ? <ChuongThongBao {...trangProps} onUnreadCountChange={capNhatChuaDoc} /> : undefined}
           notifications={soThongBaoChuaDoc ?? undefined}
           notificationHref={['CHU', 'QUAN_LY', 'THO', 'NGUOI_THUE'].includes(vaiTro) ? '/thong-bao' : undefined}
           onLogout={nutDangXuat}
@@ -446,7 +470,7 @@ function KhungUngDung({ nguoiDung, token, viTri, ketQuaTuyen, laManHinhHep, laMa
               <BlockedNotice title="Mất kết nối máy chủ" reason={healthError} />
             </div>
           ) : null}
-          <TabTrang vaiTro={vaiTro} duongDan={duongDan} search={viTri.search} className="ma-no-print" />
+          <TabTrang thanhDuoi={coThanhDuoi} vaiTro={vaiTro} duongDan={duongDan} search={viTri.search} className="ma-no-print" />
           {token && khoa ? (
             <ManTheoKhoa khoa={khoa} {...trangProps} capNhatChuaDoc={capNhatChuaDoc} />
           ) : ketQuaTuyen.loai === 'khong-co-quyen' ? (
@@ -471,7 +495,9 @@ function ManTheoKhoa({ khoa, capNhatChuaDoc, ...p }: TrangProps & { khoa: KhoaTr
     case 'hoa-don': return <ManHoaDon {...p} />
     case 'toa-nha': return <DanhMucToaNha token={token} vaiTro={vaiTro} mobile={mobile} />
     case 'ho-so-toa': return <HoSoToa360 {...p} />
-    case 'phong': return <DanhMucPhong key={`${token}|${p.thamSo.toaNhaId ?? ''}`} token={token} mobile={mobile} dieuHuong={p.dieuHuong} toaCoDinhId={p.thamSo.toaNhaId === undefined ? undefined : Number(p.thamSo.toaNhaId)} focusForm={p.thamSo.toaNhaId !== undefined} />
+    case 'phong': return <DanhMucPhong key={`${token}|${p.thamSo.toaNhaId ?? ''}`} token={token} mobile={mobile} dieuHuong={p.dieuHuong}
+      toaCoDinhId={p.thamSo.toaNhaId === undefined ? undefined : /^[1-9]\d*$/.test(p.thamSo.toaNhaId) ? Number(p.thamSo.toaNhaId) : NaN}
+      focusForm={p.thamSo.toaNhaId !== undefined} />
     case 'ho-so-phong': return <HoSoPhong360 {...p} />
     case 'nguoi-thue': return <HoSoNguoiThue token={token} vaiTro={vaiTro} />
     case 'ho-so-nguoi-thue': return <HoSoNguoiThue360 {...p} />
@@ -567,6 +593,10 @@ function chanLienKetNoiBo(event: MouseEvent<HTMLElement>) {
   if (url.origin !== window.location.origin || url.pathname.startsWith('/api/')) return
   if (url.pathname === window.location.pathname && url.search === window.location.search && url.hash) return
   event.preventDefault()
+  // Mục Báo cáo trong menu cũng là đường về Tổng quan, không đặt lại kỳ của nhóm.
+  if (url.pathname === '/tong-quan' && !url.search && nhomTabCua('CHU', window.location.pathname) === 'bao-cao') {
+    url.search = thamSoKy(docKy())
+  }
   dieuHuongToi(url.pathname + url.search + url.hash)
 }
 

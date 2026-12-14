@@ -1,0 +1,17 @@
+.dp-panel {
+  position: fixed; inset: 0 0 0 auto; margin: 0;
+  width: min(100%, 544px); max-width: none; height: 100dvh; max-height: none;
+  padding: 20px; border: 0; background: var(--ma-bg-card); color: var(--ma-text-primary);
+  overflow-y: auto; overscroll-behavior: contain;
+}
+.dp-panel::backdrop { background: rgb(15 18 22 / 42%); }
+.dp-panel-dau { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--ma-line-200); }
+.dp-panel-dau h2 { margin: 0; font: var(--ma-text-block-title); }
+.dp-panel-dau p { margin: 4px 0 0; color: var(--ma-text-secondary); }
+.dp-panel .building-form.card { padding: 16px 0 0; border: 0; background: transparent; box-shadow: none; }
+.dp-panel .building-form__row { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+.dp-panel .building-form__actions { justify-content: flex-end; }
+@media (max-width: 390px) {
+  .dp-panel { padding-inline: 16px; }
+  .dp-panel .building-form__row { grid-template-columns: minmax(0, 1fr) !important; }
+}

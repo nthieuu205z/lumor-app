@@ -134,13 +134,13 @@ export default function HoaDonQuanLy({ token, mobile = false }: Props): React.Re
       <div className="ph">
         <div className="grow">
           <h1 className="h1" id="manager-invoice-title">Thu tiền</h1>
-          <p className="sub" data-invoice-active-filter>Đang lọc: {tieuDeBoLoc} · {visible.length} hoá đơn · còn phải thu {dinhDangTien(tongConLai)} ₫</p>
         </div>
         <div className="ph-acts">
           <BuildingSelect buildings={buildings} value={boLoc.toaNhaId} onChange={(id) => { setBuildingId(id); setBoLoc((current) => ({ ...current, toaNhaId: id })) }} />
         </div>
       </div>
 
+          <p className="sub" data-invoice-active-filter>Đang lọc: {tieuDeBoLoc} · {visible.length} hoá đơn · còn phải thu {dinhDangTien(tongConLai)} ₫</p>
       <Card>
         <div className="row-wrap" style={{ alignItems: 'flex-end', gap: 12 }}>
           <label className="field" style={{ flex: '1 1 180px', maxWidth: 260 }}><span className="label">Tháng</span>

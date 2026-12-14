@@ -1,3 +1,4 @@
+import { DenPhan } from './DenPhan'
 import { cloneElement, useEffect, useRef, useState, type ReactElement } from 'react'
 import './TaoHopDong.css'
 import { fetchPhong, type ThongTinHopDong, type ThongTinPhong } from './api'
@@ -181,6 +182,7 @@ function LuongTao({ token, mobile, dieuHuong, du, tenToa }: Pick<TrangProps, 'to
         phu={`${tenToa} · một trang, điền từ trên xuống`}
         hanhDong={mobile ? undefined : <>{nutHuy}{nutTao}</>}
       />
+      <DenPhan muc={[["hd-k1", "Phòng và người thuê"], ["hd-k2", "Thời hạn và tiền"], ["hd-k3", "Dịch vụ"]]} />
       <form className="hd-moi" onSubmit={(e) => { e.preventDefault(); void gui() }} noValidate data-testid="tao-hop-dong">
         <div className="hd-moi-trai">
           <section className="card hd-khoi" aria-labelledby="hd-k1">
@@ -258,8 +260,8 @@ function LuongTao({ token, mobile, dieuHuong, du, tenToa }: Pick<TrangProps, 'to
           {loiGui ? <p role="alert" className="alert alert-danger"><Icon name="alert" />{loiGui}</p> : null}
         </div>
         <div className="hd-moi-phai">
-          {thuKhiKy}
           {conThieu}
+          {thuKhiKy}
           {mobile ? <ChanDinh>{nutHuy}{nutTao}</ChanDinh> : null}
         </div>
       </form>

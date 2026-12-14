@@ -60,6 +60,16 @@ describe('dinhTuyen — không mở thêm quyền', () => {
     expect(timTuyen('CHU', '/phong')).toEqual({ loai: 'khong-co-quyen', vaiTroSoHuu: ['QUAN_LY'] })
     expect(timTuyen('CHU', '/phong/1')).toEqual({ loai: 'trang', khoa: 'ho-so-phong', thamSo: { id: '1' } })
   })
+  it('Link thêm phòng V5 và link demo cũ dùng chung ID theo path và cùng quyền', () => {
+    for (const v of ['CHU', 'QUAN_LY', 'QTHT', 'NGUOI_THUE', 'THO'] as const) {
+      expect(timTuyen(v, '/toa-nha/3/them-phong', '?toaNhaId=98')).toEqual(timTuyen(v, '/toa-nha/3/phong/moi', '?toaNhaId=98'))
+    }
+    expect(timTuyen('THO', '/toa-nha/3/them-phong')).toEqual({ loai: 'chuyen', toi: '/viec-cua-toi' })
+  })
+  it('Đơn thanh toán chỉ dành cho Chủ và Quản lý', () => {
+    for (const v of ['CHU', 'QUAN_LY'] as const) expect(timTuyen(v, '/don-thanh-toan').loai).toBe('trang')
+    for (const v of ['QTHT', 'NGUOI_THUE', 'THO'] as const) expect(timTuyen(v, '/don-thanh-toan').loai).not.toBe('trang')
+  })
   it('Quản lý không có báo cáo, công nợ, tài khoản', () => {
     for (const p of ['/bao-cao', '/tong-quan', '/cong-no', '/nen-tang', '/thanh-vien', '/nhat-ky-thao-tac']) {
       expect(timTuyen('QUAN_LY', p).loai, p).toBe('khong-co-quyen')
@@ -106,7 +116,8 @@ describe('nhóm tab', () => {
     expect(tabDangChon('khong-co', '/thu-tien')).toBeNull()
   })
   it('nhóm tab theo vai trò', () => {
-    expect(nhomTabCua('CHU', '/nhat-ky-thao-tac')).toBe('bao-cao')
+    expect(nhomTabCua('CHU', '/nhat-ky-thao-tac')).toBeNull()
+    expect(timTuyen('CHU', '/nhat-ky-thao-tac').loai).toBe('trang')
     expect(nhomTabCua('QTHT', '/nhat-ky-thao-tac')).toBeNull()
     expect(nhomTabCua('NGUOI_THUE', '/hop-dong')).toBe('phong-cua-toi')
     expect(nhomTabCua('QUAN_LY', '/hop-dong')).toBeNull()

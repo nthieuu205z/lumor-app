@@ -86,14 +86,14 @@ export default function BaoHongKhach({ token, mobile: mobileProp }: { token: str
   const phongDangChon = rooms.find((r) => String(r.id) === form.phongId) ?? rooms[0]
 
   return (
-    <section className="nt">
+    <section className="nt v-tenant-repairs">
       <header className="nt-dau">
         <Tieu mobile={mobile} className={mobile ? 'sr-only' : 'nt-h1'}>Báo hỏng</Tieu>
         {phongDangChon ? <div className="nt-phu">Phòng {phongDangChon.soPhong}</div> : null}
       </header>
       <Feedback error={action.error ?? loiPhong} success={action.success} />
 
-      <form id="bao-hong-form" className="nt-than" onSubmit={create}>
+      <div className="v-repairs"><form id="bao-hong-form" className="nt-than" onSubmit={create}>
         <section className="nt-khoi" aria-labelledby="bao-hong-cai-gi">
           <h2 className="nt-h2" id="bao-hong-cai-gi">Hỏng cái gì?</h2>
           {rooms.length > 1 ? (
@@ -180,7 +180,7 @@ export default function BaoHongKhach({ token, mobile: mobileProp }: { token: str
             </article>
           )
         })}
-      </section>
+      </section></div>
 
       <ChanDinh>
         <Button type="submit" form="bao-hong-form" blocked={action.busy} blockedReason={action.busy ? 'Đang gửi, vui lòng chờ.' : undefined}>Gửi báo hỏng</Button>

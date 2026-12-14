@@ -63,6 +63,7 @@ describe('DanhMucPhong', () => {
     await renderScreen()
     await vi.waitFor(() => expect(container.textContent).toContain('101'))
     expect(container.textContent).toContain('201')
+    expect(container.textContent).not.toContain('Lịch xem phòng')
     await select('tangLoc', '2')
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/toa-nha/1/phong?tang=2', expect.anything()))
     expect(container.textContent).toContain('201')
@@ -79,6 +80,9 @@ describe('DanhMucPhong', () => {
 
     await renderScreen()
     await vi.waitFor(() => expect(container.textContent).toContain('101'))
+    expect(container.querySelector('[data-testid="room-form"]')).toBeNull()
+    await act(async () => clickButton('Khai báo phòng mới'))
+    expect(container.querySelector('dialog [data-testid="room-form"]')).not.toBeNull()
     await fill('soPhong', '102')
     await fill('loaiPhong', 'Studio')
     await act(async () => submitForm('room-form'))
@@ -129,7 +133,7 @@ describe('DanhMucPhong', () => {
     expect(container.querySelector('[data-testid="room-detail"]')).toBeNull()
   })
 
-  it('NFR-USA-01 owns a responsive room layout without legacy CSS rules', async () => {
+  it('NFR-USA-01 owns a responsive room layout and shows the form in a panel', async () => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       if (String(input) === '/api/toa-nha') return jsonResponse([toaA])
       return jsonResponse([phong101, phong201])
@@ -140,7 +144,7 @@ describe('DanhMucPhong', () => {
     const catalog = await vi.waitFor(() => container.querySelector('[data-testid="room-catalog"]') as HTMLElement)
     const layout = catalog.querySelector('.building-layout') as HTMLElement
     const list = catalog.querySelector('.building-list') as HTMLElement
-    const detail = catalog.querySelector('.building-detail') as HTMLElement
+    await act(async () => clickButton('Khai báo phòng mới'))
     const form = catalog.querySelector('[data-testid="room-form"]') as HTMLElement
 
     expect(catalog.style.display).toBe('flex')
@@ -151,8 +155,7 @@ describe('DanhMucPhong', () => {
     expect(layout.style.minWidth).toBe('0px')
     expect(list.style.display).toBe('grid')
     expect(list.style.minWidth).toBe('0px')
-    expect(detail.style.display).toBe('grid')
-    expect(detail.style.minWidth).toBe('0px')
+    expect(form.closest('dialog')).not.toBeNull()
 
     expect(form.className).toContain('card')
     expect(form.style.gap).toBe('var(--ma-space-4)')
@@ -209,6 +212,18 @@ describe('DanhMucPhong', () => {
     expect(readTile('105').tile.className).toContain('room-tile--ngung')
   })
 
+  async function moKhaiBaoHangLoat() {
+    expect(container.textContent).not.toContain('Khai báo hàng loạt')
+    expect(container.querySelector('dialog')).toBeNull()
+    await act(async () => clickButton('Khai báo phòng mới'))
+    const panel = container.querySelector('dialog')
+    expect(panel?.querySelector('[data-testid="room-form"]')).not.toBeNull()
+    await act(async () => clickButton('Khai báo hàng loạt'))
+    expect(container.querySelector('dialog')).toBe(panel)
+    expect(panel?.querySelector('[data-testid="room-form"]')).toBeNull()
+    expect(panel?.querySelector('[data-testid="room-batch-form"]')).not.toBeNull()
+  }
+
   it('FR-BLD-02 previews a batch without creating it, then creates the exact preview only after confirmation', async () => {
     const preview = [{ ...phong101, id: null, soPhong: '301', tang: 3 }, { ...phong101, id: null, soPhong: '302', tang: 3 }]
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -222,8 +237,7 @@ describe('DanhMucPhong', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     await renderScreen()
-    await vi.waitFor(() => expect(container.textContent).toContain('Xem trước dãy phòng'))
-    await act(async () => clickButton('Xem trước dãy phòng'))
+    await moKhaiBaoHangLoat()
     await fillBatch('soBatDau', '301')
     await fillBatch('soKetThuc', '302')
     await fillBatch('loaiPhong', 'Studio')
@@ -263,8 +277,7 @@ describe('DanhMucPhong', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     await renderScreen()
-    await vi.waitFor(() => expect(container.textContent).toContain('Xem trước dãy phòng'))
-    await act(async () => clickButton('Xem trước dãy phòng'))
+    await moKhaiBaoHangLoat()
     await fillBatch('soBatDau', '301')
     await fillBatch('soKetThuc', '301')
     await fillBatch('loaiPhong', 'Studio')
@@ -292,8 +305,7 @@ describe('DanhMucPhong', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     await renderScreen()
-    await vi.waitFor(() => expect(container.textContent).toContain('Xem trước dãy phòng'))
-    await act(async () => clickButton('Xem trước dãy phòng'))
+    await moKhaiBaoHangLoat()
     await fillBatch('soBatDau', '301')
     await fillBatch('soKetThuc', '302')
     await fillBatch('loaiPhong', 'Studio')

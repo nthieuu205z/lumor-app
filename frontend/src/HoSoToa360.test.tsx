@@ -31,7 +31,7 @@ describe('HoSoToa360', () => {
   beforeEach(() => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true
     fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-      if (init?.method === 'PUT') return json({ ...TOA, maNganHang: '970436' })
+      if (init?.method === 'PUT') return json({ ...TOA, ten: 'An Nhiên mới' })
       if (url === '/api/toa-nha') return json([TOA])
       if (url === '/api/toa-nha/3/phong') return json(PHONG)
       if (url.startsWith('/api/hop-dong')) return json(HOP_DONG)
@@ -54,7 +54,7 @@ describe('HoSoToa360', () => {
     await mount('CHU')
     const o = [...container.querySelectorAll('.rooms a.room')]
     expect(o).toHaveLength(PHONG.length)
-    expect(container.querySelector('a[href="/toa-nha/3/phong/moi"]')?.textContent).toBe('Thêm phòng')
+    expect([...container.querySelectorAll('a.btn-secondary')].filter((a) => a.textContent === 'Thêm phòng').map((a) => a.getAttribute('href'))).toEqual(['/toa-nha/3/them-phong'])
     // V3: tầng cao ở trên; ô nợ ghi "nợ …" trong aria-label (đổi vì sơ đồ giờ hiện nợ theo phòng)
     expect(o.map((a) => a.getAttribute('aria-label'))).toEqual(['Phòng 201, Đang sửa', 'Phòng 202, Đang thuê, nợ 900.000 ₫', 'Phòng 203, Đang thuê, nợ 500.000 ₫', 'Phòng 101, Đang thuê, nợ 100.000 ₫', 'Phòng 102, Trống'])
     expect(o[3].getAttribute('href')).toBe('/phong/1?toaNhaId=3')
@@ -64,6 +64,28 @@ describe('HoSoToa360', () => {
     expect(container.textContent).toContain('Tầng 2')
   })
 
+  it('thu gọn tầng đông, tìm được phòng đang ẩn và mở đủ liên kết theo tầng', async () => {
+    const them = Array.from({ length: 7 }, (_, i) => phong(20 + i, String(204 + i), 2, 'TRONG', 'Trống'))
+    fetchMock.mockImplementation(async (url: string) => json(url === '/api/toa-nha' ? [TOA] : url === '/api/toa-nha/3/phong' ? [...PHONG, ...them] : []))
+    await mount('QUAN_LY')
+    const tang2 = container.querySelector('#so-do-tang-2')!
+    const nutMo = container.querySelector<HTMLButtonElement>('[aria-controls="so-do-tang-2"]')!
+    expect(tang2.querySelectorAll('a.room')).toHaveLength(8)
+    expect(nutMo.getAttribute('aria-expanded')).toBe('false')
+    await act(async () => nutMo.click())
+    expect([...tang2.querySelectorAll('a.room')].map(a => a.getAttribute('href'))).toEqual(
+      [3, 4, 5, 20, 21, 22, 23, 24, 25, 26].map(id => `/phong/${id}?toaNhaId=3`),
+    )
+    await act(async () => nutMo.click())
+    const tim = container.querySelector<HTMLInputElement>('#map-room input[type="search"]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(tim, '210')
+      tim.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect([...container.querySelectorAll('#map-room a.room')].map(a => a.getAttribute('href'))).toEqual(['/phong/26?toaNhaId=3'])
+    expect(container.querySelector('#map-room a.room')?.getAttribute('aria-label')).toBe('Phòng 210, Trống')
+  })
+
   it('"Cần chú ý" xếp người nợ giảm dần, tối đa 3, kèm hợp đồng chờ ký/sắp hết; một nút chính (Thu nợ)', async () => {
     await mount('CHU')
     const hang = [...container.querySelectorAll('a.irow')].map((a) => a.getAttribute('href'))
@@ -71,23 +93,24 @@ describe('HoSoToa360', () => {
     expect(container.querySelector('.ma-khoiso')?.textContent).toContain('1.500.000')
     expect(container.querySelectorAll('.btn-primary')).toHaveLength(1)
     expect(container.querySelector('.btn-primary')?.getAttribute('href')).toBe('/thu-tien?toaNhaId=3')
+    expect([...container.querySelectorAll('a.btn-secondary')].find((a) => a.textContent === 'Thêm phòng')?.getAttribute('href')).toBe('/toa-nha/3/them-phong')
     await act(async () => root.unmount()); root = createRoot(container)
     await mount('QUAN_LY')
     expect(container.querySelectorAll('.btn-primary')).toHaveLength(1) // Khai báo phòng không còn là nút chính
-    expect(container.querySelector('a[href="/toa-nha/3/phong/moi"]')?.textContent).toBe('Thêm phòng')
+    expect([...container.querySelectorAll('a.btn-secondary')].filter((a) => a.textContent === 'Thêm phòng').map((a) => a.getAttribute('href'))).toEqual(['/toa-nha/3/them-phong'])
     expect(container.querySelector('h1')?.textContent).toBe('Phòng')
     expect(container.querySelector('.ma-vet')).toBeNull()
   })
 
   describe('Việc kế tiếp', () => {
     const KHAN = { id: 9, maYeuCau: 'SC-9', phongId: 1, soPhong: '302', hangMuc: 'Điện', mucDo: 'KHAN_CAP', tenMucDo: 'Khẩn cấp', trangThai: 'MOI_TIEP_NHAN', tenTrangThai: 'Mới', nguoiXuLyId: null, taoLuc: '2026-11-20T10:00:00Z' }
-    const dat = (o: { suCo?: unknown[]; congNo?: unknown; hopDong?: unknown[]; ky?: unknown[]; hoaDon?: unknown[] }) => fetchMock.mockImplementation(async (url: string) => {
+    const dat = (o: { suCo?: unknown[]; congNo?: unknown; hopDong?: unknown[]; ky?: unknown[]; loiKy?: boolean; hoaDon?: unknown[] }) => fetchMock.mockImplementation(async (url: string) => {
       if (url === '/api/toa-nha') return json([TOA])
       if (url === '/api/toa-nha/3/phong') return json(PHONG)
       if (url.startsWith('/api/hop-dong')) return json(o.hopDong ?? [])
       if (url.startsWith('/api/bao-cao/cong-no')) return json(o.congNo ?? { toaNhaId: 3, tinhLuc: 'x', congNo: [] })
       if (url.startsWith('/api/yeu-cau-sua-chua')) return json(o.suCo ?? [])
-      if (url === '/api/toa-nha/3/ky-thanh-toan') return json(o.ky ?? [])
+      if (url === '/api/toa-nha/3/ky-thanh-toan') return o.loiKy ? json({}, 503) : json(o.ky ?? [])
       if (url.startsWith('/api/hoa-don')) return json(o.hoaDon ?? [])
       return json([])
     })
@@ -118,10 +141,27 @@ describe('HoSoToa360', () => {
       expect(viec()).toContain('Hợp đồng phòng P5 chờ ký')
       expect(chinh()?.getAttribute('href')).toBe('/hop-dong/3')
     })
+    const moKy = () => [...container.querySelectorAll('.hs-viec a')].filter(a => a.textContent === 'Mở kỳ đầu tiên')
+
+    it.each(['CHU', 'QUAN_LY'])('%s có một link mở kỳ đầu đúng toà, giữ nguyên việc khẩn', async vaiTro => {
+      dat({ suCo: [KHAN], ky: [] })
+      await mount(vaiTro)
+      expect(moKy().map(a => a.getAttribute('href'))).toEqual(['/chu-ky?toaNhaId=3'])
+      expect(chinh()?.getAttribute('href')).toBe('/su-co?id=9')
+    })
+
+    it.each([['CHU', true], ['QTHT', false]] as const)('không mời mở kỳ đầu với %s (lỗi GET: %s)', async (vaiTro, loiKy) => {
+      dat({ loiKy })
+      await mount(vaiTro)
+      expect(container.textContent).not.toContain('Mở kỳ đầu tiên')
+      if (vaiTro === 'QTHT') expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith('/ky-thanh-toan'))).toBe(false)
+    })
+
     it('4) tháng này chưa gửi hoá đơn → Xem tiến độ; tháng trước đã thu % cộng từ hoá đơn', async () => {
       dat({ ky: [{ id: 5, nam: 2026, thang: 11, trangThai: 'DANG_MO' }, { id: 4, nam: 2026, thang: 10, trangThai: 'DA_CHOT' }], hoaDon: [{ hoaDonId: 1, kyId: 4, trangThai: 'DA_THU', tongTien: '1000', daThu: '690', conLai: '310' }] })
       await mount('CHU')
       expect(viec()).toContain('Tháng 11 chưa gửi hoá đơn')
+      expect(moKy()).toHaveLength(0)
       expect(chinh()?.textContent).toBe('Xem tiến độ'); expect(chinh()?.getAttribute('href')).toBe('/chu-ky?toaNhaId=3')
       expect(container.querySelector('.ma-khoiso')?.textContent).toContain('Tháng 10 đã thu69%')
     })
@@ -145,15 +185,16 @@ describe('HoSoToa360', () => {
   it('Sửa thông tin toà mở ngăn, gửi PUT đúng payload', async () => {
     await mount('CHU')
     await act(async () => { [...container.querySelectorAll('button')].find((b) => b.textContent === 'Sửa thông tin toà')!.click() })
-    const o = document.querySelector('input[name="maNganHang"]') as HTMLInputElement
-    expect(o.value).toBe('970405')
+    expect(document.querySelector('[name="maNganHang"], [name="tkNganHang"]')).toBeNull()
+    expect(container.querySelector('a[href="/thanh-toan-tu-dong"]')).toBeNull()
+    const o = document.querySelector('input[name="ten"]') as HTMLInputElement
     await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(o, '970436')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(o, 'An Nhiên mới')
       o.dispatchEvent(new Event('input', { bubbles: true }))
     })
     await act(async () => { document.querySelector('[data-testid="building-form"]')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/toa-nha/3', expect.objectContaining({
-      method: 'PUT', body: JSON.stringify({ maToa: 'T3', ten: 'An Nhiên Residence', diaChi: '12 Lê Lợi', soTang: 2, ngayChotSo: 28, soNgayHanTt: 7, maNganHang: '970436', tkNganHang: '0123456789', nguongThatThoat: '1.25', batBuocAnhCongTo: false }),
+      method: 'PUT', body: JSON.stringify({ maToa: 'T3', ten: 'An Nhiên mới', diaChi: '12 Lê Lợi', soTang: 2, ngayChotSo: 28, soNgayHanTt: 7, maNganHang: '970405', tkNganHang: '0123456789', nguongThatThoat: '1.25', batBuocAnhCongTo: false }),
     })))
     await vi.waitFor(() => expect(container.textContent).toContain('Đã cập nhật thông tin toà nhà.'))
   })
@@ -170,7 +211,8 @@ describe('HoSoToa360', () => {
   it('QTHT chỉ xem thông tin toà: không nút Sửa/Khai báo phòng, không gọi phòng/hợp đồng/công nợ', async () => {
     await mount('QTHT')
     expect(container.querySelector('h1')?.textContent).toBe('An Nhiên Residence')
-    expect(container.querySelector('button, .btn')).toBeNull()
+    expect(container.querySelector('button, .btn:not(.hs-back)')).toBeNull()
+    expect(container.querySelector('.hs-back')?.getAttribute('href')).toBe('/toa-nha')
     expect(container.querySelector('.rooms, .strip')).toBeNull()
     expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(['/api/toa-nha'])
   })

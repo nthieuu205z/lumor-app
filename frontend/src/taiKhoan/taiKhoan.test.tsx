@@ -311,11 +311,11 @@ describe('bộ chuyển tổ chức', () => {
     expect(readStoredToken()).toBe('tk-khac')
   })
 
-  it('chỉ một tổ chức: hiện tên, không có nút mở', async () => {
+  it('chỉ một tổ chức: không lặp tên hoặc nút chuyển ở thanh trên', async () => {
     storeToken('t')
     await mount('/hom-nay', chung(dsToChuc().slice(0, 1)))
-    await cho(() => expect(container.querySelector('.ux-toc')?.textContent).toContain('Lumor Demo'))
     await cho(() => expect(goiDen('/api/tai-khoan/to-chuc').length).toBeGreaterThan(0))
+    expect(container.querySelector('.ux-top')?.textContent).not.toContain('Lumor Demo')
     expect(container.querySelector('.ux-toc button')).toBeNull()
   })
 })

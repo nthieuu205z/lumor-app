@@ -86,8 +86,9 @@ export function ToaDangChonProvider({ token, vaiTro, search, children, taiToa = 
   useEffect(() => {
     if (coDinh) return
     const id = docToaTuUrl(search)
-    if (id !== null && id !== toaNhaId && danhSach.some((t) => t.id === id)) { setToaNhaId(id); ghiLuu(id) }
-  }, [search, coDinh, danhSach, toaNhaId])
+    // Chỉ nhận URL khi điều hướng, không phát lại query cũ lúc người dùng bấm đổi toà.
+    if (id !== null && danhSach.some((t) => t.id === id)) { setToaNhaId(id); ghiLuu(id) }
+  }, [search, coDinh, danhSach])
 
   const chon = useCallback((id: number | null) => {
     if (coDinh) return

@@ -4,6 +4,7 @@ import { Icon } from '../core/Icon'
 
 export interface EmptyStateProps extends React.HTMLAttributes<HTMLDivElement> {
   kind?: 'first' | 'filtered' | 'error' | 'loading'
+  pageTitle?: boolean
   title: string
   body?: React.ReactNode
   actionLabel?: string
@@ -17,7 +18,7 @@ export interface EmptyStateProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 /** Trạng thái rỗng. Rỗng-lần-đầu, rỗng-do-lọc, lỗi và đang tải là các màn khác nhau — không gộp. */
-export function EmptyState({ kind = 'first', title, body, actionLabel, actionSize = 'sm', onAction, filters, errorCode, className, ...rest }: EmptyStateProps): React.ReactElement {
+export function EmptyState({ pageTitle, kind = 'first', title, body, actionLabel, actionSize = 'sm', onAction, filters, errorCode, className, ...rest }: EmptyStateProps): React.ReactElement {
   const cls = ['empty', className].filter(Boolean).join(' ')
   if (kind === 'loading') {
     return (
@@ -36,7 +37,7 @@ export function EmptyState({ kind = 'first', title, body, actionLabel, actionSiz
         </div>
       ) : null}
       {kind === 'filtered' && filters ? <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>{filters}</div> : null}
-      <h3 className="h3">{title}</h3>
+      {pageTitle ? <h1>{title}</h1> : <h3 className="h3">{title}</h3>}
       {body ? <p className="t-sm">{body}</p> : null}
       {actionLabel ? (
         <Button variant={kind === 'filtered' ? 'secondary' : 'primary'} size={actionSize} onClick={onAction}>

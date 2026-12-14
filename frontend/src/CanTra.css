@@ -66,4 +66,4 @@ a.nt-dong:hover { text-decoration: none; background: var(--ma-paper-1); }
 /* payOS: QR + đếm ngược; QR hết hạn mờ đi để không ai quét nhầm. */
 .nt-qrpayos { display: grid; gap: 10px; justify-items: center; text-align: center; }
 .nt-qr-het { opacity: 0.25; }
-.nt-qrpayos a[data-qr-payos-mo] { text-decoration: underline; padding: 12px; }
+.nt-qrpayos a[data-qr-payos-mo] { padding: 12px; border-radius: 8px; background: var(--ma-bg-sunken); color: var(--ma-text-link); }

@@ -56,10 +56,10 @@ export function DataTable<T>({ rows, columns, getRowId, chips = [], timTheo, sea
   const doiChon = (ids: (string | number)[], bat: boolean) => setChon((s) => { const n = new Set(s); ids.forEach((i) => (bat ? n.add(i) : n.delete(i))); return n })
   const tatCaTrang = kq.hienThi.length > 0 && kq.hienThi.every((r) => chon.has(getRowId(r)))
 
-  return <div>
+  return <div className="v-data">
     {(timTheo || chips.length > 0) && <div className="table-toolbar">
       {timTheo && <label className="input-wrap"><span className="sr-only">{searchLabel}</span><Icon name="search" /><input className="input" type="search" placeholder={`${searchLabel}…`} value={tuKhoa} onChange={(e) => { setTuKhoa(e.target.value); setTrang(1) }} /></label>}
-      {chips.map((c) => <button key={c.key} type="button" className="chip" aria-pressed={chip === c.key} onClick={() => { setChip(chip === c.key ? null : c.key); setTrang(1) }}>{c.label}<span className="n">{dem[c.key]}</span></button>)}
+      {chips.length > 0 && <div className="v-filters" role="group" aria-label={`Lọc ${noun}`}>{chips.map((c) => <button key={c.key} type="button" className="chip" aria-pressed={chip === c.key} onClick={() => { setChip(chip === c.key ? null : c.key); setTrang(1) }}>{c.label}<span className="n">{dem[c.key]}</span></button>)}</div>}
     </div>}
     {bulkActions && daChon.length > 0 && <div className="bulkbar" role="status"><span>Đã chọn {daChon.length} {noun}</span>{bulkActions.map((a) => <button key={a.label} type="button" className="btn btn-ghost btn-sm" onClick={() => a.onClick(daChon)}>{a.label}</button>)}<button type="button" className="icon-btn sm push" aria-label="Bỏ chọn" onClick={() => setChon(new Set())}>×</button></div>}
     <div className="table-wrap table-wrap-cards"><table className="table table-cards">

@@ -140,14 +140,15 @@ function HopDongCard({ hopDong, token, onDaNhan }: { hopDong: ThongTinHopDong; t
         <QrTienCoc hopDong={hopDong} token={token} onDaNhan={onDaNhan} />
       </section>
 
+      <Button variant="secondary" className="btn-block" blocked={dangTai === hopDong.id} onClick={() => tai(hopDong.id)}>
+        <Icon name="download" /> Tải hợp đồng (PDF)
+      </Button>
       <section className="nt-khoi" aria-labelledby={`dv-${hopDong.id}`}>
         <h2 className="nt-h2" id={`dv-${hopDong.id}`}>Giá dịch vụ</h2>
         <DanhSachDichVu hopDong={hopDong} />
       </section>
 
-      <Button variant="secondary" className="btn-block" blocked={dangTai === hopDong.id} onClick={() => tai(hopDong.id)}>
-        <Icon name="download" /> Tải hợp đồng (PDF)
-      </Button>
+
     </div>
   )
 }

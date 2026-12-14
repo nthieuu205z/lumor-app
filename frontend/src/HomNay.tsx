@@ -197,9 +197,12 @@ function HomNayChu({ token }: Pick<TrangProps, 'token'>) {
   return (
     <>
       <DauTrang tieuDe="Hôm nay" phu={`${thu}, ${dinhDangNgayIso(iso)} · ${tenToaDangChon(t) || 'chưa có toà'}${dash.du ? ` · số liệu lúc ${dash.du.thoiDiemCapNhat.slice(11, 16)}` : ''}`}
-        hanhDong={<a className="btn btn-secondary hn-an-hep" href="/thong-bao">Thông báo</a>} />
+      />
       <KhoiSo so={so} />
       <div className="hn-luoi">
+        <Khoi id="hn-qd" tieuDe="Cần quyết hôm nay" nguon={nguonViec} meta={`${viec.length} việc`}>
+          {viec.length ? viec : <p className="t-sm t-2">Không có việc cần quyết hôm nay.</p>}
+        </Khoi>
         <Khoi id="hn-no" tieuDe="Ai đang nợ" nguon={no} meta={`${nguoi.length} người`}>
           {nguoi.length === 0 ? <EmptyState title="Không ai còn nợ." body={<a href="/thu-tien?tab=hoa-don">Xem hoá đơn tháng {soThang(truoc)}</a>} />
             : <>
@@ -207,12 +210,9 @@ function HomNayChu({ token }: Pick<TrangProps, 'token'>) {
               <p className="hn-chan"><span>Hiện {Math.min(6, nguoi.length)} người nợ nhiều nhất trong {nguoi.length} người</span><LienKet href="/thu-tien">Xem cả {nguoi.length} người →</LienKet></p>
             </>}
         </Khoi>
-        <Khoi id="hn-qd" tieuDe="Cần quyết hôm nay" nguon={nguonViec} meta={`${viec.length} việc`}>
-          {viec.length ? viec : <p className="t-sm t-2">Không có việc cần quyết hôm nay.</p>}
-        </Khoi>
       </div>
       {t.toaNhaId === null && ds.length > 0 ? (
-        <section className="card hn-khoi hn-theo-toa" aria-labelledby="hn-tt"><div className="blk-h"><h2 id="hn-tt">Theo toà</h2></div>
+        <section className="card hn-khoi hn-theo-toa" aria-labelledby="hn-tt"><div className="blk-h"><h2 id="hn-tt">Theo toà</h2><a className="v-report-link" href="/bao-cao">Doanh thu &amp; lấp đầy →</a></div>
           <DataTable rows={theoToa} columns={cot} getRowId={(r) => r.x.id} noun="toà" pageSize={20} /></section>
       ) : null}
     </>
@@ -271,7 +271,7 @@ function HomNayQuanLy({ token }: Pick<TrangProps, 'token'>) {
   return (
     <>
       <DauTrang tieuDe="Hôm nay" phu={`${thu}, ${dinhDangNgayIso(iso)} · ${tenToaDangChon(t) || 'chưa có toà'}`}
-        hanhDong={<><a className="btn btn-secondary hn-an-hep" href="/thong-bao">Thông báo</a><a className="btn btn-primary" href="/chu-ky">{nutChinh}</a></>} />
+        hanhDong={<a className="btn btn-primary" href="/chu-ky">{nutChinh}</a>} />
       {treHan && kt?.ky && toaObj ? <div className="hn-bang" role="alert"><b>Tháng {kt.ky.thang} đang trễ:</b> hạn khoá chỉ số ngày {hai(toaObj.ngayChotSo)}/{hai(kt.ky.thang)}/{kt.ky.nam} nhưng còn {thieu} công tơ chưa ghi (phòng {kt.thieu.slice(0, 3).map((p) => p.soPhong).join(', ')}{thieu > 3 ? '…' : ''}), nên chưa gửi được hoá đơn.</div> : null}
       <section className="card hn-khoi" aria-labelledby="hn-buoc">
         <div className="blk-h"><h2 id="hn-buoc">Tiến độ tháng {thangKy}</h2><span className="meta">theo bảng chỉ số</span></div>
