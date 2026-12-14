@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
+import { Field, Feedback, fieldStyle } from './ManagementShared'
+import { managementRequest } from './managementApi'
 import { bayGio, homNayIso } from './dongHo'
 import { chotKyThanhToan, fetchChiSoDichVu, fetchHoaDonQuanLy, fetchHopDongQuanLy, fetchKyThanhToan, fetchPhongChuaGhiChiSo, type ThongTinGhiChiSo, type ThongTinHoaDonQuanLy, type ThongTinHopDong, type ThongTinKyThanhToan, type ThongTinPhongChuaGhiChiSo } from './api'
 import { tinhBuoc } from './tinhBuocChuKy'
@@ -62,7 +64,13 @@ export default function ChuKyThang({ token, vaiTro, mobile, dieuHuong }: TrangPr
     return b >= 1 && b <= 4 ? b : null
   })
   const [lan, setLan] = useState(0)
-  const [dsKy, setDsKy] = useState<ThongTinKyThanhToan[] | null>(null)
+  const [lanMoKy, setLanMoKy] = useState<{ token: string; toaNhaId: number } | null>(null)
+  const lanMoKyCuaToa = lanMoKy?.token === token && lanMoKy.toaNhaId === toaNhaId ? lanMoKy : null
+  const [dsDaTai, setDsDaTai] = useState<{ token: string; toaNhaId: number; lan: number; lanMoKy: typeof lanMoKy; ky: ThongTinKyThanhToan[] } | null>(null)
+  const dsKy = dsDaTai?.token === token && dsDaTai.toaNhaId === toaNhaId && dsDaTai.lan === lan && dsDaTai.lanMoKy === lanMoKyCuaToa ? dsDaTai.ky : null
+  const khoaMoKy = useRef(false)
+  const [dangMoKy, setDangMoKy] = useState(false)
+  const [loiMoKy, setLoiMoKy] = useState<{ token: string; toaNhaId: number; message: string } | null>(null)
   const [dl, setDl] = useState<DuLieu | null>(null)
   const [dangTai, setDangTai] = useState(false)
   const [loi, setLoi] = useState<string | null>(null)
@@ -75,15 +83,15 @@ export default function ChuKyThang({ token, vaiTro, mobile, dieuHuong }: TrangPr
 
   // Hai bước tải: danh sách tháng (đổi toà / sau khi ghi) rồi dữ liệu của tháng đang xem (đổi tháng).
   useEffect(() => {
-    setDsKy(null); setDl(null); setLoi(null)
+    setDsDaTai(null); setDl(null); setLoi(null)
     if (toaNhaId === null) return undefined
     let active = true
     setDangTai(true)
     fetchKyThanhToan(token, toaNhaId)
-      .then((k) => { if (active) setDsKy([...k].sort((a, b) => thuTu(b) - thuTu(a))) })
+      .then((k) => { if (active) setDsDaTai({ token, toaNhaId, lan, lanMoKy: lanMoKyCuaToa, ky: [...k].sort((a, b) => thuTu(b) - thuTu(a)) }) })
       .catch((e: unknown) => { if (active) { setLoi(loiChu(e, 'Không tải được danh sách tháng.')); setDangTai(false) } })
     return () => { active = false }
-  }, [token, toaNhaId, lan])
+  }, [token, toaNhaId, lan, lanMoKyCuaToa])
 
   const kyDangXem = useMemo(() => dsKy?.find((k) => k.id === kyChon) ?? dsKy?.find((k) => k.trangThai !== 'DA_CHOT') ?? dsKy?.[0], [dsKy, kyChon])
   const kyId = kyDangXem?.id ?? null
@@ -127,7 +135,32 @@ export default function ChuKyThang({ token, vaiTro, mobile, dieuHuong }: TrangPr
     </div></Card>, 'Tháng', tenToaDangChon(toa))
   }
   if (loi) return vo(<EmptyState kind="error" title="Không tải được tháng này" body="Dữ liệu chưa bị thay đổi." actionLabel="Tải lại" onAction={taiLai} />)
-  if (dsKy && !kyDangXem) return vo(<EmptyState title="Toà này chưa có tháng thanh toán" body="Mở tháng đầu tiên ở Dịch vụ & đơn giá, rồi quay lại đây để ghi chỉ số." actionLabel="Mở Dịch vụ & đơn giá" onAction={() => dieuHuong('/dich-vu')} />)
+  const duocMoKy = (vaiTro === 'CHU' || vaiTro === 'QUAN_LY') && toa.danhSach.some((t) => t.id === toaNhaId)
+  async function moKyDau(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (!duocMoKy || toaNhaId === null || dsKy?.length !== 0 || loi || khoaMoKy.current || !e.currentTarget.checkValidity()) return
+    const [nam, thang] = String(new FormData(e.currentTarget).get('thang') ?? '').split('-').map(Number)
+    if (!Number.isSafeInteger(nam) || nam < 1 || !Number.isInteger(thang) || thang < 1 || thang > 12) return
+    khoaMoKy.current = true
+    setDangMoKy(true); setLoiMoKy(null)
+    try {
+      await managementRequest(token, `/api/toa-nha/${toaNhaId}/ky-thanh-toan`, 'POST', { nam, thang })
+      setLanMoKy({ token, toaNhaId })
+    } catch (e) {
+      setLoiMoKy({ token, toaNhaId, message: loiChu(e, 'Không thể mở tháng tính tiền.') })
+    } finally {
+      khoaMoKy.current = false
+      setDangMoKy(false)
+    }
+  }
+  if (dsKy?.length === 0) return vo(<Card>
+    <EmptyState title="Toà này chưa có tháng thanh toán" body="Mở tháng đầu tiên để bắt đầu ghi chỉ số." />
+    {duocMoKy ? <form key={toaNhaId} onSubmit={moKyDau} aria-busy={dangMoKy} style={{ display: 'grid', justifyItems: 'center', gap: 12 }}>
+      <Field title="Tháng cần mở"><input name="thang" style={fieldStyle} type="month" required defaultValue={homNayIso().slice(0, 7)} readOnly={dangMoKy} /></Field>
+      <Button type="submit" blocked={dangMoKy} blockedReason="Đang mở tháng, vui lòng chờ.">Mở tháng tính tiền</Button>
+      <Feedback error={loiMoKy?.token === token && loiMoKy.toaNhaId === toaNhaId ? loiMoKy.message : null} />
+    </form> : null}
+  </Card>, 'Tháng', tenToaDangChon(toa))
   if (!dl || !kyDangXem) {
     return vo(<div aria-busy="true" style={{ display: 'grid', gap: 12 }}><span className="skel skel-line" style={{ width: '100%', height: 72 }} /><span className="skel skel-line" style={{ width: '100%', height: 220 }} /></div>)
   }
