@@ -130,11 +130,13 @@ describe('TaoHopDong một trang', () => {
 
   it('không tải được hợp đồng: không xác nhận phòng trống, vẫn gửi để backend kiểm tra', async () => {
     hopDong = json({}, 503)
-    await mount('/hop-dong/moi?phongId=401&toaNhaId=3')
+    await mount('/hop-dong/moi?phongId=403&toaNhaId=3')
+    await go(nhap('Ngày bắt đầu'), '2026-12-02')
     await go(nhap('Người thuê'), '0900000007')
     expect(container.textContent).toContain('Chưa đối chiếu được lịch hợp đồng')
     expect(container.textContent).not.toContain('phòng đang trống')
     await act(async () => { (chinh()[0] as HTMLElement).click() })
+    expect(post() ? JSON.parse(post()![1].body).phongId : null).toBe(403)
     expect(dieuHuong).toHaveBeenCalledWith('/hop-dong/99')
   })
 

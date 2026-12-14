@@ -94,7 +94,7 @@ function LuongTao({ token, mobile, dieuHuong, du, tenToa }: Pick<TrangProps, 'to
   const xungDot = new Set(du.hopDong?.filter((h) => h.trangThai !== 'DA_THANH_LY'
     && form.ngayBatDau && ngayKetThuc && h.ngayBatDau <= ngayKetThuc && h.ngayKetThuc >= form.ngayBatDau).map((h) => h.phongId))
   const phongCoTheChon = du.phong.filter((p) => p.id !== null && !xungDot.has(p.id) && (p.trangThai === 'TRONG'
-    || (du.hopDong !== null && ngayKetThuc && (p.trangThai === 'DANG_THUE' || p.trangThai === 'DA_COC'))))
+    || (ngayKetThuc && (p.trangThai === 'DANG_THUE' || p.trangThai === 'DA_COC'))))
   const loiPhong = form.phongId && (!phongChon || !phongCoTheChon.includes(phongChon))
     ? (xungDot.has(Number(form.phongId)) ? 'Phòng đã có hợp đồng chồng ngày. Đổi phòng hoặc thời hạn.' : 'Không thể chọn phòng này.')
     : undefined
