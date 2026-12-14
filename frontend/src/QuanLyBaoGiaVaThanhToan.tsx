@@ -31,13 +31,12 @@ const num = { textAlign: 'right', fontVariantNumeric: 'tabular-nums' } as const
 export type QuanLyBaoGiaVaThanhToanProps = {
   token: string
   yeuCauId: number
-  /** Báo dữ liệu mới nhất lên ngăn sự cố để nó tính bước tiến độ + nút chính. */
-  onDuLieu?: (baoGia: BaoGiaSuaChua[], thanhToan: ThanhToanTho[]) => void
+  onDaTraDu?: (daTraDu: boolean) => void
   /** Ngăn sự cố tự vẽ báo giá chờ duyệt (bảng + Duyệt/Từ chối ở chân thẻ); khối này chỉ giữ các bản còn lại. */
   anChoDuyet?: boolean
 }
 
-export function QuanLyBaoGiaVaThanhToan({ token, yeuCauId, onDuLieu, anChoDuyet = false }: QuanLyBaoGiaVaThanhToanProps): React.ReactElement {
+export function QuanLyBaoGiaVaThanhToan({ token, yeuCauId, onDaTraDu, anChoDuyet = false }: QuanLyBaoGiaVaThanhToanProps): React.ReactElement {
   const [danhSachBaoGia, setDanhSachBaoGia] = useState<BaoGiaSuaChua[]>([])
   const [danhSachThanhToan, setDanhSachThanhToan] = useState<ThanhToanTho[]>([])
   const [dangTai, setDangTai] = useState(true)
@@ -69,7 +68,6 @@ export function QuanLyBaoGiaVaThanhToan({ token, yeuCauId, onDuLieu, anChoDuyet 
       ])
       setDanhSachBaoGia(bgList)
       setDanhSachThanhToan(ttList)
-      onDuLieu?.(bgList, ttList)
     } catch (err: unknown) {
       setLoi(err instanceof Error ? err.message : 'Không thể tải thông tin báo giá & thanh toán')
     } finally {
@@ -83,8 +81,12 @@ export function QuanLyBaoGiaVaThanhToan({ token, yeuCauId, onDuLieu, anChoDuyet 
 
   const baoGiaHieuLuc = danhSachBaoGia.find((b) => b.trangThai === 'DA_DUYET')
   const tongGiaTri = baoGiaHieuLuc ? Number(baoGiaHieuLuc.tongTien) : 0
-  const tongDaTra = danhSachThanhToan.reduce((acc, t) => acc + Number(t.soTien), 0)
-  const conPhaiTra = Math.max(0, tongGiaTri - tongDaTra)
+  // Cộng theo đơn vị nhỏ nhất để khớp NUMERIC(15,2) của sổ thanh toán.
+  const daTraDonViNho = danhSachThanhToan.reduce((acc, t) => acc + Math.round(Number(t.soTien) * 100), 0)
+  const tongDaTra = daTraDonViNho / 100
+  const conPhaiTra = Math.max(0, Math.round(tongGiaTri * 100) - daTraDonViNho) / 100
+  const daTraDu = tongGiaTri > 0 && conPhaiTra === 0
+  useEffect(() => { onDaTraDu?.(daTraDu) }, [daTraDu, onDaTraDu])
 
   const handleDuyet = async (baoGiaId: number) => {
     if (!window.confirm('Xác nhận phê duyệt báo giá này cho thợ thi công?')) return

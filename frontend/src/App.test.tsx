@@ -239,6 +239,17 @@ describe('App role navigation', () => {
     await vi.waitFor(() => expect(container.querySelector('.tk-than form')).not.toBeNull())
   })
 
+  it('cập nhật tiêu đề tab sau đăng nhập và khi chuyển màn trong app', async () => {
+    mountedApp = await mountAppAndLogin(MENU_BY_ROLE[2].nguoiDung)
+    expect(window.location.pathname).toBe('/hom-nay')
+    expect(document.title).toBe('Hôm nay — Lumor')
+    await act(async () => {
+      window.history.pushState({}, '', '/su-co?id=332')
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    expect(document.title).toBe('Sự cố — Lumor')
+  })
+
   it('NFR-USA-01 hides the manager sidebar at 360px behind a ☰ drawer that traps focus, closes on Esc and returns focus', async () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 360 })
     const quanLyToaNha = MENU_BY_ROLE[2]

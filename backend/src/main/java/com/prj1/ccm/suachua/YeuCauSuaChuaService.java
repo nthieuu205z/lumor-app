@@ -134,7 +134,7 @@ public class YeuCauSuaChuaService {
                 ? yeuCauSuaChuaRepository.findByNguoiQuanLy(nguoiDung.id(), null)
                 : timTrongToa(toaNhaId, null, nguoiDung);
         return danhSach.stream()
-                .map(this::thongTin)
+                .map(view -> thongTin(view, true))
                 .filter(item -> trangThai == null || item.trangThai() == trangThai)
                 .toList();
     }
@@ -197,7 +197,7 @@ public class YeuCauSuaChuaService {
     public ThongTinYeuCauSuaChua chiTiet(Long yeuCauId, NguoiDung nguoiDung) {
         YeuCauSuaChuaRepository.YeuCauSuaChuaView view = timYeuCau(yeuCauId);
         kiemTraQuyenXem(view, nguoiDung);
-        return thongTin(view);
+        return thongTin(view, nguoiDung.vaiTro() == VaiTro.CHU || nguoiDung.vaiTro() == VaiTro.QUAN_LY);
     }
 
     /** FR-MNT-04 returns the active assigned work list for the authenticated worker. */
@@ -410,11 +410,16 @@ public class YeuCauSuaChuaService {
     }
 
     private ThongTinYeuCauSuaChua thongTin(YeuCauSuaChuaRepository.YeuCauSuaChuaView view) {
+        return thongTin(view, false);
+    }
+
+    private ThongTinYeuCauSuaChua thongTin(YeuCauSuaChuaRepository.YeuCauSuaChuaView view, boolean xemThongTinTho) {
         TrangThaiYeuCau trangThaiHienLuc = trangThaiHieuLuc(view);
         return ThongTinYeuCauSuaChua.tu(
                 view,
                 yeuCauSuaChuaRepository.findAnhIds(view.yeuCau().id()),
-                trangThaiHienLuc
+                trangThaiHienLuc,
+                xemThongTinTho
         );
     }
 
