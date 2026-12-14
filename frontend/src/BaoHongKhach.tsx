@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { AnhPhongTo } from './design/feedback/AnhPhongTo'
 import { fetchHopDongCuaNguoiThue, fetchLienKetAnh, type ThongTinYeuCauSuaChua } from './api'
 import { managementRequest } from './managementApi'
 import { Feedback, useAction } from './ManagementShared'
@@ -34,7 +35,6 @@ export default function BaoHongKhach({ token, mobile: mobileProp }: { token: str
   const [rows, setRows] = useState<ThongTinYeuCauSuaChua[]>([])
   const [daTai, setDaTai] = useState(false)
   const [photos, setPhotos] = useState<File[]>([])
-  const [photoUrls, setPhotoUrls] = useState<Record<number, string>>({})
   const [lyDoHuy, setLyDoHuy] = useState('')
   const [dangHuy, setDangHuy] = useState<number | null>(null)
   const [form, setForm] = useState({ phongId: '', hangMuc: '', moTa: '', mucDo: 'THUONG' })
@@ -152,9 +152,7 @@ export default function BaoHongKhach({ token, mobile: mobileProp }: { token: str
               <p className="nt-phu" style={{ overflowWrap: 'anywhere' }}>{row.moTa}</p>
               {row.anh?.length ? (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  {row.anh.map((p) => photoUrls[p.id]
-                    ? <img key={p.id} src={photoUrls[p.id]} alt={`Ảnh sự cố ${row.id}`} style={{ maxWidth: 220, maxHeight: 180, objectFit: 'contain', borderRadius: 12 }} />
-                    : <Button key={p.id} variant="secondary" size="sm" onClick={() => void action.run(async () => setPhotoUrls({ ...photoUrls, [p.id]: await fetchLienKetAnh(token, p.id) }), 'Đã mở ảnh sự cố.')}>Xem ảnh #{p.id}</Button>)}
+                  {row.anh.map((p) => <AnhPhongTo key={p.id} alt={`Ảnh sự cố ${row.id}`} nhan={`Xem ảnh #${p.id}`} taiAnh={() => fetchLienKetAnh(token, p.id)} />)}
                 </div>
               ) : null}
               {row.trangThai === 'CHO_XAC_NHAN' ? <Button variant="secondary" blocked={action.busy} onClick={() => void command(row.id, 'xac-nhan-dong')}>Xác nhận sửa xong và đóng yêu cầu</Button> : null}

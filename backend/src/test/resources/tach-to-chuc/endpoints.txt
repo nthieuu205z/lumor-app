@@ -45,6 +45,7 @@ GET /api/lich-hen
 GET /api/nguoi-dung/vai-tro
 GET /api/nguoi-thue
 GET /api/nguoi-thue/{nguoiThueId}
+GET /api/nguoi-thue/{nguoiThueId}/anh
 GET /api/nguoi-thue/{nguoiThueId}/ghi-chu
 GET /api/nhat-ky-thao-tac
 GET /api/phong/{phongId}/bang-gia-dich-vu

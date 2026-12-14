@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type MouseEvent } from 'react'
 import { bayGio } from './dongHo'
+import { AnhPhongTo } from './design/feedback/AnhPhongTo'
 import { fetchChiTietSuaChua, fetchLienKetAnh, fetchPhong, type ThongTinPhong, type ThongTinYeuCauSuaChua } from './api'
 import { managementRequest, type Worker } from './managementApi'
 import { Feedback, BuildingSelect, useAction, useBuildings } from './ManagementShared'
@@ -67,7 +68,6 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
   const [lyDo, setLyDo] = useState('')
   const [thoKhiTao, setThoKhiTao] = useState('')
   const [photos, setPhotos] = useState<File[]>([])
-  const [photoUrls, setPhotoUrls] = useState<Record<number, string>>({})
   const [workerIds, setWorkerIds] = useState<Record<number, string>>({})
   const [costs, setCosts] = useState<Record<number, { chiPhi: string; benChiuChiPhi: string }>>({})
   const [lanTai, setLanTai] = useState(0)
@@ -302,9 +302,9 @@ export default function SuCoQuanLy({ token, vaiTro = 'QUAN_LY', dieuHuong = dieu
         <dt>Người thuê liên hệ</dt><dd>{chon.soDienThoaiLienHe ? <a href={`tel:${chon.soDienThoaiLienHe}`}>{dinhDangSdt(chon.soDienThoaiLienHe)}</a> : 'Chưa có'}</dd>
         <dt>Thợ</dt><dd>{chon.nguoiXuLyId ? <>{tenTho ?? 'Không có thông tin thợ'}{tho?.soDienThoai && <> · <a href={`tel:${tho.soDienThoai}`}>{dinhDangSdt(tho.soDienThoai)}</a></>}</> : chon.loiMoi ? `${chon.loiMoi.tenTho ?? 'Thợ'} · ${chon.loiMoi.ma ? 'chờ phản hồi' : 'đã từ chối'}` : 'Chưa giao'}</dd>
         <dt>Chi phí</dt><dd>{chon.chiPhi != null ? tien(chon.chiPhi) : baoGiaCho ? `${tien(baoGiaCho.tongTien)} (chờ duyệt)` : 'Chưa có báo giá'}</dd>
-        {!!chon.anh?.length && <><dt>Ảnh</dt><dd><span className="sc-hang">{chon.anh.map((p) => photoUrls[p.id]
-          ? <img key={p.id} src={photoUrls[p.id]} alt={`Ảnh sự cố ${chon.id}`} style={{ maxWidth: 200, maxHeight: 160, objectFit: 'contain', borderRadius: 'var(--ma-radius-md)' }} />
-          : <Button key={p.id} variant="secondary" size="sm" onClick={() => void action.run(async () => setPhotoUrls({ ...photoUrls, [p.id]: await fetchLienKetAnh(token, p.id) }), 'Đã mở ảnh sự cố.')}><Icon name="camera" />Xem ảnh #{p.id}</Button>)}</span></dd></>}
+        {!!chon.anh?.length && <><dt>Ảnh</dt><dd><div className="sc-hang">{chon.anh.map((p) => (
+          <AnhPhongTo key={p.id} alt={`Ảnh sự cố ${chon.id}`} nhan={`Xem ảnh #${p.id}`} taiAnh={() => fetchLienKetAnh(token, p.id)} />
+        ))}</div></dd></>}
       </dl>
 
       {chonKetThuc && (

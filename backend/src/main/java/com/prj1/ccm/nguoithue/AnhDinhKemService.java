@@ -81,16 +81,34 @@ public class AnhDinhKemService {
         this.thoiHanLienKetGiay = thoiHanLienKetGiay;
     }
 
+    public record DanhSachAnhGiayTo(int soAnh, List<Long> ids) {}
+
+    @Transactional(readOnly = true)
+    public DanhSachAnhGiayTo danhSachAnhNguoiThue(Long nguoiThueId, NguoiDung nguoiDung) {
+        kiemTraPhamViHoSo(nguoiThueId, nguoiDung);
+        List<Long> ids = anhDinhKemRepository.idAnhTheoDoiTuong(DOI_TUONG_NGUOI_THUE, nguoiThueId);
+        return new DanhSachAnhGiayTo(ids.size(), coQuyenXemAnhGiayTo(nguoiDung, nguoiThueId) ? ids : List.of());
+    }
+
     @Transactional
     public ThongTinAnhDinhKem taiLenAnhNguoiThue(Long nguoiThueId, String ghiChu, MultipartFile tep, NguoiDung nguoiDung) {
+        kiemTraPhamViHoSo(nguoiThueId, nguoiDung);
+        return luuAnh(DOI_TUONG_NGUOI_THUE, nguoiThueId, ghiChu, tep);
+    }
+
+    private void kiemTraPhamViHoSo(Long nguoiThueId, NguoiDung nguoiDung) {
         kiemTraQuyen(nguoiDung);
         nguoiThueRepository.findById(nguoiThueId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        if ((nguoiDung.vaiTro() == VaiTro.CHU || nguoiDung.vaiTro() == VaiTro.QUAN_LY)
-                && !nguoiThueRepository.coNguoiThueTrongPhamVi(nguoiDung.id(), nguoiThueId)) {
+        if (!nguoiThueRepository.coNguoiThueTrongPhamVi(nguoiDung.id(), nguoiThueId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
-        return luuAnh(DOI_TUONG_NGUOI_THUE, nguoiThueId, ghiChu, tep);
+    }
+
+    // A historical contract still establishes a legitimate building scope for document access.
+    private boolean coQuyenXemAnhGiayTo(NguoiDung nguoiDung, Long nguoiThueId) {
+        return nguoiDung != null && (nguoiDung.vaiTro() == VaiTro.CHU || nguoiDung.vaiTro() == VaiTro.QUAN_LY)
+                && nguoiThueRepository.coNguoiThueTrongToaDuocPhanCong(nguoiDung.id(), nguoiThueId);
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -313,14 +331,7 @@ public class AnhDinhKemService {
     private AnhDinhKem kiemTraQuyenXemAnh(Long anhId, NguoiDung nguoiDung) {
         AnhDinhKem anh = anhDinhKemRepository.findById(anhId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (DOI_TUONG_NGUOI_THUE.equals(anh.doiTuongLoai())) {
-            if (nguoiDung == null
-                    || (nguoiDung.vaiTro() != VaiTro.CHU && nguoiDung.vaiTro() != VaiTro.QUAN_LY)) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-            }
-            // A historical contract still establishes the manager's legitimate audit scope.
-            // Do not filter by contract status or dates: former managers may need old documents.
-            if (nguoiDung == null
-                    || !nguoiThueRepository.coNguoiThueTrongToaDuocPhanCong(nguoiDung.id(), anh.doiTuongId())) {
+            if (!coQuyenXemAnhGiayTo(nguoiDung, anh.doiTuongId())) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN);
             }
             return anh;

@@ -131,6 +131,7 @@ describe('Hồ sơ người thuê', () => {
       const url = String(input)
       if (url === '/api/nguoi-thue/1' && (init?.method ?? 'GET') === 'GET') return json({ ...huy, soGiayTo: '012345678901' })
       if (url === '/api/nguoi-thue/1' && init?.method === 'PUT') return json(huy)
+      if (url === '/api/nguoi-thue/1/anh') return json({ soAnh: 0, ids: [] })
       return json([huy])
     })
     const onSaved = await renderNgan(fetchMock, 1)
@@ -147,8 +148,40 @@ describe('Hồ sơ người thuê', () => {
     expect(container.textContent).toContain('Ảnh giấy tờ của hồ sơ #1')
   })
 
+  it('lưu hai ảnh giấy tờ riêng và mở lại hồ sơ vẫn xem được cả hai', async () => {
+    const anh: number[] = []
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url === '/api/nguoi-thue/1') return json(huy)
+      if (url === '/api/nguoi-thue/1/anh' && init?.method === 'POST') {
+        expect((init.body as FormData).get('tep')).toBeInstanceOf(File)
+        const id = 51 + anh.length
+        anh.push(id)
+        return json({ id }, 201)
+      }
+      if (url === '/api/nguoi-thue/1/anh') return json({ soAnh: anh.length, ids: anh })
+      if (url === '/api/anh/51/lien-ket') return json({ url: '/api/anh/51/xem?chuKy=mau' })
+      if (url === '/api/anh/52/lien-ket') return json({ url: '/api/anh/52/xem?chuKy=mau' })
+      return json({}, 404)
+    })
+    await renderNgan(fetchMock, 1)
+    for (const name of ['mat-truoc.png', 'mat-sau.png']) {
+      const file = container.querySelector<HTMLInputElement>('input[type="file"]')!
+      Object.defineProperty(file, 'files', { configurable: true, value: [new File(['mau'], name, { type: 'image/png' })] })
+      await act(async () => file.dispatchEvent(new Event('change', { bubbles: true })))
+      await act(async () => button('Lưu ảnh giấy tờ').click())
+    }
+    expect(anh).toEqual([51, 52])
+    await act(async () => root!.unmount())
+    await renderNgan(fetchMock, 1)
+    await vi.waitFor(() => expect(container.textContent).toContain('Đã lưu 2 ảnh'))
+    expect(container.querySelectorAll('img')).toHaveLength(0)
+    for (const n of [1, 2]) await act(async () => button(`Xem ảnh giấy tờ ${n}`).click())
+    expect([...container.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual(['/api/anh/51/xem?chuKy=mau', '/api/anh/52/xem?chuKy=mau'])
+  })
+
   it('Thêm người thuê ở trạng thái rỗng mở ngăn form trống và gửi POST', async () => {
-    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => init?.method === 'POST' ? json({ ...huy, id: 9 }, 201) : json([]))
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => init?.method === 'POST' ? json({ ...huy, id: 9 }, 201) : String(input) === '/api/nguoi-thue/9/anh' ? json({ soAnh: 0, ids: [] }) : json([]))
     await render(fetchMock)
     await vi.waitFor(() => expect(container.textContent).toContain('Chưa có hồ sơ người thuê nào'))
     await act(async () => button('Thêm người thuê').click())

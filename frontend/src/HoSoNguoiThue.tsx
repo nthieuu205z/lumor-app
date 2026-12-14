@@ -38,7 +38,11 @@ export function NganFormNguoiThue({ token, id: idVao, onSaved, onClose }: { toke
   const [form, setForm] = useState(empty)
   const [dangTai, setDangTai] = useState(idVao !== null)
   const [photo, setPhoto] = useState<File | null>(null)
-  const [photoUrl, setPhotoUrl] = useState<string | null>(null)
+  const [anh, setAnh] = useState<{ soAnh: number; ids: number[] } | null>(null)
+  const [loiTaiAnh, setLoiTaiAnh] = useState(false)
+  const [lanTaiAnh, setLanTaiAnh] = useState(0)
+  const [photoUrls, setPhotoUrls] = useState<Record<number, string>>({})
+  const inputAnh = useRef<HTMLInputElement>(null)
   const initialFormRef = useRef(empty)
   const hopRef = useRef<HTMLDivElement>(null)
   const action = useAction()
@@ -57,8 +61,22 @@ export function NganFormNguoiThue({ token, id: idVao, onSaved, onClose }: { toke
     return () => { active = false }
   }, [token, idVao])
 
-  const isDirty = () => (id ? JSON.stringify(form) !== JSON.stringify(initialFormRef.current) : Object.values(form).some((v) => v !== ''))
+  useEffect(() => {
+    if (id === null) return undefined
+    let active = true
+    setLoiTaiAnh(false)
+    managementRequest<{ soAnh: number; ids: number[] }>(token, `/api/nguoi-thue/${id}/anh`)
+      .then((data) => {
+        if (!Number.isInteger(data?.soAnh) || !Array.isArray(data?.ids)) throw new Error('Danh sách ảnh không hợp lệ')
+        if (active) setAnh(data)
+      })
+      .catch(() => { if (active) setLoiTaiAnh(true) })
+    return () => { active = false }
+  }, [token, id, lanTaiAnh])
+
+  const isDirty = () => Boolean(photo) || (id ? JSON.stringify(form) !== JSON.stringify(initialFormRef.current) : Object.values(form).some((v) => v !== ''))
   function dong() {
+    if (action.busy) return
     if (isDirty() && !window.confirm('Bạn có thay đổi chưa lưu. Bạn có chắc muốn đóng form?')) return
     onClose()
   }
@@ -79,9 +97,11 @@ export function NganFormNguoiThue({ token, id: idVao, onSaved, onClose }: { toke
     await action.run(async () => {
       const data = new FormData()
       data.set('tep', photo)
-      const result = await managementRequest<{ id: number }>(token, `/api/nguoi-thue/${id}/anh`, 'POST', data)
-      setPhotoUrl(await fetchLienKetAnh(token, result.id))
+      await managementRequest(token, `/api/nguoi-thue/${id}/anh`, 'POST', data)
+      if (inputAnh.current) inputAnh.current.value = ''
       setPhoto(null)
+      setLanTaiAnh((n) => n + 1)
+      onSaved()
     }, 'Đã lưu ảnh giấy tờ tùy thân.')
   }
 
@@ -114,21 +134,28 @@ export function NganFormNguoiThue({ token, id: idVao, onSaved, onClose }: { toke
             <section className="v-docs" style={{ display: 'grid', gap: 14 }}>
               <div>
                 <h3 className="h3">Ảnh giấy tờ của hồ sơ #{id}</h3>
-                <p className="t-sm">Tải lên ảnh 2 mặt CCCD hoặc trang thông tin hộ chiếu để lưu trữ đối chiếu.</p>
+                <p className="t-sm">Chọn từng mặt CCCD hoặc trang thông tin hộ chiếu, rồi bấm Lưu ảnh giấy tờ. Hỗ trợ JPG, PNG tối đa 5 MB.</p>
               </div>
               <Field label="Chọn ảnh giấy tờ tùy thân">
-                <input className="input" style={{ padding: 8, height: 'auto' }} type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
+                <input ref={inputAnh} className="input" style={{ padding: 8, height: 'auto' }} type="file" accept="image/jpeg,image/png" disabled={action.busy} onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
               </Field>
               <div className="row-wrap">
                 <Button variant="secondary" blocked={action.busy || !photo} blockedReason={!photo ? 'Chọn ảnh để tải lên.' : undefined} onClick={() => void upload()}>
-                  <Icon name="image" />Tải ảnh giấy tờ
+                  <Icon name="image" />Lưu ảnh giấy tờ
                 </Button>
               </div>
-              {photoUrl ? (
-                <div className="card-sunken" style={{ textAlign: 'center' }}>
-                  <img src={photoUrl} alt="Ảnh giấy tờ vừa tải lên" style={{ maxWidth: '100%', maxHeight: 320, objectFit: 'contain', borderRadius: 'var(--ma-radius)' }} />
+              {loiTaiAnh ? <div role="alert">Không tải được danh sách ảnh giấy tờ. <Button variant="secondary" onClick={() => setLanTaiAnh((n) => n + 1)}>Thử tải lại</Button></div>
+                : !anh ? <p role="status">Đang kiểm tra ảnh đã lưu…</p>
+                  : <p role="status">{anh.soAnh ? `Đã lưu ${anh.soAnh} ảnh${anh.ids.length ? '' : ' · Chỉ được xem khi hồ sơ có hợp đồng thuộc tòa được phân quyền.'}` : 'Chưa có ảnh giấy tờ.'}</p>}
+              {anh?.ids.map((anhId, i) => (
+                <div key={anhId} className="card-sunken" style={{ display: 'grid', gap: 8, justifyItems: 'start' }}>
+                  <Button variant="secondary" blocked={action.busy} onClick={() => void action.run(async () => {
+                    const url = await fetchLienKetAnh(token, anhId)
+                    setPhotoUrls((urls) => ({ ...urls, [anhId]: url }))
+                  }, 'Đã mở ảnh giấy tờ.')}>Xem ảnh giấy tờ {i + 1}</Button>
+                  {photoUrls[anhId] && <img src={photoUrls[anhId]} alt={`Ảnh giấy tờ ${i + 1}`} style={{ maxWidth: '100%', maxHeight: 320, objectFit: 'contain' }} />}
                 </div>
-              ) : null}
+              ))}
             </section>
           ) : null}
         </div>
