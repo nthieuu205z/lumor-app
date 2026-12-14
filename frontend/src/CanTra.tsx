@@ -116,7 +116,7 @@ function TongQuan({ hoaDon, chuaTra, moi }: { hoaDon: ThongTinHoaDonChiTiet; chu
               <div key={`${d.tenKhoan}-${i}`} className="nt-dong">
                 <span className="nt-dong-trai">
                   <span className="nt-ten">{d.tenKhoan}</span>
-                  {d.soLuong != null ? <span className="nt-phu">{d.chiSoDau != null && d.chiSoCuoi != null ? `${boDuoi0(d.chiSoDau)} → ${boDuoi0(d.chiSoCuoi)} · ` : ''}{boDuoi0(d.soLuong)}{d.donGia != null ? ` × ${dinhDangTien(d.donGia)} ₫` : ''}</span> : null}
+                  {d.loaiKhoan === 'TIEN_PHONG' ? (d.dienGiai && <span className="nt-phu">{d.dienGiai}</span>) : d.soLuong != null ? <span className="nt-phu">{d.chiSoDau != null && d.chiSoCuoi != null ? `${boDuoi0(d.chiSoDau)} → ${boDuoi0(d.chiSoCuoi)} · ` : ''}{boDuoi0(d.soLuong)}{d.donGia != null ? ` × ${dinhDangTien(d.donGia)} ₫` : ''}</span> : null}
                 </span>
                 <span className={`nt-tien${d.thanhTien.startsWith('-') ? ' nt-no' : ''}`}>{dinhDangTien(d.thanhTien)} ₫</span>
               </div>

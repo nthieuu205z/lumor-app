@@ -69,8 +69,8 @@ public final class TinhTheoChiSo implements ChienLuocTinhTien {
 
     private static String tenDong(DichVu dichVu) {
         return switch (dichVu.ten()) {
-            case "Dien" -> "Tien dien";
-            case "Nuoc" -> "Tien nuoc";
+            case "Dien" -> "Tiền điện";
+            case "Nuoc" -> "Tiền nước";
             default -> dichVu.ten();
         };
     }

@@ -8,7 +8,7 @@ public final class QuyTacLamTron {
     }
 
     public DongChiTiet dongChenhLech(TienTe truocLamTron, TienTe sauLamTron) {
-        return new DongChiTiet("Lam tron", null, null, null, null,
+        return new DongChiTiet("Làm tròn", null, null, null, null,
                 sauLamTron.tru(truocLamTron), LoaiKhoan.LAM_TRON);
     }
 }

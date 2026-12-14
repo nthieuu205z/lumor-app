@@ -185,7 +185,7 @@ class HoaDonHangLoatIntegrationTest {
                 hoaDon101Id
         )).isZero();
         assertThat(jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM CHI_TIET_HOA_DON WHERE hoa_don_id = ? AND ten_khoan = 'Tien phong (31/31 ngay)'",
+                "SELECT COUNT(*) FROM CHI_TIET_HOA_DON WHERE hoa_don_id = ? AND ten_khoan = 'Tiền phòng (31/31 ngày)'",
                 Integer.class,
                 hoaDon101Id
         )).isEqualTo(1);
@@ -195,7 +195,7 @@ class HoaDonHangLoatIntegrationTest {
                 hoaDon101Id
         )).isEqualByComparingTo("250000.00");
         assertThat(jdbcTemplate.queryForObject(
-                "SELECT thanh_tien FROM CHI_TIET_HOA_DON WHERE hoa_don_id = ? AND ten_khoan = 'Lam tron'",
+                "SELECT thanh_tien FROM CHI_TIET_HOA_DON WHERE hoa_don_id = ? AND ten_khoan = 'Làm tròn'",
                 BigDecimal.class,
                 hoaDon101Id
         )).isEqualByComparingTo("-200.00");

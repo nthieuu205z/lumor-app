@@ -263,11 +263,13 @@ function HoaDonNguoiThueMobile({ mobile, token, hoaDon, lichSu }: { mobile: bool
 
 function DongTienMobile({ token, dong, tach }: { token: string; dong: ThongTinDongHoaDon; tach: boolean }) {
   const donGia = dong.donGia != null ? `${dinhDangTien(dong.donGia)} ₫` : dong.cacBac.length > 0 ? 'theo bậc thang' : null
-  const congThuc = dong.chiSoDau != null && dong.chiSoCuoi != null
-    ? `${boDuoi0(dong.chiSoDau)} → ${boDuoi0(dong.chiSoCuoi)} = ${boDuoi0(dong.soLuong ?? '')}${donGia ? ` × ${donGia}` : ''}`
-    : dong.soLuong != null && dong.donGia != null
-      ? `${boDuoi0(dong.soLuong)} × ${donGia}`
-      : dong.dienGiai
+  const congThuc = dong.loaiKhoan === 'TIEN_PHONG'
+    ? dong.dienGiai
+    : dong.chiSoDau != null && dong.chiSoCuoi != null
+      ? `${boDuoi0(dong.chiSoDau)} → ${boDuoi0(dong.chiSoCuoi)} = ${boDuoi0(dong.soLuong ?? '')}${donGia ? ` × ${donGia}` : ''}`
+      : dong.soLuong != null && dong.donGia != null
+        ? `${boDuoi0(dong.soLuong)} × ${donGia}`
+        : dong.dienGiai
   const am = dong.thanhTien.startsWith('-')
   return (
     <div
@@ -327,7 +329,7 @@ function MobileInvoiceLines({ token, lines, total }: { token: string; lines: Tho
             <strong style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{dong.tenKhoan}</strong>
             <Figure value={dinhDangTien(dong.thanhTien)} unit="₫" tone={dong.thanhTien.startsWith('-') ? 'urgent' : 'primary'} />
           </header>
-          <InvoiceLineDetails dong={dong} />
+          {dong.loaiKhoan !== 'TIEN_PHONG' ? <InvoiceLineDetails dong={dong} /> : null}
           <div style={{ minWidth: 0, overflowWrap: 'anywhere', color: 'var(--ma-text-secondary)', lineHeight: 1.55 }}>{dong.dienGiai}</div>
           {laDongLamTron(dong) ? <RoundingExplanation /> : null}
           {dong.anhCongToUrl ? <MeterImage imageId={dong.anhCongToId} onRefresh={dong.anhCongToId == null ? undefined : () => fetchLienKetAnh(token, dong.anhCongToId!)} src={dong.anhCongToUrl} alt={`Ảnh công tơ ${dong.tenKhoan}`} /> : null}
@@ -364,7 +366,7 @@ function DongHoaDon({ token, dong }: { token: string; dong: ThongTinDongHoaDon }
       <tr data-invoice-line={dong.tenKhoan} data-invoice-rounding={laDongLamTron(dong) ? true : undefined}>
         <TableCell header>{dong.tenKhoan}</TableCell>
         <TableCell>
-          <InvoiceLineDetails dong={dong} showAmount={false} />
+          {dong.loaiKhoan !== 'TIEN_PHONG' ? <InvoiceLineDetails dong={dong} showAmount={false} /> : null}
           <div style={{ marginTop: 10 }}>{dong.dienGiai}</div>
           {laDongLamTron(dong) ? <RoundingExplanation /> : null}
           {dong.anhCongToUrl ? <MeterImage imageId={dong.anhCongToId} onRefresh={dong.anhCongToId == null ? undefined : () => fetchLienKetAnh(token, dong.anhCongToId!)} src={dong.anhCongToUrl} alt={`Ảnh công tơ ${dong.tenKhoan}`} /> : null}
