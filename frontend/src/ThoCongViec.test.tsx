@@ -297,10 +297,18 @@ describe('ThoCongViec Component', () => {
     expect(Array.from(nutChinh()).map((n) => n.textContent)).toEqual(['Báo đã sửa xong'])
   })
 
-  it('báo đã sửa xong: bắt buộc nhập Đã làm gì rồi gọi /bao-xong với ketQuaSuaChua', async () => {
-    await hienThi(mockJobList, '/viec-cua-toi?yeuCauId=101')
+  it('hiện tiếng Việt thay cho mã mời thợ trong lịch sử công việc', async () => {
+    const moc = { ...mockDetail.lichSuTrangThai[0], hanhDong: 'MOI_THO_SUA_CHUA', tenHanhDong: 'MOI_THO_SUA_CHUA' }
+    await hienThi(mockJobList, '/viec-cua-toi?yeuCauId=101', { detail: { ...mockDetail, lichSuTrangThai: [moc] } })
+    await vi.waitFor(() => expect(container.textContent).toContain('Mời thợ sửa chữa'))
+    expect(container.textContent).not.toContain('MOI_THO_SUA_CHUA')
+  })
+
+  it('báo đã sửa xong: bỏ nhãn rỗng của API và chỉ gửi kết quả thợ nhập', async () => {
+    await hienThi(mockJobList, '/viec-cua-toi?yeuCauId=101', { detail: { ...mockDetail, ketQuaSuaChua: 'Chưa có kết quả' } })
     await vi.waitFor(() => expect(nutTheoNhan('Báo đã sửa xong')).toBeDefined())
     await act(async () => { nutTheoNhan('Báo đã sửa xong')?.click() })
+    expect(container.querySelector<HTMLTextAreaElement>('textarea[placeholder^="Ví dụ: thay công tắc"]')?.value).toBe('')
     const gui = nutTheoNhan('Gửi báo xong')!
     expect(gui.getAttribute('aria-disabled')).toBe('true')
     await act(async () => { gui.click() })

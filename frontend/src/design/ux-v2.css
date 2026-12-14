@@ -22,11 +22,11 @@ a.tab[aria-current="page"] { color: var(--ma-text-primary); font-weight: 600; ba
 
 /* Ô chọn toà: danh sách mở dưới nút */
 .sb-toa-wrap { position: relative; }
-.sb-toa-list { position: absolute; z-index: 40; left: 0; right: 0; top: calc(100% - 2px); background: var(--ma-bg-card); border: 1px solid var(--ma-line-200); border-radius: var(--ma-radius-md); box-shadow: var(--ma-shadow-md); padding: 4px; display: grid; gap: 1px; }
+.sb-toa-list { position: absolute; z-index: 40; left: 0; right: 0; top: calc(100% - 2px); max-height: min(320px, 55dvh); overflow: auto; background: var(--ma-bg-card); border: 1px solid var(--ma-line-200); border-radius: var(--ma-radius-md); box-shadow: var(--ma-shadow-md); padding: 4px; display: grid; gap: 1px; }
 .sb-toa-list [role="option"] { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 10px; border-radius: var(--ma-radius); cursor: pointer; font: var(--ma-text-body-sm); color: var(--ma-text-primary); }
 .sb-toa-list [role="option"]:hover, .sb-toa-list [role="option"].on { background: var(--ma-bg-nav-active); }
 .sb-toa-list [role="option"][aria-selected="true"] { font-weight: 600; }
-.sb-toa-list .grow { flex: 1; min-width: 0; }
+.sb-toa-list .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
 /* Ngăn menu ≤ 767px (Chủ/Quản lý/QTHT): thay cho sidebar */
 .ngan-nen { position: fixed; inset: 0; z-index: 70; background: var(--ma-bg-glass-overlay); display: flex; }
@@ -262,6 +262,7 @@ a.vstep:hover .tt { color: var(--ma-text-link); }
 @media (max-width: 1279px) {
   .ma-app-shell .sidebar.is-collapsed .sb-toa .grow, .ma-app-shell .sidebar.is-collapsed .sb-toa > .ic-sm { display: none; }
   .ma-app-shell .sidebar.is-collapsed .sb-toa { width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+  .ma-app-shell .sidebar.is-collapsed:has(.sb-toa-list) { overflow: visible; z-index: 25; }
   .ma-app-shell .sidebar.is-collapsed .sb-toa-list { left: 0; right: auto; width: 240px; }
   .ma-app-shell .sidebar.is-collapsed .sb-toa-list .grow { display: block; }
   .split, .cols, .cols.wide { grid-template-columns: minmax(0, 1fr); }

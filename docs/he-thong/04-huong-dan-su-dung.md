@@ -117,6 +117,7 @@ Menu (`roleNavigation.ts`): Hôm nay · Tiền · Toà & phòng · Người thu�
 
 ### FAQ Chủ
 
+- **Chuyển toà:** toà mới xuất hiện ngay trong bộ chọn sau khi lưu thành công. Mở hồ sơ toà sẽ đồng bộ bộ chọn với hồ sơ; ngay trong hồ sơ, chọn toà khác để chuyển tới hồ sơ đó hoặc chọn **Tất cả toà** để về danh sách.
 - **Không thấy toà đã tạo?** Chủ chỉ thấy toà có dòng phân quyền toà; kiểm tra bảng `PHAN_QUYEN_TOA` (xem [Bảo mật](06-bao-mat.md)).
 - **Quản lý không vào được sau khi nhập mã?** Mã Quản lý luôn cần Chủ duyệt: `/thanh-vien` → Duyệt.
 - **Mã tham gia mất?** Mã chỉ hiện một lần. Thu hồi mã cũ, tạo mã mới.
@@ -170,7 +171,7 @@ Việc hằng ngày:
 1. Mở `/viec-cua-toi`, chọn việc mới (trạng thái `DA_PHAN_CONG`).
 2. Bấm **Bắt đầu xử lý** khi tới nơi (→ `DANG_XU_LY`).
 3. **Khảo sát**: ghi chú tình trạng. Nếu cần chi phí: **Tạo báo giá** (các dòng, tổng tiền) → **Gửi duyệt** (`NHAP` → `CHO_DUYET`). Quản lý/Chủ duyệt hoặc từ chối; bị từ chối thì tạo báo giá khác và gửi lại (trạng thái báo giá có `TU_CHOI`, `BI_THAY_THE`).
-4. Sửa xong: **Báo xong**, ghi kết quả (→ `CHO_XAC_NHAN`). Khách thuê xác nhận đóng; quá 72 giờ tự coi như đóng.
+4. Sửa xong: bấm **Báo đã sửa xong**, ghi kết quả thật vào ô **Đã làm gì**, rồi bấm **Gửi báo xong** (→ `CHO_XAC_NHAN`). Khi chưa có kết quả, ô chỉ hiện ví dụ và chưa cho gửi. Khách thuê xác nhận đóng; quá 72 giờ tự coi như đóng.
 5. `/tho/chi-phi`: xem tiền công được ghi nhận. Chứng từ thanh toán xem được cho việc của mình.
 
 FAQ Thợ: *Không thấy việc?* Kiểm tra đang chọn đúng tổ chức ở bộ chuyển. *Không bấm được "Bắt đầu"?* Chỉ thợ được phân công mới bấm được; nhờ Quản lý phân công lại.

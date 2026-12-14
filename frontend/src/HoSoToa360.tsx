@@ -22,6 +22,7 @@ import type { TrangProps } from './dinhTuyen'
 import { Ngan } from './HoSoHopDong360'
 import { managementRequest } from './managementApi'
 import { CongTacDangToa } from './DangPhong'
+import { useToaDangChon } from './toaDangChon'
 
 type KhoanNo = { hopDongId: number; conLai: number; han: string; khoa?: string }
 type DuLieu = {
@@ -91,6 +92,11 @@ export default function HoSoToa360({ token, vaiTro, mobile, thamSo, dieuHuong }:
   const phamVi = `${token}|${vaiTro}|${id}`
   const [hoSo, setHoSo] = useState<{ phamVi: string; du: DuLieu | null } | null>(null)
   const du = hoSo?.phamVi === phamVi ? hoSo.du : null
+  const toaDaTai = du?.toa
+  const { dongBoToaDaXacThuc, dangTai: dangTaiDanhSachToa } = useToaDangChon()
+  useEffect(() => {
+    if (toaDaTai && !dangTaiDanhSachToa) dongBoToaDaXacThuc(toaDaTai)
+  }, [toaDaTai, dangTaiDanhSachToa, dongBoToaDaXacThuc])
   const [dangTai, setDangTai] = useState(true)
   const [loi, setLoi] = useState<string | null>(null)
   const [lan, setLan] = useState(0)

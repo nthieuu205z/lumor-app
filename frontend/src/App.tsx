@@ -337,7 +337,7 @@ function App() {
   if (!ketQuaTuyen || ketQuaTuyen.loai === 'chuyen') return null
 
   return (
-    <ToaDangChonProvider token={token} vaiTro={nguoiDung.vaiTro} search={viTri.search}>
+    <ToaDangChonProvider token={token} vaiTro={nguoiDung.vaiTro} search={ketQuaTuyen.loai === 'trang' && ketQuaTuyen.khoa === 'ho-so-toa' ? '' : viTri.search}>
       <KhungUngDung
         nguoiDung={nguoiDung}
         token={token}
@@ -429,7 +429,10 @@ function KhungUngDung({ nguoiDung, token, viTri, ketQuaTuyen, laManHinhHep, laMa
   useEffect(() => { document.title = tieuDeTab ? `${tieuDeTab} — Lumor` : 'Lumor' }, [tieuDeTab])
 
   const nguoi = { initials: layChuCaiDau(nguoiDung.hoTen), name: nguoiDung.hoTen, role: nguoiDung.tenVaiTro }
-  const oChonToa = quanLy ? <ChonToa vaiTro={vaiTro} collapsed={laManHinhThuGon && !coNgan} /> : undefined
+  const oChonToa = quanLy ? <ChonToa vaiTro={vaiTro} collapsed={laManHinhThuGon && !coNgan}
+    onChon={khoa === 'ho-so-toa' ? (id) => {
+      if (id !== Number(trangProps.thamSo.id)) dieuHuongToi(id === null ? '/toa-nha' : `/toa-nha/${id}`)
+    } : undefined} /> : undefined
   const kieuNav = coThanhDuoi ? 'bar' : coNgan ? 'drawer' : 'side'
 
   return (
