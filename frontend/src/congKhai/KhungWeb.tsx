@@ -31,6 +31,7 @@ type Props = {
 }
 
 export default function KhungWeb({ onClick, vaoApp, className, children, extra }: Props) {
+  const header = useRef<HTMLElement>(null)
   const menu = useRef<HTMLDialogElement>(null)
   const nutMenu = useRef<HTMLButtonElement>(null)
   const [moMenu, setMoMenu] = useState(false)
@@ -54,9 +55,17 @@ export default function KhungWeb({ onClick, vaoApp, className, children, extra }
     else if (window.scrollY) window.scrollTo(0, 0)
   }, [path])
 
+  useLayoutEffect(() => {
+    if (className !== 'lumor-landing') return
+    const capNhat = () => header.current?.toggleAttribute('data-scrolled', window.scrollY > 8)
+    capNhat()
+    window.addEventListener('scroll', capNhat, { passive: true })
+    return () => window.removeEventListener('scroll', capNhat)
+  }, [className])
+
   return <div className={`lumor-web${className ? ` ${className}` : ''}`} onClick={onClick}>
     <a className="skip pill" href="#noi-dung">Đến nội dung chính</a>
-    <header className="site-header">
+    <header className="site-header" ref={header}>
       <div className="wrap bar">
         <a className="brand" href="/" aria-label="Lumor, về trang chủ"><img src="/brand/lumor-logo-nho.svg" alt="Lumor" width={115} height={26} /><img src="/brand/lumor-trang.svg" alt="" width={115} height={26} /></a>
         <nav className="desktop-nav" aria-label="Điều hướng chính">{loiTat}</nav>
