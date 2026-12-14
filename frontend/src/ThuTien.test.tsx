@@ -238,7 +238,7 @@ describe('ThuTien', () => {
     await act(async () => { root.render(<ThuTien token="t" vaiTro="CHU" />) })
     await vi.waitFor(() => expect(ngan()?.querySelector('input[aria-label="Số tiền QR payOS"]')).not.toBeNull())
     expect(calls.map((c) => c.url)).toContain('/api/bao-cao/cong-no/hoa-don/3')
-    expect((ngan()!.querySelector('input[aria-label="Số tiền QR payOS"]') as HTMLInputElement).value).toBe('2000000')
+    expect((ngan()!.querySelector('input[aria-label="Số tiền QR payOS"]') as HTMLInputElement).value).toBe('2.000.000')
   })
 
   it('Xuất Excel lấy mọi nhóm đang lọc, ưu tiên nhóm còn được chọn, tải .xlsx', async () => {

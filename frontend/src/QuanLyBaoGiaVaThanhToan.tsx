@@ -1,3 +1,4 @@
+import { NhapTien, kiemTraNhapTien } from './design/forms/NhapTien'
 import { useEffect, useState } from 'react'
 import {
   fetchBaoGiaYeuCau,
@@ -126,8 +127,9 @@ export function QuanLyBaoGiaVaThanhToan({ token, yeuCauId, lanTai, onDaTraDu, an
     }
   }
 
-  const handleGhiNhanThanhToan = async (e: React.FormEvent) => {
+  const handleGhiNhanThanhToan = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    if (!kiemTraNhapTien(e.currentTarget)) return
     const amount = Number(soTienTra)
     if (isNaN(amount) || amount <= 0) {
       setLoi('Số tiền thanh toán phải lớn hơn 0.')
@@ -276,7 +278,7 @@ export function QuanLyBaoGiaVaThanhToan({ token, yeuCauId, lanTai, onDaTraDu, an
               <span className="t-strong">Ghi nhận thanh toán cho thợ (còn lại tối đa {dinhDangTien(conPhaiTra)} ₫)</span>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))', gap: 12 }}>
                 <Field label="Số tiền (₫)">
-                  <input className="input" type="number" min="1" max={conPhaiTra} step="1" required value={soTienTra} onChange={(e) => setSoTienTra(e.target.value)} />
+                  <NhapTien min={1} max={conPhaiTra} required value={soTienTra} onValueChange={setSoTienTra} />
                 </Field>
                 <Field label="Hình thức">
                   <select className="select" value={phuongThuc} onChange={(e) => setPhuongThuc(e.target.value as PhuongThucThanhToanTho)}>

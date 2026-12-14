@@ -19,6 +19,12 @@ Lumor là SaaS (phần mềm dùng chung, trả theo tổ chức) quản lý nh�
 
 Đường dẫn lạ hoặc không đủ quyền: hệ thống đưa về trang đầu của vai (`TRANG_DAU` trong `dinhTuyen.ts`) hoặc hiện "Không có quyền" kèm vai nào mở được. Thợ gõ đường dẫn bất kỳ đều bị đưa về `/viec-cua-toi`.
 
+### Nhập số tiền bằng đồng
+
+Gõ `300000`, ô tiền hiện `300.000` kèm `đ`. Có thể dán `300.000 đ` hoặc `300.000 ₫`. Với ô cho phép phần lẻ (ví dụ đơn giá dịch vụ), dùng dấu phẩy: `3.250,50 đ`. Dấu chấm chỉ dùng để tách nhóm ba chữ số. QR payOS chỉ nhận số đồng nguyên dương, không vượt số còn nợ. Nếu ô báo lỗi, sửa số tiền trước khi lưu.
+
+Ô trống khác `0`: ví dụ bỏ trống giá thuê khi gia hạn để giữ giá cũ, hoặc bỏ trống giá riêng để dùng bảng giá tòa. Cách nhập số lượng và chỉ số công tơ không đổi.
+
 ## 4.2 Khách vãng lai (trang công khai)
 
 | Màn | Đường dẫn | Việc |

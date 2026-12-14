@@ -277,6 +277,23 @@ describe('ThoCongViec Component', () => {
     expect(nutChinh()).toHaveLength(0)
   })
 
+  it('báo giá giữ số lượng và đơn giá kiểu số, không bỏ qua dòng tiền nhập sai', async () => {
+    await hienThi(mockJobList, '/viec-cua-toi?yeuCauId=101&baoGia=1')
+    const line = container.querySelector('[aria-label="Dòng 1"]')!
+    const [item, quantity, price] = line.querySelectorAll('input')
+    expect(quantity.type).toBe('number')
+    await nhap(item, 'Vật tư'); await nhap(quantity, '1.5'); await nhap(price, '300.000 đ')
+    await act(async () => nutTheoNhan('Thêm dòng')!.click())
+    const second = container.querySelector('[aria-label="Dòng 2"]')!.querySelectorAll('input')[2]
+    await nhap(second, '3.00')
+    await act(async () => nutChinh()[0].click())
+    expect(goi.some((call) => call.method === 'POST')).toBe(false)
+    await act(async () => nutTheoNhan('Xoá dòng 2')!.click())
+    await act(async () => nutChinh()[0].click())
+    const post = goi.find((call) => call.url.endsWith('/bao-gia') && call.method === 'POST')
+    expect(JSON.parse(String(post?.body)).dongBaoGia).toEqual([{ tenHangMuc: 'Vật tư', soLuong: 1.5, donVi: 'gói', donGia: 300000 }])
+  })
+
   it('buocViecTho: 5 ca trạng thái → bước', () => {
     const b = (trangThaiHieuLuc: string, trangThaiBaoGia?: string) => buocViecTho({ trangThaiHieuLuc, trangThaiBaoGia } as never)
     expect(b('DA_PHAN_CONG')).toEqual({ so: 1, nhan: 'Bước 1/4 · Khảo sát' })

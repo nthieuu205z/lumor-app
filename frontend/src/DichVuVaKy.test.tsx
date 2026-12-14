@@ -14,7 +14,7 @@ const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200
 describe('DichVuVaKy', () => {
   let root: Root
   let container: HTMLDivElement
-  const calls: { url: string; method?: string }[] = []
+  const calls: { url: string; method?: string; body?: string }[] = []
 
   beforeEach(() => {
     globalThis.IS_REACT_ACT_ENVIRONMENT = true
@@ -23,7 +23,9 @@ describe('DichVuVaKy', () => {
     calls.length = 0
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
-      calls.push({ url, method: init?.method })
+      calls.push({ url, method: init?.method, body: init?.body as string | undefined })
+      if (init?.method === 'POST') return json({ id: 8 })
+      if (url.startsWith('/api/dich-vu/1/')) return json([])
       if (url === '/api/toa-nha') return json([{ id: 3, ten: 'An Nhiên' }])
       if (url === '/api/toa-nha/3/dich-vu') return json([
         { id: 1, toaNhaId: 3, ten: 'Điện sinh hoạt', cachTinh: 'THEO_CHI_SO', cheDoGia: 'BAC_THANG', donVi: 'kWh', laDien: true, dangSuDung: true },
@@ -74,6 +76,24 @@ describe('DichVuVaKy', () => {
     await act(async () => { them.click() })
     expect(container.querySelector<HTMLInputElement>('dialog input[required]:not([type])')?.value).toBe('')
     expect(calls.every((c) => !c.method || c.method === 'GET')).toBe(true)
+  })
+
+  it.each([['3.250,50 ₫', 'bac-thang', 'giaBanLeBinhQuan', '3250.50'], ['300.000 đ', 'bang-gia', 'donGia', '300000']])('lưu %s đúng giá chuẩn', async (value, path, key, expected) => {
+    await mount()
+    const tiered = path === 'bac-thang'
+    const edit = [...container.querySelectorAll('button')].filter((b) => b.textContent?.includes('Sửa dịch vụ và giá'))[tiered ? 0 : 1]
+    await act(async () => edit.click())
+    const form = [...container.querySelectorAll('form')].find((f) => f.textContent?.includes('Lưu phiên bản giá'))!
+    const amount = form.querySelectorAll('input')[1]
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(amount, value)
+      amount.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    if (tiered) expect(form.querySelectorAll('input[type="number"]')).toHaveLength(3)
+    await act(async () => { form.querySelector<HTMLButtonElement>('button[type=submit]')!.click() })
+    const post = calls.find((c) => c.method === 'POST')
+    expect(post?.url).toBe(`/api/dich-vu/${tiered ? 1 : 2}/${path}`)
+    expect(JSON.parse(post!.body!)[key]).toBe(expected)
   })
 
   it('bấm "Sửa dịch vụ và giá" nạp form sửa và bảng giá đang áp dụng', async () => {

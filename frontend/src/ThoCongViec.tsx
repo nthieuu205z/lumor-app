@@ -1,3 +1,4 @@
+import { NhapTien, kiemTraNhapTien } from './design/forms/NhapTien'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   fetchThoCongViec,
@@ -36,7 +37,7 @@ export type ThoCongViecProps = {
 
 type LoiMoiTho = { id: number; toaNha: string; soPhong: string; hangMuc: string; loiMoi: { ma: string } }
 
-type DongForm = { tenHangMuc: string; soLuong: string; donGia: string }
+type DongForm = { id: number; tenHangMuc: string; soLuong: string; donGia: string }
 // Cỡ chữ ≥ 16 của mật độ "thoang" nằm ở components.css; ở đây chỉ còn bố cục riêng của màn Thợ.
 export const CSS_THO = `
 .tho-cv .irow { padding: 6px 0; }
@@ -44,7 +45,7 @@ export const CSS_THO = `
 @media (min-width: 768px) { .tho-cv .ma-chandinh { position: static; margin: 0; padding: 0; border: 0; background: none; } .tho-cv .ma-chandinh .btn { flex: none; } }
 .tho-cv .ma-dautrang .btn-ghost { padding-left: 0; }
 `
-const DONG_TRONG: DongForm = { tenHangMuc: '', soLuong: '1', donGia: '' }
+const DONG_TRONG: DongForm = { id: 0, tenHangMuc: '', soLuong: '1', donGia: '' }
 const thamSo = (k: string) => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get(k))
 const docId = () => { const v = thamSo('yeuCauId'); return v ? Number(v) : null }
 
@@ -70,6 +71,7 @@ export function ThoCongViec({ token, mobile = false, initialTicketId }: ThoCongV
   const [dangBaoXong, setDangBaoXong] = useState(false)
   const [ketQua, setKetQua] = useState('')
   const [dong, setDong] = useState<DongForm[]>([DONG_TRONG])
+  const idDong = useRef(0)
   const [ghiChuBaoGia, setGhiChuBaoGia] = useState('')
   const [dangGui, setDangGui] = useState(false)
   const [loiHanhDong, setLoiHanhDong] = useState<string | null>(null)
@@ -212,8 +214,9 @@ export function ThoCongViec({ token, mobile = false, initialTicketId }: ThoCongV
   const dongHopLe = dong.filter((l) => l.tenHangMuc.trim() && Number(l.soLuong) > 0 && Number(l.donGia) > 0)
   const tongBaoGia = dongHopLe.reduce((a, l) => a + Number(l.soLuong) * Number(l.donGia), 0)
 
+  const khungRef = useRef<HTMLDivElement>(null)
   async function guiBaoGia() {
-    if (!chiTietId) return
+    if (!chiTietId || !kiemTraNhapTien(khungRef.current)) return
     await chay(async () => {
       const bg = await taoBaoGia(token, chiTietId, {
         moTa: ghiChuBaoGia || undefined,
@@ -250,7 +253,7 @@ export function ThoCongViec({ token, mobile = false, initialTicketId }: ThoCongV
   const dangLam = sapXep.filter((r) => !daXong(r))
   const xong = sapXep.filter(daXong)
 
-  const khung = (children: React.ReactNode) => <div className="tho-cv" style={styleKhung} data-testid="worker-jobs-screen"><style>{CSS_THO}</style>{children}{voucherData ? <ChungTu data={voucherData} voucherRef={voucherRef} dong={() => setVoucherData(null)} /> : null}</div>
+  const khung = (children: React.ReactNode) => <div ref={khungRef} className="tho-cv" style={styleKhung} data-testid="worker-jobs-screen"><style>{CSS_THO}</style>{children}{voucherData ? <ChungTu data={voucherData} voucherRef={voucherRef} dong={() => setVoucherData(null)} /> : null}</div>
 
   // ---------- T3 · Báo giá ----------
   if (chiTietId && moBaoGia) {
@@ -259,7 +262,7 @@ export function ThoCongViec({ token, mobile = false, initialTicketId }: ThoCongV
       <>
         <Dau mobile={mobile} tieuDe="Báo giá" phu={chiTiet ? `${chiTiet.hangMuc} · phòng ${phongCua(chiTiet.soPhong)} · ${chiTiet.toaNha}` : undefined} quay={() => dieuHuong(chiTietId)} />
         {dong.map((l, i) => (
-          <Card key={i} aria-label={`Dòng ${i + 1}`} style={styleLuoi}>
+          <Card key={l.id} aria-label={`Dòng ${i + 1}`} style={styleLuoi}>
             <Field label={`Dòng ${i + 1}: vật tư hoặc công`}>
               <Input value={l.tenHangMuc} onChange={(e) => setDong((c) => c.map((x, k) => (k === i ? { ...x, tenHangMuc: e.target.value } : x)))} />
             </Field>
@@ -268,7 +271,7 @@ export function ThoCongViec({ token, mobile = false, initialTicketId }: ThoCongV
                 <Input type="number" inputMode="decimal" min={0} step="any" value={l.soLuong} style={{ textAlign: 'right' }} onChange={(e) => setDong((c) => c.map((x, k) => (k === i ? { ...x, soLuong: e.target.value } : x)))} />
               </Field>
               <Field label="Đơn giá (₫)">
-                <Input type="number" inputMode="numeric" min={0} step={1} value={l.donGia} style={{ textAlign: 'right' }} onChange={(e) => setDong((c) => c.map((x, k) => (k === i ? { ...x, donGia: e.target.value } : x)))} />
+                <NhapTien min={0} value={l.donGia} style={{ textAlign: 'right' }} onValueChange={(donGia) => setDong((c) => c.map((x, k) => (k === i ? { ...x, donGia } : x)))} />
               </Field>
             </div>
             <div className="spread">
@@ -278,7 +281,7 @@ export function ThoCongViec({ token, mobile = false, initialTicketId }: ThoCongV
             {dong.length > 1 ? <Button variant="text" onClick={() => setDong((c) => c.filter((_, k) => k !== i))}>Xoá dòng {i + 1}</Button> : null}
           </Card>
         ))}
-        <Button variant="secondary" onClick={() => setDong((c) => [...c, DONG_TRONG])}><Icon name="plus" />Thêm dòng</Button>
+        <Button variant="secondary" onClick={() => { const id = ++idDong.current; setDong((c) => [...c, { ...DONG_TRONG, id }]) }}><Icon name="plus" />Thêm dòng</Button>
         <Field label="Ghi chú cho quản lý (không bắt buộc)">
           <textarea rows={3} style={styleTextarea} value={ghiChuBaoGia} placeholder="Ví dụ: cần cắt điện phòng 20 phút" onChange={(e) => setGhiChuBaoGia(e.target.value)} />
         </Field>

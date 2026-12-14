@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { NhapTien, kiemTraNhapTien } from './design/forms/NhapTien'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from './api'
 import { fetchYeuCauPayos, type YeuCauPayos } from './managementApi'
 import QrPayos from './QrPayos'
@@ -37,6 +38,7 @@ export default function FinancePaymentPanel({ token, hoaDonId, conLai = '', tran
   const [reason, setReason] = useState('')
   const [reload, setReload] = useState(0)
   const [payosTien, setPayosTien] = useState(() => conLai.replace(/\.0+$/, ''))
+  const khungPayos = useRef<HTMLDivElement>(null)
   const [payosMo, setPayosMo] = useState<string | null>(null)
   const [payosXong, setPayosXong] = useState<string | null>(null)
   useEffect(() => {
@@ -91,11 +93,11 @@ export default function FinancePaymentPanel({ token, hoaDonId, conLai = '', tran
             </p>
           </div>
         ) : (
-          <div className="card-sunken" data-payos style={{ display: 'grid', gap: 10 }}>
+          <div ref={khungPayos} className="card-sunken" data-payos style={{ display: 'grid', gap: 10 }}>
             <strong style={{ fontSize: 14 }}>QR payOS · tự ghi thu khi tiền về</strong>
             {payosMo === null ? <>
-              {kyId === null ? null : <label className="field"><span className="label">Số tiền trên QR (đồng)</span><input className="input" aria-label="Số tiền QR payOS" inputMode="numeric" value={payosTien} onChange={(event) => setPayosTien(event.target.value)} style={{ fontVariantNumeric: 'tabular-nums' }} /></label>}
-              <Button variant="primary" blocked={busy || (kyId !== null && !/^[1-9]\d{0,12}$/.test(payosTien))} blockedReason={busy ? 'Đang xử lý giao dịch.' : 'Nhập số đồng nguyên lớn hơn 0, tối đa bằng số còn nợ.'} onClick={() => { setPayosXong(null); setPayosMo(payosTien) }}>QR payOS</Button>
+              {kyId === null ? null : <label className="field"><span className="label">Số tiền trên QR (đồng)</span><NhapTien aria-label="Số tiền QR payOS" required min={1} max={Math.min(9999999999999, Number(conLai || Infinity))} value={payosTien} onValueChange={setPayosTien} style={{ fontVariantNumeric: 'tabular-nums' }} /></label>}
+              <Button variant="primary" blocked={busy || (kyId !== null && !/^[1-9]\d{0,12}$/.test(payosTien))} blockedReason={busy ? 'Đang xử lý giao dịch.' : 'Nhập số đồng nguyên lớn hơn 0, tối đa bằng số còn nợ.'} onClick={() => { if (kiemTraNhapTien(khungPayos.current)) { setPayosXong(null); setPayosMo(payosTien) } }}>QR payOS</Button>
             </> : <>
               <QrPayos taoYeuCau={taoPayos} layTinhTrang={hoiPayos} onDaNhan={(t) => { setPayosMo(null); setPayosXong(`payOS: đã nhận ${dinhDangTien(t.daNhan)} đ · Còn nợ ${dinhDangTien(t.conNo)} đ.`); setReload((v) => v + 1); onChanged?.() }} />
               <Button variant="text" size="sm" onClick={() => setPayosMo(null)}>Đóng mã QR</Button>
@@ -115,9 +117,9 @@ export default function FinancePaymentPanel({ token, hoaDonId, conLai = '', tran
         <div className="row-wrap"><Button variant="secondary" size="sm" blocked={busy} blockedReason="Đang xử lý giao dịch." onClick={() => void run(() => downloadFinanceFile(token, `/api/thanh-toan/${entry.id}/bien-lai-pdf`, `${entry.maBienLai}.pdf`))}>Tải biên lai</Button>
           {entry.loai !== 'DOI_UNG' && trangThai !== 'DA_HUY' ? <Button variant="text" size="sm" onClick={() => { setCounter(entry.id); setCounterAmount(entry.soTien); setReason('') }}>Lập đối ứng</Button> : null}</div>
       </article>)}
-      {counter !== null ? <form className="card-sunken" style={{ ...lap, background: 'var(--ma-waiting-bg)' }} onSubmit={(event) => { event.preventDefault(); if (validMoney(counterAmount) && reason.trim()) void run(async () => accepted(await counterPayment(token, counter, counterAmount, reason))) }}>
+      {counter !== null ? <form className="card-sunken" style={{ ...lap, background: 'var(--ma-waiting-bg)' }} onSubmit={(event) => { event.preventDefault(); if (kiemTraNhapTien(event.currentTarget) && validMoney(counterAmount) && reason.trim()) void run(async () => accepted(await counterPayment(token, counter, counterAmount, reason))) }}>
         <strong style={{ color: 'var(--ma-waiting)' }}>Điều chỉnh giao dịch #{counter}</strong>
-        <label className="field"><span className="label">Số tiền đối ứng (giá trị dương)</span><input className="input" aria-label="Số tiền đối ứng" value={counterAmount} onChange={(event) => setCounterAmount(event.target.value)} inputMode="decimal" required style={{ fontVariantNumeric: 'tabular-nums' }} /></label>
+        <label className="field"><span className="label">Số tiền đối ứng (giá trị dương)</span><NhapTien key={counter} aria-label="Số tiền đối ứng" decimal min={0.01} value={counterAmount} onValueChange={setCounterAmount} required style={{ fontVariantNumeric: 'tabular-nums' }} /></label>
         <label className="field"><span className="label">Lý do bắt buộc</span><textarea className="input" aria-label="Lý do đối ứng" value={reason} onChange={(event) => setReason(event.target.value)} required style={{ height: 'auto', minHeight: 88, padding: '10px 14px' }} /></label>
         <p className="t-sm" style={{ margin: 0 }}>Hệ thống thêm bút toán âm vào sổ giao dịch và giữ nguyên giao dịch gốc.</p>
         <div className="row-wrap"><Button type="submit" variant="secondary" blocked={busy || !validMoney(counterAmount) || !reason.trim()} blockedReason="Nhập số tiền và lý do, chờ giao dịch trước hoàn tất.">Xác nhận lập đối ứng</Button><Button type="button" variant="text" onClick={() => setCounter(null)}>Bỏ điều chỉnh</Button></div>

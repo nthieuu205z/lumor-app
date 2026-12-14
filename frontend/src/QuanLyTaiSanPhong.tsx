@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { NhapTien, kiemTraNhapTien } from './design/forms/NhapTien'
 import { homNayIso } from './dongHo'
 import {
   fetchTaiSanPhong,
@@ -188,8 +189,9 @@ export default function QuanLyTaiSanPhong({
     )
   }
 
-  async function handleThemTaiSan(e: FormEvent) {
+  async function handleThemTaiSan(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (!kiemTraNhapTien(e.currentTarget)) return
     const mutationId = ++mutationIdRef.current
     const targetPhongId = phongId
     const tenDaThem = bieuMauTaiSan.tenTaiSan
@@ -257,8 +259,9 @@ export default function QuanLyTaiSanPhong({
     0
   )
 
-  async function handleLapBienBan(e: FormEvent) {
+  async function handleLapBienBan(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (!kiemTraNhapTien(e.currentTarget)) return
     if (!hopDongId) {
       setLoi('Cần chỉ định hợp đồng để lập biên bản bàn giao.')
       return
@@ -553,14 +556,12 @@ export default function QuanLyTaiSanPhong({
               }}
             >
               <Field label="Giá trị ước tính (₫)">
-                <input
-                  type="number"
+                <NhapTien
                   min="0"
-                  step="1"
-                  className="input"
-                  value={bieuMauTaiSan.giaTriUocTinh}
-                  onChange={(e) =>
-                    setBieuMauTaiSan({ ...bieuMauTaiSan, giaTriUocTinh: e.target.value })
+                  key={phongId}
+                  value={String(bieuMauTaiSan.giaTriUocTinh ?? '')}
+                  onValueChange={(value) =>
+                    setBieuMauTaiSan({ ...bieuMauTaiSan, giaTriUocTinh: value })
                   }
                   placeholder="Ví dụ: 3500000"
                 />
@@ -748,7 +749,7 @@ export default function QuanLyTaiSanPhong({
                 </thead>
                 <tbody>
                   {chiTietKiemKe.map((ct, idx) => (
-                    <tr key={ct.taiSanId || idx}>
+                    <tr key={`${hopDongId}:${loaiBienBan}:${ct.taiSanId || idx}`}>
                       <td>{ct.tenTaiSan}</td>
                       <td>{ct.soLuong}</td>
                       <td>
@@ -777,15 +778,14 @@ export default function QuanLyTaiSanPhong({
                             />
                           </td>
                           <td>
-                            <input
-                              type="number"
+                            <NhapTien
                               min="0"
-                              step="1"
-                              className="input" style={{ minWidth: 110, textAlign: 'right' }}
+                              aria-label={`Khấu trừ ${ct.tenTaiSan}`}
+                              style={{ minWidth: 110, textAlign: 'right' }}
                               value={ct.tienKhauTru}
-                              onChange={(e) => {
+                              onValueChange={(value) => {
                                 const clone = [...chiTietKiemKe]
-                                clone[idx].tienKhauTru = e.target.value
+                                clone[idx].tienKhauTru = value
                                 setChiTietKiemKe(clone)
                               }}
                             />

@@ -26,7 +26,7 @@ export function Field({ label, error, children }: FieldProps): React.ReactElemen
   )
 }
 
-export function Input({ className, ...rest }: React.InputHTMLAttributes<HTMLInputElement>): React.ReactElement {
+export function Input({ className, ...rest }: React.ComponentPropsWithRef<'input'>): React.ReactElement {
   return <input className={['input', className].filter(Boolean).join(' ')} {...rest} />
 }
 

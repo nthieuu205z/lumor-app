@@ -93,13 +93,13 @@ describe('TaoHopDong một trang', () => {
     await go(nhap('Ngày bắt đầu'), '2026-12-02')
     expect(nhap('Phòng').querySelector('option[value="403"]')).not.toBeNull()
     await go(nhap('Phòng'), '401')
-    expect((nhap('Giá thuê mỗi tháng') as HTMLInputElement).value).toBe('3600000')
-    expect((nhap('Tiền cọc') as HTMLInputElement).value).toBe('7200000')
+    expect((nhap('Giá thuê mỗi tháng') as HTMLInputElement).value).toBe('3.600.000')
+    expect((nhap('Tiền cọc') as HTMLInputElement).value).toBe('7.200.000')
     expect(container.querySelector('[data-tong-thu]')?.textContent).toBe('10.800.000 ₫')
     await go(nhap('Tiền cọc'), '5000000')
     expect(container.querySelector('[data-tong-thu]')?.textContent).toBe('8.600.000 ₫')
     await go(nhap('Giá thuê mỗi tháng'), '4000000') // đã sửa cọc tay thì cọc không nhảy theo giá
-    expect((nhap('Tiền cọc') as HTMLInputElement).value).toBe('5000000')
+    expect((nhap('Tiền cọc') as HTMLInputElement).value).toBe('5.000.000')
   })
 
   it('phòng điền sẵn bị chặn khi đổi ngày vào khoảng đã có hợp đồng', async () => {
@@ -123,7 +123,7 @@ describe('TaoHopDong một trang', () => {
     expect(post()?.[0]).toBe('/api/hop-dong')
     const khuNut = chinh()[0].closest(mobile ? '.ma-chandinh' : '.ma-dautrang-act')
     expect(khuNut?.querySelector('[role="alert"]')?.textContent).toContain(trungNgay)
-    expect((nhap('Tiền cọc') as HTMLInputElement).value).toBe('5000000')
+    expect((nhap('Tiền cọc') as HTMLInputElement).value).toBe('5.000.000')
     expect((nhap('Người thuê') as HTMLInputElement).value).toBe('0900000007')
     expect(dieuHuong).not.toHaveBeenCalled()
   })
@@ -161,7 +161,12 @@ describe('TaoHopDong một trang', () => {
     expect(container.querySelector('a[href="/nguoi-thue/7?tab=giay-to"]')?.textContent).toContain('Hồ sơ người thuê')
     await go(nhap('Ngày bắt đầu'), '2026-12-01')
     await go(nhap('Giá thuê mỗi tháng'), '3600000')
-    await go(container.querySelector('input[aria-label="Giá riêng của Nước"]')!, '25000')
+    const override = container.querySelector('input[aria-label="Giá riêng của Nước"]')!
+    await go(override, '25.000 đ')
+    await go(override, '25.00')
+    await act(async () => (chinh()[0] as HTMLElement).click())
+    expect(post()).toBeUndefined()
+    await go(override, '25.000 ₫')
     expect(thieu()).toEqual(['Phòng, thời hạn, giá, dịch vụ đã đủ'])
     expect(chinh()[0].getAttribute('aria-disabled')).toBeNull()
     await act(async () => { (chinh()[0] as HTMLElement).click() })
@@ -191,7 +196,7 @@ describe('TaoHopDong một trang', () => {
   it('?phongId= điền sẵn phòng', async () => {
     await mount('/hop-dong/moi?phongId=402&toaNhaId=3')
     expect((nhap('Phòng') as HTMLSelectElement).value).toBe('402')
-    expect((nhap('Giá thuê mỗi tháng') as HTMLInputElement).value).toBe('4000000')
+    expect((nhap('Giá thuê mỗi tháng') as HTMLInputElement).value).toBe('4.000.000')
   })
 
   it('< 768: nút chính nằm trong chân dính, vẫn đúng 1 nút chính, "Thu khi ký" đứng trước chân', async () => {
