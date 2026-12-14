@@ -65,6 +65,25 @@ describe('màn Thành viên', () => {
     expect(ten()).toContain('Lan Quản Lý')
   })
 
+  it('tìm tên có dấu đúng dấu; tên không dấu và email vẫn tìm được', async () => {
+    const ds = ['Nguyễn Hà', 'Hải', 'Khánh', 'Thanh', 'Ha'].map((hoTen, i) => ({
+      ...TV[3], id: 20 + i, hoTen, emailChe: `${i}***@mail.vn`,
+    }))
+    tra = (url) => url === '/api/thanh-vien' ? json([...TV, ...ds]) : undefined
+    await mo()
+    const oTim = container.querySelector<HTMLInputElement>('input[type=search]')!
+    const ten = () => [...container.querySelectorAll('tbody b')].map((el) => el.textContent)
+    await go(oTim, ' HÀ ')
+    expect(ten()).toEqual(['Nguyễn Hà'])
+    await go(oTim, 'Hà'.normalize('NFD'))
+    expect(ten()).toEqual(['Nguyễn Hà'])
+    await go(oTim, 'ha')
+    expect(ten()).toEqual(['Chủ nhà · bạn', 'Nguyễn Hà', 'Hải', 'Khánh', 'Thanh', 'Ha'])
+    await go(oTim, 'N***@GMAIL.COM')
+    expect(container.querySelector('tbody')?.textContent).toContain('n***@gmail.com')
+    expect(ten()).toEqual([])
+  })
+
   it('lời mời chờ nhận không hiện họ tên, chỉ email che', async () => {
     await mo()
     const hang = [...container.querySelectorAll('tr')].find((r) => r.textContent?.includes('n***@gmail.com'))!
