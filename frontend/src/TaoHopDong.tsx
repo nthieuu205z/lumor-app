@@ -1,7 +1,7 @@
 import { DenPhan } from './DenPhan'
 import { cloneElement, useEffect, useRef, useState, type ReactElement } from 'react'
 import './TaoHopDong.css'
-import { fetchPhong, type ThongTinHopDong, type ThongTinPhong } from './api'
+import { fetchHopDongQuanLy, fetchPhong, type ThongTinHopDong, type ThongTinPhong } from './api'
 import { Button } from './design/core/Button'
 import { dinhDangTien } from './design/core/format'
 import { Icon } from './design/core/Icon'
@@ -9,17 +9,16 @@ import { EmptyState } from './design/feedback/EmptyState'
 import { Input, Select } from './design/forms/Field'
 import { DauTrang } from './design/layout/DauTrang'
 import { ChanDinh } from './design/layout/ChanDinh'
-import { NhanMinhHoa } from './design/feedback/NhanMinhHoa'
 import type { TrangProps } from './dinhTuyen'
 import { kiemTraFormTao, useFormTaoHopDong, type FormTaoHopDong } from './HopDongThaoTac'
 import { managementRequest, type Service, type Tenant } from './managementApi'
 import { useMotToa } from './toaDangChon'
 
 /** Ô có nhãn luôn hiện, gợi ý (help) dưới ô, lỗi theo ô. */
-function Muc({ nhan, help, loi, mh, children }: { nhan: string; help?: string; loi?: string; mh?: boolean; children: ReactElement<Record<string, unknown>> }) {
+function Muc({ nhan, help, loi, children }: { nhan: string; help?: string; loi?: string; children: ReactElement<Record<string, unknown>> }) {
   return (
     <label className="field">
-      <span className="label">{nhan}{mh ? <> <NhanMinhHoa>cần backend</NhanMinhHoa></> : null}</span>
+      <span className="label">{nhan}</span>
       {loi ? cloneElement(children, { 'aria-invalid': true }) : children}
       {help ? <span className="help">{help}</span> : null}
       {loi ? <span className="error-text" role="alert">{loi}</span> : null}
@@ -37,11 +36,11 @@ export function tinhNgayKetThuc(batDau: string, thang: number): string {
 
 const CACH_TINH: Record<string, string> = { THEO_CHI_SO: 'theo công tơ', THEO_NGUOI: 'theo số người', CO_DINH: 'cố định mỗi tháng', THEO_SO_LUONG: 'theo số lượng' }
 const NHAN_THIEU: Partial<Record<keyof FormTaoHopDong, [string, string]>> = { phongId: ['Chưa chọn phòng', 'phòng'], nguoiThueId: ['Chưa chọn người thuê', 'người thuê'], ngayBatDau: ['Chưa nhập ngày bắt đầu', 'ngày bắt đầu'], ngayKetThuc: ['Chưa có ngày kết thúc', 'ngày kết thúc'], giaThue: ['Chưa nhập giá thuê', 'giá thuê'], tienCoc: ['Chưa nhập tiền cọc', 'tiền cọc'], soNgayBaoTruoc: ['Chưa nhập số ngày báo trước', 'ngày báo trước'] }
-type DuLieu = { phong: ThongTinPhong[]; nguoiThue: Tenant[]; dichVu: Service[] }
+type DuLieu = { phong: ThongTinPhong[]; nguoiThue: Tenant[]; dichVu: Service[]; hopDong: ThongTinHopDong[] | null }
 
 export default function TaoHopDong({ token, mobile, dieuHuong }: TrangProps) {
   const { toaNhaId, canChonTaiCho, danhSach, chon } = useMotToa({ tuChonDau: true })
-  const [tai, setTai] = useState<{ trang: 'tai' } | { trang: 'loi'; loi: string } | { trang: 'xong'; du: DuLieu }>({ trang: 'tai' })
+  const [tai, setTai] = useState<{ trang: 'tai' } | { trang: 'loi'; loi: string } | { trang: 'xong'; toaId: number; du: DuLieu }>({ trang: 'tai' })
   const [lanThu, setLanThu] = useState(0)
   useEffect(() => {
     if (!toaNhaId) return undefined
@@ -51,8 +50,9 @@ export default function TaoHopDong({ token, mobile, dieuHuong }: TrangProps) {
       fetchPhong(token, toaNhaId),
       managementRequest<Tenant[]>(token, '/api/nguoi-thue'),
       managementRequest<Service[]>(token, `/api/toa-nha/${toaNhaId}/dich-vu`),
+      fetchHopDongQuanLy(token, toaNhaId).catch(() => null),
     ])
-      .then(([phong, nguoiThue, dichVu]) => { if (active) setTai({ trang: 'xong', du: { phong, nguoiThue, dichVu } }) })
+      .then(([phong, nguoiThue, dichVu, hopDong]) => { if (active) setTai({ trang: 'xong', toaId: toaNhaId, du: { phong, nguoiThue, dichVu, hopDong } }) })
       .catch((e: unknown) => { if (active) setTai({ trang: 'loi', loi: e instanceof Error ? e.message : 'Không tải được dữ liệu.' }) })
     return () => { active = false }
   }, [token, toaNhaId, lanThu])
@@ -75,7 +75,7 @@ export default function TaoHopDong({ token, mobile, dieuHuong }: TrangProps) {
       </>
     )
   }
-  if (tai.trang === 'tai') return <>{dau}<section className="card" style={{ padding: 24 }}><EmptyState kind="loading" title="Đang tải dữ liệu hợp đồng" /></section></>
+  if (tai.trang === 'tai' || (tai.trang === 'xong' && tai.toaId !== toaNhaId)) return <>{dau}<section className="card" style={{ padding: 24 }}><EmptyState kind="loading" title="Đang tải dữ liệu hợp đồng" /></section></>
   if (tai.trang === 'loi') return <>{dau}<section className="card"><EmptyState kind="error" title="Không tải được dữ liệu tạo hợp đồng" body={`${tai.loi} Dữ liệu chưa bị thay đổi.`} actionLabel="Thử lại" onAction={() => setLanThu((n) => n + 1)} /></section></>
   return <LuongTao token={token} mobile={mobile} dieuHuong={dieuHuong} du={tai.du} tenToa={danhSach.find((t) => t.id === toaNhaId)?.ten ?? ''} />
 }
@@ -84,15 +84,20 @@ function LuongTao({ token, mobile, dieuHuong, du, tenToa }: Pick<TrangProps, 'to
   const f = useFormTaoHopDong(du.phong, du.nguoiThue, du.dichVu)
   const { form, setForm, applied, setApplied, phongChon, nguoiThueChon } = f
   const [tim, setTim] = useState('')
-  const [cccd, setCccd] = useState('')
-  const [soNguoi, setSoNguoi] = useState('1')
   const [soThang, setSoThang] = useState(12)
   const [cocSuaTay, setCocSuaTay] = useState(false)
   const [busy, setBusy] = useState(false)
   const [loiGui, setLoiGui] = useState<string | null>(null)
 
   const dvDung = du.dichVu.filter((s) => s.dangSuDung)
-  const phongTrong = du.phong.filter((p) => p.trangThai === 'TRONG' || String(p.id) === form.phongId)
+  const ngayKetThuc = tinhNgayKetThuc(form.ngayBatDau, soThang)
+  const xungDot = new Set(du.hopDong?.filter((h) => h.trangThai !== 'DA_THANH_LY'
+    && form.ngayBatDau && ngayKetThuc && h.ngayBatDau <= ngayKetThuc && h.ngayKetThuc >= form.ngayBatDau).map((h) => h.phongId))
+  const phongCoTheChon = du.phong.filter((p) => p.id !== null && !xungDot.has(p.id) && (p.trangThai === 'TRONG'
+    || (ngayKetThuc && (p.trangThai === 'DANG_THUE' || p.trangThai === 'DA_COC'))))
+  const loiPhong = form.phongId && (!phongChon || !phongCoTheChon.includes(phongChon))
+    ? (xungDot.has(Number(form.phongId)) ? 'Phòng đã có hợp đồng chồng ngày. Đổi phòng hoặc thời hạn.' : 'Không thể chọn phòng này.')
+    : undefined
   const nhanNguoi = (t: Tenant) => `${t.hoTen} · ${t.soDienThoai}`
   // Giá niêm yết → giá thuê; cọc theo 2 tháng cho tới khi người dùng tự sửa cọc.
   const datGia = (gia: string, coc = cocSuaTay) => setForm((p) => ({ ...p, giaThue: gia, tienCoc: coc || gia === '' ? p.tienCoc : String(Number(gia) * 2) }))
@@ -118,17 +123,13 @@ function LuongTao({ token, mobile, dieuHuong, du, tenToa }: Pick<TrangProps, 'to
     setTim(v)
     const t = du.nguoiThue.find((x) => nhanNguoi(x) === v) ?? du.nguoiThue.find((x) => x.soDienThoai === v.trim() || x.hoTen.toLowerCase() === v.trim().toLowerCase())
     setForm((p) => ({ ...p, nguoiThueId: t ? String(t.id) : '' }))
-    const gt = (t?.soGiayTo ?? '').replace(/\D/g, '')
-    setCccd(gt.length === 12 ? gt : '')
   }
 
   const loiForm = kiemTraFormTao(form, 5)
-  const sucChua = phongChon?.sucChua
-  const loiSoNguoi = !(Number(soNguoi) >= 1) || !Number.isInteger(Number(soNguoi)) ? 'Nhập số người ở từ 1.' : sucChua && Number(soNguoi) > sucChua ? `Phòng này ở tối đa ${sucChua} người.` : ''
+  const giayToChe = nguoiThueChon?.soGiayToChe
   const thieuCap: [string, string][] = [
     ...(Object.keys(loiForm) as (keyof FormTaoHopDong)[]).map((k): [string, string] => NHAN_THIEU[k] ?? ['Chưa đủ thông tin', 'thông tin']),
-    ...(/^\d{12}$/.test(cccd) ? [] : [['Chưa có số CCCD', 'số CCCD'] as [string, string]]),
-    ...(loiSoNguoi ? [['Số người ở chưa đúng', 'số người ở'] as [string, string]] : []),
+    ...(loiPhong ? [[loiPhong, 'phòng phù hợp'] as [string, string]] : []),
   ]
   const thieu = thieuCap.map((t) => t[0])
   const duDieuKien = thieu.length === 0
@@ -148,7 +149,10 @@ function LuongTao({ token, mobile, dieuHuong, du, tenToa }: Pick<TrangProps, 'to
   const daNhap = form.phongId !== '' || form.nguoiThueId !== '' || form.giaThue !== '' || tim !== ''
   const huy = () => { if (!daNhap || window.confirm('Bỏ hợp đồng đang nhập? Dữ liệu đã nhập sẽ mất.')) dieuHuong('/hop-dong') }
   const nutTao = <Button variant="primary" blocked={!duDieuKien || busy} blockedReason={lyDoChan} onClick={() => void gui()}>Tạo hợp đồng</Button>
-  const nutHuy = <Button variant="secondary" onClick={huy}>Huỷ</Button>
+  const thaoTac = <>
+    {loiGui ? <p role="alert" className="alert alert-danger hd-loi-gui"><Icon name="alert" />{loiGui}</p> : null}
+    <Button variant="secondary" onClick={huy}>Huỷ</Button>{nutTao}
+  </>
   const set = (k: keyof FormTaoHopDong) => (e: { target: { value: string } }) => setForm((p) => ({ ...p, [k]: e.target.value }))
 
   const tien = (n: number) => `${dinhDangTien(n)} ₫`
@@ -180,7 +184,7 @@ function LuongTao({ token, mobile, dieuHuong, du, tenToa }: Pick<TrangProps, 'to
         vet={[{ nhan: 'Hợp đồng', href: '/hop-dong' }, { nhan: 'Tạo hợp đồng', href: '/hop-dong/moi' }]}
         tieuDe="Tạo hợp đồng"
         phu={`${tenToa} · một trang, điền từ trên xuống`}
-        hanhDong={mobile ? undefined : <>{nutHuy}{nutTao}</>}
+        hanhDong={mobile ? undefined : thaoTac}
       />
       <DenPhan muc={[["hd-k1", "Phòng và người thuê"], ["hd-k2", "Thời hạn và tiền"], ["hd-k3", "Dịch vụ"]]} />
       <form className="hd-moi" onSubmit={(e) => { e.preventDefault(); void gui() }} noValidate data-testid="tao-hop-dong">
@@ -188,22 +192,31 @@ function LuongTao({ token, mobile, dieuHuong, du, tenToa }: Pick<TrangProps, 'to
           <section className="card hd-khoi" aria-labelledby="hd-k1">
             <h2 id="hd-k1">1. Phòng và người thuê</h2>
             <div className="hd-luoi">
-              <Muc nhan="Phòng" help={`Chỉ hiện ${du.phong.filter((p) => p.trangThai === 'TRONG').length} phòng đang trống.`}>
+              <Muc nhan="Phòng" loi={loiPhong} help={du.hopDong === null
+                ? 'Chưa đối chiếu được lịch hợp đồng. Hệ thống sẽ kiểm tra khi tạo.'
+                : 'Danh sách loại các phòng có hợp đồng chồng ngày với thời hạn đã chọn.'}>
                 <Select value={form.phongId} onChange={(e) => chonPhong(e.target.value)}>
                   <option value="">Chọn phòng</option>
-                  {phongTrong.map((r) => <option key={r.id} value={r.id ?? ''}>{r.soPhong} · {r.dienTich} m² · {dinhDangTien(r.giaThueMacDinh || '0')} ₫/tháng</option>)}
+                  {loiPhong && phongChon ? <option value={form.phongId} disabled>{phongChon.soPhong} · Không chọn được</option> : null}
+                  {phongCoTheChon.map((r) => <option key={r.id} value={r.id ?? ''}>{r.soPhong} · {r.dienTich} m² · {dinhDangTien(r.giaThueMacDinh || '0')} ₫/tháng</option>)}
                 </Select>
               </Muc>
               <Muc nhan="Người thuê" help="Chưa có trong danh sách? Tạo người thuê ở mục Người thuê trước.">
                 <Input list="hd-nguoi-thue" value={tim} placeholder="Gõ tên hoặc số điện thoại" autoComplete="off" onChange={(e) => timNguoi(e.target.value)} />
               </Muc>
               <datalist id="hd-nguoi-thue">{du.nguoiThue.map((t) => <option key={t.id} value={nhanNguoi(t)} />)}</datalist>
-              <Muc nhan="Số CCCD" mh>
-                <Input inputMode="numeric" maxLength={12} placeholder="12 số" value={cccd} onChange={(e) => setCccd(e.target.value.replace(/\D/g, ''))} />
-              </Muc>
-              <Muc nhan="Số người ở" mh loi={loiSoNguoi && phongChon ? loiSoNguoi : undefined} help={sucChua ? `Phòng này ở tối đa ${sucChua} người.` : undefined}>
-                <Input type="number" min="1" step="1" value={soNguoi} onChange={(e) => setSoNguoi(e.target.value)} />
-              </Muc>
+              <div className="field">
+                <span className="label">Giấy tờ người thuê</span>
+                {nguoiThueChon ? <>
+                  <span className="help">{giayToChe?.includes('*') ? giayToChe : giayToChe ? 'Đã có giấy tờ' : 'Chưa cập nhật giấy tờ'}</span>
+                  <a className="link-more" href={`/nguoi-thue/${nguoiThueChon.id}?tab=giay-to`}>Hồ sơ người thuê</a>
+                </> : <span className="help">Chọn người thuê để xem giấy tờ đã che số.</span>}
+              </div>
+              <div className="field">
+                <span className="label">Người ở cùng</span>
+                <span className="help">Chưa có số người ở cho hợp đồng chưa tạo. Sau khi tạo, mở Thao tác khác → Người ở cùng → Thêm người ở cùng và chọn hồ sơ từng người.</span>
+                {phongChon?.sucChua ? <span className="help">Sức chứa phòng: {phongChon.sucChua} người.</span> : null}
+              </div>
             </div>
           </section>
 
@@ -257,12 +270,11 @@ function LuongTao({ token, mobile, dieuHuong, du, tenToa }: Pick<TrangProps, 'to
               </table>
             )}
           </section>
-          {loiGui ? <p role="alert" className="alert alert-danger"><Icon name="alert" />{loiGui}</p> : null}
         </div>
         <div className="hd-moi-phai">
           {conThieu}
           {thuKhiKy}
-          {mobile ? <ChanDinh>{nutHuy}{nutTao}</ChanDinh> : null}
+          {mobile ? <ChanDinh>{thaoTac}</ChanDinh> : null}
         </div>
       </form>
     </>
