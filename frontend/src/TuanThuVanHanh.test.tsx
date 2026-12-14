@@ -133,10 +133,10 @@ describe('An toàn', () => {
     await act(async () => nut('Thêm hạng mục').click())
     expect(xoa('Xoá hạng mục 1: Lối thoát nạn thông thoáng')?.getAttribute('aria-disabled')).toBe('true')
   })
-  it('chủ toà thấy hồ sơ, thiết bị với hạn kiểm định, kết quả kiểm tra và các form chỉnh sửa', async () => {
+  it.each(['CHU', 'QUAN_LY'])('%s thấy hồ sơ, thiết bị, kết quả kiểm tra và các form chỉnh sửa', async (vaiTro) => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => String(input) === '/api/toa-nha' ? json([{ id: 3, ten: 'Toà C' }]) : json(pccc)))
     root = createRoot(container)
-    await act(async () => root!.render(<AnToanVanHanh token="t" vaiTro="CHU" />))
+    await act(async () => root!.render(<AnToanVanHanh token="t" vaiTro={vaiTro} />))
     await vi.waitFor(() => expect(container.textContent).toContain('2 việc đến hạn'))
     expect(container.querySelector('time[datetime="2026-11-18"]')?.textContent).toBe('18/11/2026')
     expect(container.textContent).toContain('Biên bản 2026')

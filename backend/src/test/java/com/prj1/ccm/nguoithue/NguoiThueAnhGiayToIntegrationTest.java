@@ -191,6 +191,28 @@ class NguoiThueAnhGiayToIntegrationTest {
     }
 
     @Test
+    void moLaiHoSoDocDuHaiAnhDaLuuNhungKhongMoRongQuyenXem() throws Exception {
+        String token = login(3L, "0900000003");
+        Long id = themNguoiThue("Hồ sơ kiểm thử", "1996-07-20", "0907000111", "079123456789", "Hà Tĩnh");
+        String path = "/api/nguoi-thue/" + id + "/anh";
+        Long truoc = themAnhDinhKem(id, "mat truoc", "mat-truoc.png", MediaType.IMAGE_PNG_VALUE, 100L);
+        Long sau = themAnhDinhKem(id, "mat sau", "mat-sau.jpg", MediaType.IMAGE_JPEG_VALUE, 100L);
+        mockMvc.perform(get(path).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(content().json("{\"soAnh\":2,\"ids\":[]}"));
+
+        Long phong = themPhong(1L, "901");
+        themHopDong(phong, id, LocalDate.of(2039, 1, 1), LocalDate.of(2039, 12, 31));
+        mockMvc.perform(get(path).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(content().json("{\"soAnh\":2,\"ids\":[" + truoc + "," + sau + "]}", org.springframework.test.json.JsonCompareMode.STRICT))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Cache-Control", "no-store"));
+        mockMvc.perform(get(path)).andExpect(status().isUnauthorized());
+        String ngoaiToa = login(4L, "0900000004");
+        mockMvc.perform(get(path).header("Authorization", "Bearer " + ngoaiToa)).andExpect(status().isForbidden());
+    }
+
+    @Test
     void BR_17_xinLienKetAnhGiayToGhiMotNhatKyVoiDungNguoiDungVaNguoiThue() throws Exception {
         String ownerToken = login(2L, "0900000002");
         Long nguoiThueId = themNguoiThue("Hồ sơ nhật ký bịa", "1995-02-14", "0907000444", "112233445566", "Quảng Nam");

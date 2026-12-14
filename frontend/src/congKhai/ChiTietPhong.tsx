@@ -37,6 +37,8 @@ export default function ChiTietPhong({ id }: { id: number }) {
 
 function NoiDung({ p, search }: { p: PublicPhong; search: string }) {
   const { phong } = useDuLieuCongKhai()
+  const hopCat = new URLSearchParams(search).get('hopCat') || undefined
+  const cungToaQuery = new URLSearchParams({ toa: String(p.toaNhaId), ...(hopCat ? { hopCat } : {}) })
   const trongKhac = phong.filter((x) => laTrong(x) && x.id !== p.id)
   const cungToa = trongKhac.filter((x) => x.toaNhaId === p.toaNhaId)
   const khac = (cungToa.length ? cungToa : trongKhac.filter((x) => thanhPho(x.diaChiToaNha) === thanhPho(p.diaChiToaNha))).slice(0, 3)
@@ -81,9 +83,9 @@ function NoiDung({ p, search }: { p: PublicPhong; search: string }) {
               ? <><p className="tt-cong tt-xong">Đang trống, vào ở được ngay</p>
                 {daGui
                   ? <XacNhan p={p} d={daGui} xongRef={xongRef} search={search} />
-                  : <FormDatLich p={p} formRef={formRef} onXong={setDaGui} />}</>
+                  : <FormDatLich p={p} hopCat={hopCat} formRef={formRef} onXong={setDaGui} />}</>
               : <><p className="tt-cong tt-canh">{nhanTrangThai(p)}</p>
-                <div className="dl"><h2 className="tc4">Phòng này chưa nhận lịch xem</h2><p>Bảng giá bên dưới vẫn đúng với các phòng cùng toà.</p><a className="nut nut-muc nut-day" href={`/tim-phong?toa=${p.toaNhaId}`}>Xem phòng trống ở {p.tenToaNha}</a></div></>}
+                <div className="dl"><h2 className="tc4">Phòng này chưa nhận lịch xem</h2><p>Bảng giá bên dưới vẫn đúng với các phòng cùng toà.</p><a className="nut nut-muc nut-day" href={`/tim-phong?${cungToaQuery}`}>Xem phòng trống ở {p.tenToaNha}</a></div></>}
           </aside>
 
           <div className="ct-than">
@@ -149,7 +151,7 @@ function UocTinh({ p }: { p: PublicPhong }) {
   )
 }
 
-function FormDatLich({ p, formRef, onXong }: { p: PublicPhong; formRef: React.RefObject<HTMLFormElement | null>; onXong: (d: { gio: string; hoTen: string; sdt: string; ma?: number }) => void }) {
+function FormDatLich({ p, hopCat, formRef, onXong }: { p: PublicPhong; hopCat?: string; formRef: React.RefObject<HTMLFormElement | null>; onXong: (d: { gio: string; hoTen: string; sdt: string; ma?: number }) => void }) {
   const [v, setV] = useState<Record<Truong | 'ghiChu', string>>(() => { const m = new Date(Date.now() + 864e5); m.setHours(9, 30, 0, 0); return { hoTen: '', soDienThoai: '', thoiGianHen: dtLocal(m), email: '', ghiChu: '' } })
   const [loi, setLoi] = useState<Partial<Record<Truong, string>>>({})
   const [dangGui, setDangGui] = useState(false)
@@ -168,7 +170,7 @@ function FormDatLich({ p, formRef, onXong }: { p: PublicPhong; formRef: React.Re
     setDangGui(true)
     const sdt = gomSdt(v.soDienThoai)
     try {
-      const res = await guiDatLichHen({ hoTen: v.hoTen.trim(), soDienThoai: sdt, email: v.email.trim() || undefined, phongId: p.id, toaNhaId: p.toaNhaId, thoiGianHen: v.thoiGianHen, ghiChu: v.ghiChu.trim() || undefined })
+      const res = await guiDatLichHen({ hoTen: v.hoTen.trim(), soDienThoai: sdt, email: v.email.trim() || undefined, phongId: p.id, toaNhaId: p.toaNhaId, thoiGianHen: v.thoiGianHen, ghiChu: v.ghiChu.trim() || undefined }, hopCat)
       onXong({ gio: v.thoiGianHen, hoTen: v.hoTen.trim(), sdt, ma: res.lichHenId })
     } catch (err) {
       setLoiMay(err instanceof Error ? err.message : 'Chưa gửi được lịch hẹn. Bạn kiểm tra lại thông tin rồi gửi lại.')

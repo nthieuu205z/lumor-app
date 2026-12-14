@@ -109,6 +109,57 @@ class HopCatDieuKhienIntegrationTest {
     }
 
     @Test
+    @Order(5)
+    void lichHenCongKhaiDiVaoDungHopCatDuPhongTrungTen() throws Exception {
+        var phong1 = phongTrongCuaHopCat("hop-cat-1");
+        var phong2 = phongTrongCuaHopCat("hop-cat-2");
+        String id1 = phong1.get("phong_id").toString(), id2 = phong2.get("phong_id").toString();
+        String toa1 = phong1.get("toa_nha_id").toString(), toa2 = phong2.get("toa_nha_id").toString();
+        String scope = "?hopCat=hop-cat-2";
+        assertThat(json.readTree(get(urlApp("/api/public/hop-cat"), null).getBody()).toString())
+                .isEqualTo("[\"hop-cat-1\",\"hop-cat-2\"]");
+        assertThat(json.readTree(get(urlApp("/api/public/toa-nha"), null).getBody()).size()).isZero();
+        assertThat(json.readTree(get(urlApp("/api/public/phong"), null).getBody()).size()).isZero();
+        assertThat(ids(get(urlApp("/api/public/toa-nha" + scope), null)))
+                .contains(toa2).doesNotContain(toa1);
+        assertThat(ids(get(urlApp("/api/public/phong" + scope), null)))
+                .contains(id2).doesNotContain(id1);
+        assertThat(get(urlApp("/api/public/phong/" + id1 + scope), null).getStatusCode().value()).isEqualTo(404);
+        assertThat(get(urlApp("/api/public/phong/" + id2 + scope), null).getStatusCode().value()).isEqualTo(200);
+        assertThat(get(urlApp("/api/public/phong?hopCat=khong-ton-tai"), null).getStatusCode().value()).isEqualTo(404);
+
+        var yeuCau = new java.util.HashMap<String, Object>(Map.of("hoTen", "Khách thử cách ly", "soDienThoai", "0900000018",
+                "thoiGianHen", LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(1) + "T09:30", "phongId", id1, "toaNhaId", toa1));
+        String datLich = "/api/public/dat-lich-hen";
+        assertThat(postJson(urlApp(datLich), yeuCau, null).getStatusCode().value()).isEqualTo(400);
+        assertThat(postJson(urlApp(datLich + scope), yeuCau, null).getStatusCode().value()).isEqualTo(404);
+        yeuCau.put("phongId", id2); yeuCau.put("toaNhaId", toa2);
+        var daDat = postJson(urlApp(datLich + scope), yeuCau, null);
+        assertThat(daDat.getStatusCode().value()).isEqualTo(201);
+        String lich = json.readTree(daDat.getBody()).path("lichHenId").asText();
+        assertThat(ids(get(urlApp("/api/lich-hen?toaNhaId=" + toa2), dangNhap((String) phong2.get("so_dien_thoai"))))).contains(lich);
+        assertThat(ids(get(urlApp("/api/lich-hen"), dangNhap((String) phong1.get("so_dien_thoai"))))).doesNotContain(lich);
+    }
+
+    private java.util.List<String> ids(ResponseEntity<String> res) throws Exception {
+        assertThat(res.getStatusCode().value()).isEqualTo(200);
+        var ids = new java.util.ArrayList<String>();
+        for (var item : json.readTree(res.getBody())) ids.add(item.path("id").asText());
+        return ids;
+    }
+
+    private Map<String, Object> phongTrongCuaHopCat(String ma) {
+        return jdbc.queryForMap("""
+                SELECT p.id AS phong_id, t.id AS toa_nha_id, tk.so_dien_thoai
+                FROM phong p JOIN toa_nha t ON t.id = p.toa_nha_id JOIN to_chuc tc ON tc.id = t.to_chuc_id
+                JOIN phan_quyen_toa pq ON pq.toa_nha_id = t.id JOIN nguoi_dung nd ON nd.id = pq.nguoi_dung_id
+                JOIN tai_khoan tk ON tk.id = nd.tai_khoan_id
+                WHERE tc.ma = ? AND t.ma_toa = 'DEMO-P1' AND t.dang_cong_khai AND p.trang_thai = 'TRONG' AND nd.vai_tro = 'QUAN_LY'
+                ORDER BY p.id, nd.id LIMIT 1
+                """, ma);
+    }
+
+    @Test
     @Order(10)
     void giaLapQuaCongRieng_ghiHoaDonVaBienLaiMotLan_roiKhoiPhuc() throws Exception {
         var hd = jdbc.queryForMap("""

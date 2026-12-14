@@ -311,8 +311,9 @@ function App() {
   const loai = tuyenCongKhai?.loai
   const vaoApp = token ? trangDauTheoVai ?? '/bat-dau' : null
   if (loai === 'tim-phong' || loai === 'phong') {
+    const hopCat = new URLSearchParams(viTri.search).get('hopCat') || undefined
     return (
-      <CongKhaiKhung trangDau={vaoApp} duongDan={duongDanHienTai} onClick={onClick}>
+      <CongKhaiKhung key={hopCat} hopCat={hopCat} trangDau={vaoApp} duongDan={duongDanHienTai} onClick={onClick}>
         {tuyenCongKhai?.loai === 'phong' ? <ChiTietPhong id={tuyenCongKhai.id} /> : <TimPhong key={viTri.search} search={viTri.search} />}
       </CongKhaiKhung>
     )

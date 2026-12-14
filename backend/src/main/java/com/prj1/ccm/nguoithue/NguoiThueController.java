@@ -3,6 +3,7 @@ package com.prj1.ccm.nguoithue;
 import com.prj1.ccm.auth.AuthInterceptor;
 import com.prj1.ccm.nguoidung.NguoiDung;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -91,6 +92,12 @@ public class NguoiThueController {
             HttpServletRequest request
     ) {
         return nguoiThueService.capNhat(nguoiThueId, chuyenThanhYeuCau(yeuCau), nguoiDungHienTai(request));
+    }
+
+    @GetMapping("/{nguoiThueId}/anh")
+    public ResponseEntity<AnhDinhKemService.DanhSachAnhGiayTo> danhSachAnh(@PathVariable Long nguoiThueId, HttpServletRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(anhDinhKemService.danhSachAnhNguoiThue(nguoiThueId, nguoiDungHienTai(request)));
     }
 
     /** FR-TNT-01 and CR-013 store an identity-document side. NFR-SEC-04 validates image content and never returns the internal storage key. */
