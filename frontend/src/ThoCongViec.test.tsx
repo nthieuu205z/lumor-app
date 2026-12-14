@@ -212,6 +212,20 @@ describe('ThoCongViec Component', () => {
     expect(Array.from(container.querySelectorAll('nav[aria-label="Lọc việc"] a')).map((a) => a.textContent)).toEqual(['Đang làm 1', 'Đã xong 1'])
   })
 
+  it('mở chi tiết từ tiêu đề Làm trước mà không bắt đầu khảo sát', async () => {
+    const viecMoi = { ...mockJobList[0], trangThai: 'DA_PHAN_CONG', trangThaiHieuLuc: 'DA_PHAN_CONG' }
+    await hienThi([viecMoi], '/viec-cua-toi', { detail: { ...mockDetail, ...viecMoi } })
+    await vi.waitFor(() => expect(nutTheoNhan('Bắt đầu khảo sát')).toBeDefined())
+    const tieuDe = container.querySelector<HTMLAnchorElement>('h2 a[href="?yeuCauId=101"]')
+    expect(tieuDe?.textContent).toBe('Vòi lavabo rò rỉ nước · phòng 201')
+    await act(async () => tieuDe!.click())
+    expect(window.location.search).toBe('?yeuCauId=101')
+    await vi.waitFor(() => expect(container.textContent).toContain('Quản lý Trần Hoàng'))
+    expect(goi.filter((c) => c.url === '/api/tho/cong-viec/101').map((c) => c.method)).toEqual(['GET'])
+    expect(goi.every((c) => c.method === 'GET')).toBe(true)
+    expect(nutTheoNhan('Bắt đầu khảo sát')).toBeDefined()
+  })
+
   it('hiện trạng thái rỗng khi không có việc nào', async () => {
     await hienThi([])
     await vi.waitFor(() => expect(container.textContent).toContain('Chưa có việc nào được giao'))

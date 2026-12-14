@@ -435,7 +435,11 @@ export function ThoCongViec({ token, mobile = false, initialTicketId }: ThoCongV
         <div className="v-work">
           <Card aria-labelledby={`viec-${lamTruoc.id}`} data-testid={`worker-task-row-${lamTruoc.id}`} style={styleLuoi}>
             <div className="spread"><span style={{ color: 'var(--ma-text-secondary)' }}>Làm trước</span><TrangThai r={lamTruoc} /></div>
-            <h2 id={`viec-${lamTruoc.id}`} style={{ margin: 0, font: 'var(--ma-text-block-title)' }}>{lamTruoc.hangMuc} · phòng {phongCua(lamTruoc.soPhong)}</h2>
+            <h2 id={`viec-${lamTruoc.id}`} style={{ margin: 0, font: 'var(--ma-text-block-title)' }}>
+              <a className="irow" href={`?yeuCauId=${lamTruoc.id}`} onClick={(e) => { e.preventDefault(); dieuHuong(lamTruoc.id) }}>
+                <span className="body">{lamTruoc.hangMuc} · phòng {phongCua(lamTruoc.soPhong)}</span><Icon name="chevron-right" />
+              </a>
+            </h2>
             <div>{lamTruoc.toaNha}, tầng {lamTruoc.tang}</div>
             <p style={{ margin: 0 }}>{lamTruoc.moTa}</p>
             <div style={styleHang}>
