@@ -140,6 +140,28 @@ describe('QuanLyTaiSanPhong', () => {
     expect(container.textContent).toContain('Bàn giao đầy đủ chìa khoá')
   })
 
+  it('saves a formatted handover deduction as a number and rejects a fractional draft', async () => {
+    await act(async () => root.render(<QuanLyTaiSanPhong token="mock-token" phongId={101} soPhong="P.101" hopDongId={1} />))
+    const button = (label: string) => [...container.querySelectorAll('button')].find((b) => b.textContent?.includes(label))!
+    await act(async () => button('Biên bản bàn giao').click())
+    await act(async () => button('Kiểm kê Trả phòng').click())
+    const amount = container.querySelector<HTMLInputElement>('input[aria-label^="Khấu trừ"]')!
+    const enter = (value: string) => act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(amount, value)
+      amount.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    const post = () => vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === 'POST')
+    const submit = () => act(async () => { amount.form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })) })
+    await enter('300.000 đ')
+    await enter('300.000,50')
+    await submit()
+    expect(post()).toBeUndefined()
+    await enter('300.000 ₫')
+    await submit()
+    expect(post()?.[0]).toBe('/api/hop-dong/1/bien-ban-tai-san')
+    expect(JSON.parse(String(post()?.[1]?.body))).toMatchObject({ loaiBienBan: 'TRA_PHONG', chiTiet: [{ tienKhauTru: 300000 }, { tienKhauTru: 0 }] })
+  })
+
   it('drops stale responses when switching A -> B -> A with deferred promise returning out of order', async () => {
     type Resolver = (res: Response) => void
     let resolveSlowFetchA: Resolver | null = null
@@ -276,9 +298,14 @@ describe('QuanLyTaiSanPhong', () => {
     })
 
     const form = container.querySelector('form') as HTMLFormElement
+    const amount = form.querySelector<HTMLInputElement>('input[placeholder^="Ví dụ: 3500000"]')!
     await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(amount, '300.000 đ')
+      amount.dispatchEvent(new Event('input', { bubbles: true }))
       form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     })
+    const post = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === 'POST')
+    expect(JSON.parse(String(post?.[1]?.body)).giaTriUocTinh).toBe('300000')
 
     // Button should show loading in Room A
     const submitBtnA = container.querySelector('button[type="submit"]') as HTMLButtonElement

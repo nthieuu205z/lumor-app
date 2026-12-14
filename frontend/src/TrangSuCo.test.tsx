@@ -206,7 +206,7 @@ describe('TrangSuCo (3 nhóm + chi tiết 8 bước)', () => {
     expect(buocNay()).toBe('Trả tiền thợ')
     const ghi = async (tien?: string) => {
       await act(async () => nut('Ghi nhận trả thợ')!.click())
-      const soTien = container.querySelector<HTMLInputElement>('.sc-ct input[type="number"]')!
+      const soTien = container.querySelector<HTMLInputElement>('.sc-ct form input[inputmode=numeric]')!
       if (tien) await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(soTien, tien); soTien.dispatchEvent(new Event('input', { bubbles: true })) })
       await act(async () => soTien.form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
     }

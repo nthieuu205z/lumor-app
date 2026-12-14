@@ -920,7 +920,15 @@ describe('HopDongThaoTac Selection & Embedded Mode P1', () => {
       })
     }
 
-    const formEl = container?.querySelector('form')!
+    const formEl = container!.querySelector('form')!
+    await act(async () => {
+      for (const input of formEl.querySelectorAll<HTMLInputElement>('input[inputmode=decimal]')) {
+        if (input.required) {
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '300.000 đ')
+          input.dispatchEvent(new Event('input', { bubbles: true }))
+        }
+      }
+    })
     await act(async () => {
       formEl.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     })

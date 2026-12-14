@@ -1,3 +1,4 @@
+import { NhapTien, kiemTraNhapTien } from './design/forms/NhapTien'
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react'
 import {
   ApiError,
@@ -134,6 +135,7 @@ export default function DanhMucPhong({ token, mobile = false, dieuHuong = dieuHu
   const dangXuLyHangLoatRef = useRef(false)
   const [kieuXem, setKieuXem] = useState<'bang' | 'so-do'>('bang')
   const formPhongRef = useRef<HTMLFormElement>(null)
+  const formHangLoatRef = useRef<HTMLFormElement>(null)
 
   const toaDangChon = danhSachToa.find((item) => item.id === toaDangChonId) ?? null
   const nhomPhongTheoTang = taoNhomPhongTheoTang(danhSachPhong)
@@ -190,7 +192,7 @@ export default function DanhMucPhong({ token, mobile = false, dieuHuong = dieuHu
 
   async function handleTaoPhong(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!toaDangChonId || dangLuu) return
+    if (!toaDangChonId || dangLuu || !kiemTraNhapTien(event.currentTarget)) return
 
     setDangLuu(true)
     setLoiNhap(null)
@@ -214,7 +216,7 @@ export default function DanhMucPhong({ token, mobile = false, dieuHuong = dieuHu
 
   async function handleXemTruocHangLoat(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!toaDangChonId) return
+    if (!toaDangChonId || !kiemTraNhapTien(event.currentTarget)) return
 
     setDangXuLyHangLoat(true)
     setLoiNhap(null)
@@ -236,7 +238,7 @@ export default function DanhMucPhong({ token, mobile = false, dieuHuong = dieuHu
 
   async function handleXacNhanHangLoat() {
     if (!toaDangChonId || xemTruoc.length === 0 || !yeuCauPhongHangLoatDaXemTruoc) return
-    if (dangXuLyHangLoatRef.current) return
+    if (dangXuLyHangLoatRef.current || !kiemTraNhapTien(formHangLoatRef.current)) return
 
     dangXuLyHangLoatRef.current = true
     setDangXuLyHangLoat(true)
@@ -298,7 +300,9 @@ export default function DanhMucPhong({ token, mobile = false, dieuHuong = dieuHu
   }
   const truongPhong = (bieuMau: Record<string, string>, capNhat: (ten: never, giaTri: string) => void, truong: readonly TruongForm[]) => truong.map((t) => (
     <Field key={t.ten} label={t.nhan}>
-      <input className="input" name={t.ten} type={t.kieu} min={t.min} step={t.step} value={bieuMau[t.ten]} onChange={(event) => capNhat(t.ten as never, event.target.value)} required />
+      {t.ten === 'giaThueMacDinh'
+        ? <NhapTien name={t.ten} decimal min={t.min} value={bieuMau[t.ten]} onValueChange={(value) => capNhat(t.ten as never, value)} required />
+        : <input className="input" name={t.ten} type={t.kieu} min={t.min} step={t.step} value={bieuMau[t.ten]} onChange={(event) => capNhat(t.ten as never, event.target.value)} required />}
     </Field>
   ))
 
@@ -532,7 +536,7 @@ export default function DanhMucPhong({ token, mobile = false, dieuHuong = dieuHu
           </div>}
           {loiNhap && <p className="alert alert-danger" role="alert">{loiNhap}</p>}
           {panel === 'mot-phong' ? bieuMauMotPhong : (
-            <form className="building-form card" data-testid="room-batch-form" onSubmit={handleXemTruocHangLoat} style={{ display: 'grid', gap: 'var(--ma-space-4)' }}>
+            <form ref={formHangLoatRef} className="building-form card" data-testid="room-batch-form" onSubmit={handleXemTruocHangLoat} style={{ display: 'grid', gap: 'var(--ma-space-4)' }}>
               <div>
                 <p className="t-sm">Nhập dãy số phòng rồi bấm Xem trước. Phòng chỉ được tạo sau khi xác nhận.</p>
               </div>
