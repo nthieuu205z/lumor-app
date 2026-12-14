@@ -85,5 +85,6 @@
   .ghi-ql .ghi-o-so { width: 100%; padding-inline: 4px; }
   .ghi-ql .ghi-o-va-anh > .ghi-o-so { flex: 1; }
   .ghi-ql .ghi-may-anh { width: 44px; height: 44px; }
-  .ghi-ql .ghi-bang tbody tr:has(.ghi-cong-to), .ghi-ql .ghi-bang td[colspan] { display: block; }
+  .ghi-ql .ghi-bang tbody tr:has(.ghi-cong-to) { display: block; }
+  .ghi-ql .ghi-bang tbody td[colspan] { display: block; height: auto; }
 }
