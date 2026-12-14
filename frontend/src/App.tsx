@@ -218,8 +218,8 @@ function App() {
       return undefined
     }
 
-    function dongBoDuongDan() {
-      setViTri(layViTri())
+    function dongBoDuongDan(event: PopStateEvent) {
+      setViTri(layViTri(event.state?.quaBanPhim === true))
     }
 
     window.addEventListener('popstate', dongBoDuongDan)
@@ -368,7 +368,7 @@ export default App
 type KhungProps = {
   nguoiDung: ThongTinNguoiDung
   token: string | null
-  viTri: { duongDan: string; search: string }
+  viTri: ReturnType<typeof layViTri>
   ketQuaTuyen: Exclude<KetQuaTuyen, { loai: 'chuyen' }>
   laManHinhHep: boolean
   laManHinhThuGon: boolean
@@ -406,6 +406,19 @@ function KhungUngDung({ nguoiDung, token, viTri, ketQuaTuyen, laManHinhHep, laMa
   const toa = useToaDangChon()
   const vaiTro = nguoiDung.vaiTro as VaiTro
   const duongDan = viTri.duongDan
+  const manTrang = useRef<HTMLDivElement>(null)
+  const trangTruoc = useRef(duongDan)
+  const quaBanPhim = viTri.quaBanPhim
+  useLayoutEffect(() => {
+    if (trangTruoc.current === duongDan) return
+    trangTruoc.current = duongDan
+    if (quaBanPhim || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    // Chỉ đổi opacity: transform sẽ đổi mốc neo của các hộp thoại fixed trong trang.
+    const hieuUng = manTrang.current?.animate?.([{ opacity: 0.76 }, { opacity: 1 }], {
+      duration: 200, easing: 'cubic-bezier(0.23, 1, 0.32, 1)',
+    })
+    return () => hieuUng?.cancel()
+  }, [duongDan, quaBanPhim])
   const soDem = useSoDemDieuHuong(token, vaiTro, toa.toaNhaId, duongDan)
   const cauHinh = layCauHinhDieuHuong(vaiTro)
   const coThanhDuoi = laManHinhHep && cauHinh.bottomNav
@@ -489,11 +502,13 @@ function KhungUngDung({ nguoiDung, token, viTri, ketQuaTuyen, laManHinhHep, laMa
             </div>
           ) : null}
           <TabTrang thanhDuoi={coThanhDuoi} vaiTro={vaiTro} duongDan={duongDan} search={viTri.search} className="ma-no-print" />
-          {token && khoa ? (
-            <ManTheoKhoa khoa={khoa} {...trangProps} capNhatChuaDoc={capNhatChuaDoc} />
-          ) : ketQuaTuyen.loai === 'khong-co-quyen' ? (
-            <TrangKhongCoQuyen vaiTro={vaiTro} vaiTroSoHuu={ketQuaTuyen.vaiTroSoHuu} duongDan={duongDan} dieuHuong={dieuHuongToi} />
-          ) : null}
+          <div className="ma-man-trang" ref={manTrang}>
+            {token && khoa ? (
+              <ManTheoKhoa khoa={khoa} {...trangProps} capNhatChuaDoc={capNhatChuaDoc} />
+            ) : ketQuaTuyen.loai === 'khong-co-quyen' ? (
+              <TrangKhongCoQuyen vaiTro={vaiTro} vaiTroSoHuu={ketQuaTuyen.vaiTroSoHuu} duongDan={duongDan} dieuHuong={dieuHuongToi} />
+            ) : null}
+          </div>
         </section>
       </div>
       <TimNhanh {...trangProps} mo={dangMoTim} datMo={setDangMoTim} />
@@ -555,9 +570,9 @@ function ManHoaDon({ token, vaiTro, mobile }: TrangProps) {
   return <HoaDon token={token} {...dinhDanh} vaiTro={vaiTro} mobile={mobile} cheDoNguoiThue={vaiTro === 'NGUOI_THUE'} cheDoCongNo={laDrillDownCongNo} />
 }
 
-function layViTri() {
-  if (typeof window === 'undefined') return { duongDan: '/', search: '' }
-  return { duongDan: window.location.pathname || '/', search: window.location.search }
+function layViTri(quaBanPhim = false) {
+  if (typeof window === 'undefined') return { duongDan: '/', search: '', quaBanPhim }
+  return { duongDan: window.location.pathname || '/', search: window.location.search, quaBanPhim }
 }
 
 export function layDinhDanhHoaDonTuUrl(url: string | URL) {
@@ -582,13 +597,15 @@ function soNguyenDuong(value: string | null) {
   return Number.isSafeInteger(parsed) ? parsed : undefined
 }
 
-function dieuHuongToi(duongDan: string) {
+function dieuHuongToi(duongDan: string, quaBanPhim?: boolean) {
   if (typeof window === 'undefined') {
     return
   }
 
   window.history.pushState({}, '', duongDan)
-  window.dispatchEvent(new PopStateEvent('popstate'))
+  window.dispatchEvent(new PopStateEvent('popstate', {
+    state: { quaBanPhim: quaBanPhim ?? document.activeElement?.matches(':focus-visible') },
+  }))
 }
 
 function thayTheDuongDan(duongDan: string) {
@@ -615,7 +632,7 @@ function chanLienKetNoiBo(event: MouseEvent<HTMLElement>) {
   if (url.pathname === '/tong-quan' && !url.search && nhomTabCua('CHU', window.location.pathname) === 'bao-cao') {
     url.search = thamSoKy(docKy())
   }
-  dieuHuongToi(url.pathname + url.search + url.hash)
+  dieuHuongToi(url.pathname + url.search + url.hash, event.detail === 0 && lienKet.matches(':focus-visible'))
 }
 
 function kiemTraManHinhHep() {
